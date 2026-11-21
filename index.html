@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.5">
+<meta name="app-version" content="2.6">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -683,9 +683,7 @@ function renderHome(){
   h+='<div class="secttl">おすすめ</div>';
   const r=computeRecommendations();
   if(r.profileSource==='criteria-only'){
-    h+='<div class="note">まだ好みプロフィールがありません（★4以上で評価した映画が種になります）。今は判定基準だけで選んでいます。「好み入力」で好きな映画を★4以上で登録すると、判定基準と半々で混ぜておすすめします。</div>';
-  } else {
-    h+='<div class="note">好みプロフィール（★4以上の'+r.profileCount+'本）と判定基準を半々で混ぜて選んでいます。</div>';
+    h+='<div class="note">まだ好みプロフィールがありません。「好み入力」で好きな映画を★4以上で登録すると、判定基準と半々で混ぜておすすめします。</div>';
   }
   if(!r.picks.length){
     h+='<div class="empty">条件に合う未登録の映画がありません。判定基準の上限を緩めてみてください。</div>';
@@ -768,7 +766,7 @@ function renderStubs(){
   const list=watchedSorted();
   let h='<div class="secttl">半券 <span style="color:var(--sub);font-size:.78em">— 観た映画 '+list.length+' 本</span></div>';
   h+= list.length ? '<div class="stubgrid">'+list.map(stubHTML).join('')+'</div>'
-                  : '<div class="empty">まだ半券がありません。観た映画を登録するとここに並びます。</div>';
+                  : '<div class="empty">まだ半券がありません。</div>';
   wrap.innerHTML=h;
 }
 
@@ -813,7 +811,7 @@ function renderStats(){
       });
       h+='</div>';
     } else {
-      h+='<div class="note">鑑賞日が設定された映画がまだありません（作品タブで鑑賞日を入れると集計されます）。</div>';
+      h+='<div class="note">鑑賞日が設定された映画がまだありません。</div>';
     }
   } else {
     h+='<div class="secttl">年別本数</div>';
@@ -851,7 +849,7 @@ function renderStats(){
     const mx=Math.max.apply(null, svcKeys.map(k=>svc[k]));
     svcKeys.forEach(k=>{ h+=hbarHTML(k, svc[k], mx, ' 本'); });
   } else {
-    h+='<div class="note">まだ集計できる配信情報がありません。作品の配信表示が取得されると、ここに集計されます。</div>';
+    h+='<div class="note">まだ集計できる配信情報がありません。</div>';
   }
   /* genres / directors */
   const genres={}, dirs={};
@@ -1304,6 +1302,7 @@ document.addEventListener('pointerdown', function(e){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'2.6', d:'2026年11月21日', notes:[ '画面やアプリ自身を説明するだけの案内文を削除・短縮し、読みやすくした' ]},
   { v:'2.5', d:'2026年11月13日', notes:[ 'タイトルとベルの位置を下げ、時計やバッテリー表示と重ならないよう修正' ]},
   { v:'2.4', d:'2026年11月13日', notes:[ '全アプリ一斉ミュートのため音を停止（設定は保持）' ]},
   { v:'2.3', d:'2026年11月13日', notes:[
@@ -1400,7 +1399,7 @@ function renderPanel(){
   if(key==='sync'){
     const rc=relayCfg();
     h='<div class="card"><div style="font-weight:700">同期（中継）</div>'
-      +'<div class="note" style="margin-top:4px">他のアプリと同じ中継で movie.json と同期します。URL は初期値のまま、シークレットだけ貼ってください。</div>'
+      +'<div class="note" style="margin-top:4px">URL は初期値のまま、シークレットだけ貼ってください。</div>'
       +'<div class="syncstat" id="syncstat" style="margin-top:6px"></div>'
       +'<div style="margin-top:8px"><input class="textin" id="relay-url-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL" value="'+(rc ? escA(rc.url) : RELAY_URL_DEFAULT)+'"></div>'
       +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="'+(rc ? escA(rc.secret) : '')+'"></div>'
@@ -1423,14 +1422,14 @@ function renderPanel(){
       +optRow('標準', UI.fs==='std', "setFs('std')")
       +optRow('大', UI.fs==='big', "setFs('big')")
       +optRow('特大', UI.fs==='huge', "setFs('huge')")
-      +'</div><div class="note">アプリ全体の文字の大きさです。この端末内にだけ保存されます。</div>';
+      +'</div><div class="note">この端末内にだけ保存されます。</div>';
   }
   else if(key==='lh'){
     h='<div class="groupcard">'
       +optRow('狭い', UI.lh==='narrow', "setLh('narrow')")
       +optRow('標準', UI.lh==='std', "setLh('std')")
       +optRow('広い', UI.lh==='wide', "setLh('wide')")
-      +'</div><div class="note">本文の行間です。この端末内にだけ保存されます。</div>';
+      +'</div><div class="note">この端末内にだけ保存されます。</div>';
   }
   else if(key==='sound'){
     h='<div class="groupcard">'
@@ -1439,7 +1438,7 @@ function renderPanel(){
       +'</div>'
       +'<div class="card"><div style="font-weight:700">音量 <span id="sndvolval" style="color:var(--acc)">'+UI.sndVol+'%</span></div>'
       +'<input type="range" min="0" max="100" step="5" value="'+UI.sndVol+'" oninput="setSndVol(this.value)" onchange="playTap()" style="margin-top:6px">'
-      +'<div class="note">ボタン操作のタップ音です。マナーモードでも鳴ります。</div></div>';
+      +'<div class="note">マナーモードでも鳴ります。</div></div>';
   }
   else if(key==='data'){
     h='<div class="card"><div style="font-weight:700">データ</div><div class="btnrow">'
@@ -1449,7 +1448,7 @@ function renderPanel(){
   }
   else if(key==='about'){
     h='<div class="card"><div style="font-weight:700">このアプリについて</div>'
-      +'<div class="note" style="margin-top:4px">Cinelabo v'+APP_VERSION+'。おすすめ／カレンダー／半券／作品／統計を持つ独立版。本体は GitHub Pages、データは Google Drive の movie.json。</div>'
+      +'<div class="note" style="margin-top:4px">Cinelabo v'+APP_VERSION+'</div>'
       +'<div class="note">This product uses the TMDB API but is not endorsed or certified by TMDB.</div></div>';
   }
   el.innerHTML=h;
@@ -1835,7 +1834,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='2.5';
+const APP_VERSION='2.6';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
