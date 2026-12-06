@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.7">
+<meta name="app-version" content="2.8">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -1842,27 +1842,41 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='2.7';
+const APP_VERSION='2.8';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
   sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520);
 }
+function updEditing(){
+  const a=document.activeElement;
+  if(a && (a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')) return true;
+  const sp=document.getElementById('settingspanel');
+  return !!(sp && sp.classList.contains('open'));
+}
 function checkForUpdate(){
   try{
-    fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store' })
+    fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
       .then(r=>r.text())
       .then(t=>{
         const m=t.match(/name="app-version" content="([0-9.]+)"/);
         if(!m){ splashGo(); return; }
         const latest=m[1];
-        if(latest===APP_VERSION){ splashGo(); return; }
-        let tried=null;
-        try{ tried=sessionStorage.getItem('movie.updateTried'); }catch(e){}
-        if(tried===latest){ splashGo(); return; }
-        try{ sessionStorage.setItem('movie.updateTried', latest); }catch(e){}
-        location.replace(location.pathname+'?u='+Date.now());
+        if(latest===APP_VERSION){
+          try{ sessionStorage.removeItem('movie.updTo'); sessionStorage.removeItem('movie.updTry'); }catch(e){}
+          splashGo(); return;
+        }
+        if(updEditing()){ splashGo(); return; } /* 入力中・設定パネル表示中は再読み込みしない（次の定期確認で拾う） */
+        /* v2.8: 旧来の「同じ版は1回だけ」ガードは、再読み込みがキャッシュの旧版を掴むと
+           アプデが飲み込まれて二度と入らなかった。目標版と試行回数を記録し、
+           キャッシュを避けるURLで最大3回まで取り直す（Musilabo v3.231 と同じ仕組み）。 */
+        let to=null, tries=0;
+        try{ to=sessionStorage.getItem('movie.updTo'); tries=parseInt(sessionStorage.getItem('movie.updTry')||'0',10)||0; }catch(e){}
+        if(to===latest && tries>=3){ splashGo(); return; }
+        try{ sessionStorage.setItem('movie.updTo', latest); sessionStorage.setItem('movie.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
+        if(to===latest) location.replace(location.pathname+'?uv='+latest+'&try='+(tries+1));
+        else location.replace(location.pathname+'?u='+Date.now());
       })
       .catch(()=>{ splashGo(); });
   }catch(e){ splashGo(); }
@@ -1872,6 +1886,8 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.hidden){ hiddenAt=Date.now(); return; }
   if(hiddenAt && Date.now()-hiddenAt>=60000) checkForUpdate();
 });
+/* v2.8: 開いたままの間も3分ごとに新版を確認する（Musilabo v3.231 と同じ仕組み） */
+setInterval(()=>{ if(!document.hidden && !updEditing()) checkForUpdate(); }, 3*60*1000);
 /* iOS :active support */
 document.addEventListener('touchstart', function(){}, { passive:true });
 
