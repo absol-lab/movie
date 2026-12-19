@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.0">
+<meta name="app-version" content="3.1">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -86,7 +86,7 @@ span.tagchip,span.chip{ cursor:default; }
 /* ---------- 操作系のコピー吹き出し・テキスト選択を無効化（全アプリ恒常ルール 2026-11-30） ----------
    タブ／ボタン／チップ等の操作系は長押しでも iOS の選択・コピー吹き出しを出さない。
    読み物テキスト（紹介文・履歴・メモ表示など）と入力・編集面は対象外。 */
-button, .tagchip, .chip, .axchip, .ribbon, .datestrip, .scorebox, .topbadge, .ranknum, .statusbadge, #nav, .modebar{
+button, .tagchip, .chip, .axchip, .scorebox, .topbadge, .ranknum, .statusbadge, #nav, .modebar{
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
 .poster img, figure.work img{ -webkit-touch-callout:none; -webkit-user-drag:none; }
@@ -193,7 +193,6 @@ figure.work select.selin{ max-width:100%; }
 .crithead{ display:flex; align-items:baseline; gap:8px; }
 .crithead .cl{ font-weight:700; font-size:.92em; }
 .crithead .cv{ margin-left:auto; font-weight:800; color:var(--acc); }
-.crithint{ font-size:.8em; color:var(--sub); margin-top:2px; line-height:1.6; }
 input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 /* ---------- input / library fields ---------- */
 .fieldrow{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
@@ -205,11 +204,6 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 .searchrow .textin{ flex:1; }
 .searchrow .btn{ flex:none; }
 .formgrid label{ display:block; font-size:.8em; color:var(--sub); margin:8px 0 4px; }
-/* ---------- stubs （半券） overlays ---------- */
-.ribbon{ position:absolute; top:0; right:7px; z-index:2; background:var(--red); color:var(--tx); font-size:10px; font-weight:800; letter-spacing:.02em; padding:3px 5px 7px; line-height:1.15; text-align:center; clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
-.ribbon .rst{ color:#f5c66b; }
-.datestrip{ position:absolute; left:0; bottom:7px; z-index:2; background:rgba(18,15,12,.88); color:var(--tx); font-size:10px; font-weight:700; letter-spacing:.06em; padding:2px 7px; }
-.datestrip.none{ background:var(--panel2); color:var(--sub); }
 /* ---------- calendar ---------- */
 .calhead{ display:flex; align-items:center; gap:8px; margin:4px 0 10px; }
 .calhead .cm{ font-size:1.15em; font-weight:800; }
@@ -308,7 +302,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
       <h1>Cinelabo<span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span><span class="en">MOVIE ATLAS</span></h1>
       <span id="savetime"></span>
       <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span id="bellbadge"></span></button>
-      <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.9M12 18.3v2.9M2.8 12h2.9M18.3 12h2.9M5.2 5.2l2 2M16.8 16.8l2 2M18.8 5.2l-2 2M7.2 16.8l-2 2"/></svg></button>
+      <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
   </header>
 
@@ -325,8 +319,8 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
     <!-- 作品（好み入力＋ライブラリ） -->
     <section class="view" id="v-works"><div id="inputwrap"></div><div id="librarywrap"></div></section>
 
-    <!-- 記録（件数＋最近観た＋半券／カレンダー／統計） -->
-    <section class="view" id="v-records"><div id="recordshead"></div><div id="recordsseg"></div><div id="stubswrap"></div><div id="calwrap"></div><div id="statswrap"></div></section>
+    <!-- 記録（件数＋最近観た＋カレンダー／統計） -->
+    <section class="view" id="v-records"><div id="recordshead"></div><div id="recordsseg"></div><div id="calwrap"></div><div id="statswrap"></div></section>
 
     <!-- 設定（右上歯車から。ピルタブには無い） -->
     <section class="view" id="v-set"><div id="settingswrap"></div></section>
@@ -377,7 +371,7 @@ function fmt1(n){ return (Math.round((+n)*10)/10).toFixed(1); }
 
 /* ================= catalog (73 films, from the Space v1.5 getcatalog) ================= */
 const AXES = [
-  { key:'shock',      label:'衝撃の一場面', hint:'一つの場面で映画全体が裏返る強さ' },
+  { key:'shock',      label:'衝撃の一場面' },
   { key:'unease',     label:'不穏さ',       hint:'整った表面の下に何かおかしいものがいる感覚' },
   { key:'beauty',     label:'美しさ',       hint:'画面・音・佇まいの美しさ、不穏と両立する気高さ' },
   { key:'aftertaste', label:'余韻',         hint:'観終わった後に残り続ける重さ・反響' },
@@ -840,11 +834,8 @@ function renderRec(){
   let h=modeBarHTML();
   h+='<div class="secttl">おすすめ</div>';
   const r=computeRecommendations();
-  if(r.profileSource==='criteria-only'){
-    h+='<div class="note">まだ好みプロフィールがありません。「作品」タブで好きな映画を★4以上で登録すると、判定基準と半々で混ぜておすすめします。</div>';
-  }
   if(!r.picks.length){
-    h+='<div class="empty">条件に合う未登録の映画がありません。判定基準の上限を緩めてみてください。</div>';
+    h+='<div class="empty">条件に合う未登録の映画がありません</div>';
   } else {
     h+=gridHTML(recCardHTML(r.picks[0], true, 1));
     if(r.picks.length>1){
@@ -882,28 +873,26 @@ function renderRecordsHead(){
   scanProviders();
   wireCardMarqueesIn(wrap);
 }
-let recordsSeg='stubs';
+let recordsSeg='cal';
 function setRecordsSeg(seg){
-  if(['stubs','cal','stats'].indexOf(seg)<0) return;
+  if(['cal','stats'].indexOf(seg)<0) return;
   recordsSeg=seg;
   renderRecords();
 }
 function renderRecords(){
   renderRecordsHead();
+  if(['cal','stats'].indexOf(recordsSeg)<0) recordsSeg='cal';
   const seg=$('recordsseg');
   if(seg){
     seg.innerHTML='<div class="chiprow">'
-      + '<button class="tagchip'+(recordsSeg==='stubs'?' on':'')+'" onclick="setRecordsSeg(\'stubs\')">半券</button>'
       + '<button class="tagchip'+(recordsSeg==='cal'?' on':'')+'" onclick="setRecordsSeg(\'cal\')">カレンダー</button>'
       + '<button class="tagchip'+(recordsSeg==='stats'?' on':'')+'" onclick="setRecordsSeg(\'stats\')">統計</button>'
       + '</div>';
   }
-  const sw=$('stubswrap'), cw=$('calwrap'), tw=$('statswrap');
-  if(sw) sw.style.display = recordsSeg==='stubs' ? '' : 'none';
+  const cw=$('calwrap'), tw=$('statswrap');
   if(cw) cw.style.display = recordsSeg==='cal' ? '' : 'none';
   if(tw) tw.style.display = recordsSeg==='stats' ? '' : 'none';
-  if(recordsSeg==='stubs') renderStubs();
-  else if(recordsSeg==='cal') renderCalendar();
+  if(recordsSeg==='cal') renderCalendar();
   else renderStats();
 }
 
@@ -948,7 +937,7 @@ function renderCalendar(){
     h+='<span class="cald">'+d+'</span></div>';
   }
   h+='</div>';
-  if(undated) h+='<div class="note" style="margin-top:10px">日付未設定の観た映画が'+undated+'本あります（作品タブで鑑賞日を設定するとカレンダーに出ます）。</div>';
+  if(undated) h+='<div class="note" style="margin-top:10px">日付未設定の観た映画が'+undated+'本</div>';
   wrap.innerHTML=h;
 }
 function calMove(d){
@@ -959,30 +948,6 @@ function calMove(d){
   renderCalendar();
 }
 
-/* ================= view: 半券 ================= */
-function stubHTML(f){
-  const ptid=tmdbIdForFilm(f);
-  let overlay='';
-  if(typeof f.rating==='number') overlay+='<span class="ribbon"><span class="rst">★</span>'+fmt1(f.rating)+'</span>';
-  overlay+='<span class="datestrip'+(f.watchedDate?'':' none')+'">'+(f.watchedDate ? fmtDateShort(f.watchedDate) : '日付なし')+'</span>';
-  return '<figure class="work">'+cardPosterHTML(posterFor(f), f.title, metaLine(f), ptid, overlay)+'<figcaption>'
-    + cardTitleHTML(f.title)
-    + '<div class="yrs">'+esc(metaLine(f))+'</div>'
-    + '<div class="stars">'+starsHTML(f.rating)+'</div>'
-    + '</figcaption></figure>';
-}
-function renderStubs(){
-  const wrap=$('stubswrap'); if(!wrap) return;
-  if(renderedRev.stubs===dataRev) return;
-  renderedRev.stubs=dataRev;
-  const list=watchedSorted();
-  let h='<div class="secttl">半券 <span style="color:var(--sub);font-size:.78em">— 観た映画 '+list.length+' 本</span></div>';
-  h+=modeBarHTML();
-  h+= list.length ? gridHTML(list.map(stubHTML).join(''))
-                  : '<div class="empty">まだ半券がありません。</div>';
-  wrap.innerHTML=h;
-  wireCardMarqueesIn(wrap);
-}
 
 /* ================= view: 統計 ================= */
 let statsMode='months';
@@ -1105,10 +1070,9 @@ function renderStats(){
 function renderCriteria(){
   const wrap=$('criteriawrap'); if(!wrap) return;
   const c=DB.criteria;
-  let h='<div class="secttl">判定基準</div><div class="note">各軸で「求める強さ」を調整します。おすすめは、この基準と好みプロフィール（★4以上の映画の平均）を半々で混ぜて計算します。</div><div class="card">';
+  let h='<div class="secttl">判定基準</div><div class="card">';
   for(const a of AXES){
     h+='<div class="critrow"><div class="crithead"><span class="cl">'+esc(a.label)+'</span><span class="cv" id="critval-'+a.key+'">'+fmt1(c.targets[a.key])+'</span></div>'+
-      '<div class="crithint">'+esc(a.hint)+'</div>'+
       '<input type="range" min="0" max="5" step="0.5" value="'+c.targets[a.key]+'" oninput="onTargetInput(\''+a.key+'\', this.value)"></div>';
   }
   h+='</div>';
@@ -1117,7 +1081,6 @@ function renderCriteria(){
   for(const o of rtOpts) h+='<button class="chip'+(c.maxRuntime===o.v?' on':'')+'" onclick="onMaxRuntime('+o.v+')">'+o.l+'</button>';
   h+='</div>';
   h+='<div class="secttl">グロの上限</div><div class="card"><div class="critrow"><div class="crithead"><span class="cl">グロ・暴力の上限</span><span class="cv" id="critval-maxgore">'+fmt1(c.maxGore)+'</span></div>'+
-    '<div class="crithint">この値を超える映画はおすすめから除外します</div>'+
     '<input type="range" min="0" max="5" step="0.5" value="'+c.maxGore+'" oninput="onMaxGoreInput(this.value)"></div></div>';
   wrap.innerHTML=h;
 }
@@ -1149,9 +1112,9 @@ function renderInput(){
   h+='<div class="secttl">TMDbで探す</div>';
   const tok=getTmdbToken();
   if(!tok){
-    h+='<div class="card"><div class="note" style="margin:0">TMDbのトークンが未設定です。右上の歯車（設定）でトークンを保存すると、ここから映画を検索して登録できます。</div></div>';
+    h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
   } else {
-    h+='<div class="searchrow"><input class="textin" id="tmdbq" type="search" placeholder="映画のタイトルで検索（日本語・原題・英語）" value="'+escA(tmdbQuery)+'" oninput="onTmdbQueryInput(this.value)"><button class="btn primary" onclick="doTmdbSearch()">検索</button></div>';
+    h+=searchBarHTML('tmdbq','映画のタイトルで検索',tmdbQuery,'onTmdbQueryInput','doTmdbSearch');
     h+='<div id="tmdbresults">'+tmdbResultsHTML()+'</div>';
   }
   /* --- catalog search --- */
@@ -1207,8 +1170,13 @@ function updateTmdbResults(){
 }
 
 function catalogListHTML(){
-  const q=catalogQuery.trim().toLowerCase();
-  const list=CATALOG.filter(f=>!q || (f.title||'').toLowerCase().includes(q) || (f.titleOrig||'').toLowerCase().includes(q) || (f.director||'').toLowerCase().includes(q));
+  const q=catalogQuery.trim();
+  const toks=queryToksOf(q);
+  let list=CATALOG.filter(f=>!toks.length || hayMatches(normSearch([f.title,f.titleOrig,f.director].join('\n')), toks));
+  if(toks.length){
+    const qNorm=normSearch(q);
+    list=list.slice().sort((a,b)=> nameScoreForms([b.title,b.titleOrig,b.director],toks,qNorm)-nameScoreForms([a.title,a.titleOrig,a.director],toks,qNorm));
+  }
   if(!list.length) return '<div class="empty">見つかりませんでした</div>';
   return gridHTML(list.map(catalogCardHTML).join(''));
 }
@@ -1247,8 +1215,184 @@ function addFreeFilm(){
     director:($('free-director').value||'').trim(), runtime:isNaN(rt)?null:rt, poster:null,
     status:'watched', rating:rv?parseFloat(rv):null, memo:null, watchedDate:null });
   touch(); renderAll();
-  alert('追加しました。ライブラリで確認できます。');
+  alert('追加しました');
 }
+
+/* ================= 検索コア（Arcanum v5.82.308 から移植） =================
+   normSearch: 全角→半角、ひらがな→カタカナ、小文字化、漢字異体字、
+   ラテン文字のダイアクリティカル、長音の両側折りたたみ（オ列+ウ、
+   エ列+イ含む）、ヴ行・ヂヅ・小書きかな、・空白ハイフンー＝＆等の除去。
+   romajiToKanaVariants: ローマ字→かな（外来語モーラ・n/wo の曖昧さ込み）。
+   一致度は Arcanum nameScore の階層（完全100＞トークン完全95＞
+   濁点除去完全90＞前方80/75/72＞部分60/55/52＞ローマ字読み40、
+   同階層は短い形が勝つ）をそのまま使う。 */
+const KANJI_VARIANTS = { '會':'会','齋':'斎','斉':'斎','櫻':'桜','邊':'辺','髙':'高','淸':'清','瀨':'瀬','澤':'沢','廣':'広','德':'徳','眞':'真','龍':'竜','龜':'亀','亞':'亜','國':'国','圓':'円','繪':'絵','絲':'糸','黑':'黒','﨑':'崎','嶋':'島','嶌':'島','藝':'芸','檜':'桧','冨':'富','瀧':'滝',
+/* v8.5 (search audit): the forms a Japanese speaker actually
+   types — 彌生 for 彌生 (Kusama), 齊 for the three 斎 names,
+   禮/惠/榮 and the rest of the audit's expansion list. */
+'彌':'弥','齊':'斎','禮':'礼','榮':'栄','惠':'恵','藏':'蔵','靜':'静','寬':'寛','將':'将','壽':'寿','穰':'穣','遙':'遥','凜':'凛','峯':'峰','嶽':'岳','祢':'禰','濱':'浜','曽':'曾' };
+const KANJI_VARIANT_RE = new RegExp('[' + Object.keys(KANJI_VARIANTS).join('') + ']', 'g');
+/* v8.5: Latin diacritics fold (Dali for Dalí, Cezanne,
+   Muller-Brockmann, Ōkyo) — surname-only Latin queries had no
+   rescue at all, so these were complete misses. */
+const DIACRITICS = { 'á':'a','à':'a','â':'a','ä':'a','ã':'a','å':'a','ā':'a','ă':'a','ą':'a','é':'e','è':'e','ê':'e','ë':'e','ē':'e','ĕ':'e','ė':'e','ę':'e','ě':'e','í':'i','ì':'i','î':'i','ï':'i','ī':'i','ĭ':'i','į':'i','ı':'i','ó':'o','ò':'o','ô':'o','ö':'o','õ':'o','ō':'o','ŏ':'o','ő':'o','ú':'u','ù':'u','û':'u','ü':'u','ū':'u','ŭ':'u','ů':'u','ű':'u','ų':'u','ý':'y','ÿ':'y','ñ':'n','ń':'n','ç':'c','ć':'c','č':'c','ś':'s','š':'s','ş':'s','ź':'z','ż':'z','ž':'z','ł':'l','đ':'d','ð':'d','þ':'th','æ':'ae','œ':'oe','ø':'o','ß':'ss' };
+const DIACRITIC_RE = new RegExp('[' + Object.keys(DIACRITICS).join('') + ']', 'g');
+const SMALL_KANA = { 'ァ':'ア','ィ':'イ','ゥ':'ウ','ェ':'エ','ォ':'オ','ャ':'ヤ','ュ':'ユ','ョ':'ヨ','ッ':'ツ','ヮ':'ワ','ヵ':'カ','ヶ':'ケ' };
+function normSearch(s){
+let t = String(s||'');
+t = t.replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+t = t.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+t = t.toLowerCase();
+t = t.replace(KANJI_VARIANT_RE, c => KANJI_VARIANTS[c] || c);
+t = t.replace(DIACRITIC_RE, c => DIACRITICS[c] || c);
+/* v8.5: long vowels fold on BOTH sides (index and query), so a
+   dropped long vowel still lands: コウジ＝コジ (koji),
+   ソウタツ＝ソタツ (sotatsu), リュウ＝リュ. The generalised
+   rules drop ウ after any o-row kana and イ after any e-row
+   kana — that is also what makes デイ＝デ, hence "deviddo"
+   reach デイヴィッド (the audit's flagship miss). */
+t = t.replace(/オウ/g, 'オ').replace(/オオ/g, 'オ').replace(/エイ/g, 'エ').replace(/エエ/g, 'エ').replace(/ウウ/g, 'ウ').replace(/イイ/g, 'イ').replace(/アア/g, 'ア').replace(/ュウ/g, 'ュ').replace(/ョウ/g, 'ョ');
+t = t.replace(/([オコソトノホモヨロヲゴゾドボポ])ウ/g, '$1').replace(/([エケセテネヘメレゲゼデベペ])イ/g, '$1');
+/* v8.5: the ヴ fold must catch ヴ + LARGE vowel too (ヴイ for
+   ヴィ) — the small-only patterns let ブイ through (audit V5c). */
+t = t.replace(/ヴ[ァア]/g, 'バ').replace(/ヴ[ィイ]/g, 'ビ').replace(/ヴ[ェエ]/g, 'ベ').replace(/ヴ[ォオ]/g, 'ボ').replace(/ヴ/g, 'ブ');
+t = t.replace(/ヂ/g, 'ジ').replace(/ヅ/g, 'ズ');
+t = t.replace(/[ァィゥェォャュョッヮヵヶ]/g, c => SMALL_KANA[c] || c);
+/* v8.5: ＝ and ＆ join the stripped separators (audit V1b:
+   14 names could not be hit with the separators dropped). */
+t = t.replace(/[・･\s　\-‐ー―–—_＝＆=&]/g, '');
+return t;
+}
+const ROMAJI_MAP = { a:'あ', i:'い', u:'う', e:'え', o:'お',
+ka:'か', ki:'き', ku:'く', ke:'け', ko:'こ', sa:'さ', shi:'し', su:'す', se:'せ', so:'そ',
+ta:'た', chi:'ち', tsu:'つ', te:'て', to:'と', na:'な', ni:'に', nu:'ぬ', ne:'ね', no:'の',
+ha:'は', hi:'ひ', fu:'ふ', he:'へ', ho:'ほ', ma:'ま', mi:'み', mu:'む', me:'め', mo:'も',
+ya:'や', yu:'ゆ', yo:'よ', ra:'ら', ri:'り', ru:'る', re:'れ', ro:'ろ', wa:'わ', wo:'を',
+ga:'が', gi:'ぎ', gu:'ぐ', ge:'げ', go:'ご', za:'ざ', ji:'じ', zu:'ず', ze:'ぜ', zo:'ぞ',
+da:'だ', de:'で', do:'ど', ba:'ば', bi:'び', bu:'ぶ', be:'べ', bo:'ぼ',
+pa:'ぱ', pi:'ぴ', pu:'ぷ', pe:'ぺ', po:'ぽ',
+kya:'きゃ', kyu:'きゅ', kyo:'きょ', sha:'しゃ', shu:'しゅ', sho:'しょ', cha:'ちゃ', chu:'ちゅ', cho:'ちょ',
+nya:'にゃ', nyu:'にゅ', nyo:'にょ', hya:'ひゃ', hyu:'ひゅ', hyo:'ひょ', mya:'みゃ', myu:'みゅ', myo:'みょ',
+rya:'りゃ', ryu:'りゅ', ryo:'りょ', gya:'ぎゃ', gyu:'ぎゅ', gyo:'ぎょ', ja:'じゃ', ju:'じゅ', jo:'じょ',
+bya:'びゃ', byu:'びゅ', byo:'びょ', pya:'ぴゃ', pyu:'ぴゅ', pyo:'ぴょ',
+/* v8.5 (search audit, the biggest hole: 143 full-name misses):
+   the loanword morae the old table lacked — ティ/ディ/トゥ/
+   ドゥ/ファ行/ヴァ行/ウィ/ウェ/シェ/ジェ/チェ/デュ/テュ/ツァ行. */
+ti:'てぃ', di:'でぃ', tu:'とぅ', du:'どぅ', si:'し', zi:'じ',
+fa:'ふぁ', fi:'ふぃ', fe:'ふぇ', fo:'ふぉ', va:'ゔぁ', vi:'ゔぃ', ve:'ゔぇ', vo:'ゔぉ',
+je:'じぇ', she:'しぇ', che:'ちぇ', dyu:'でゅ', tyu:'てゅ',
+wi:'うぃ', we:'うぇ', tsa:'つぁ', tsi:'つぃ', tse:'つぇ', tso:'つぉ',
+vya:'ゔゃ', vyu:'ゔゅ', vyo:'ゔょ' };
+function romajiParse(s, nAlt, woAlt){
+if(!/^[a-z]+$/.test(s)) return null;
+const MAP = ROMAJI_MAP;
+let out = '', i = 0;
+while(i < s.length){
+if(i + 1 < s.length && s[i] === s[i + 1] && 'aeioun'.indexOf(s[i]) < 0){ out += 'っ'; i++; continue; }
+if(s[i] === 'n'){
+const nx = s[i + 1];
+/* nAlt: also read n+vowel as ん (genichiro = ゲンイチロウ) */
+if(nx === undefined || 'aeiouy'.indexOf(nx) < 0 || nAlt){ out += 'ん'; i++; continue; }
+}
+if(woAlt && s.substr(i, 2) === 'wo'){ out += 'うぉ'; i += 2; continue; }
+let hit = null;
+for(const len of [3, 2, 1]){ const sub = s.substr(i, len); if(MAP[sub]){ hit = MAP[sub]; i += len; break; } }
+if(!hit) return null;
+out += hit;
+}
+return out;
+}
+function romajiToKana(s){ return romajiParse(s, false, false); }
+/* Ambiguous spellings get every plausible reading tried
+   (n before a vowel: に vs ん+母音; wo: ヲ vs ウォ). */
+function romajiToKanaVariants(s){
+const out = [];
+[[false, false], [true, false], [false, true], [true, true]].forEach(fl=>{
+const kv = romajiParse(s, fl[0], fl[1]);
+if(kv && out.indexOf(kv) < 0) out.push(kv);
+});
+return out;
+}
+const DAKU_STRIP = { 'ガ':'カ','ギ':'キ','グ':'ク','ゲ':'ケ','ゴ':'コ','ザ':'サ','ジ':'シ','ズ':'ス','ゼ':'セ','ゾ':'ソ','ダ':'タ','ヂ':'チ','ヅ':'ツ','デ':'テ','ド':'ト','バ':'ハ','ビ':'ヒ','ブ':'フ','ベ':'ヘ','ボ':'ホ','パ':'ハ','ピ':'ヒ','プ':'フ','ペ':'ヘ','ポ':'ホ','ヴ':'ウ' };
+function dakStrip(s){ return String(s||'').replace(/[ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポヴ]/g, c=> DAKU_STRIP[c] || c); }
+function queryToksOf(q){
+  if(!q || !q.trim()) return [];
+  return q.split(/\s+/).map(normSearch).filter(Boolean);
+}
+function hayMatches(hay, toks){
+  return toks.every(tok=>{
+    if(hay.indexOf(tok)>=0) return true;
+    return romajiToKanaVariants(tok).some(kv=> hay.indexOf(normSearch(kv))>=0);
+  });
+}
+function nameScoreForms(formsRaw, toks, qNorm){
+  const fields=(formsRaw||[]).filter(Boolean).map(normSearch).filter(Boolean);
+  if(!fields.length) return 0;
+  let tier=0, winLen=0;
+  const hit=(t,len)=>{ if(t>tier || (t===tier && tier>0 && len<winLen)){ tier=t; winLen=len; } };
+  for(const f of fields){
+    if(qNorm){
+      if(f===qNorm) hit(100,f.length);
+      else if(f.indexOf(qNorm)===0) hit(80,f.length);
+      else if(f.indexOf(qNorm)>=0) hit(60,f.length);
+    }
+    for(const t of toks){
+      if(f===t) hit(95,f.length);
+      else if(f.indexOf(t)===0) hit(75,f.length);
+      else if(f.indexOf(t)>=0) hit(55,f.length);
+    }
+  }
+  if(tier<90 && qNorm){
+    const qd=dakStrip(qNorm);
+    for(const f of fields){
+      const fd=dakStrip(f);
+      if(fd===qd) hit(90,f.length);
+      else if(fd.indexOf(qd)===0) hit(72,f.length);
+      else if(fd.indexOf(qd)>=0) hit(52,f.length);
+    }
+  }
+  if(!tier){
+    for(const t of toks){
+      const vars=romajiToKanaVariants(t);
+      for(const kv of vars){ const nk=normSearch(kv); if(nk && fields.some(f=>f.indexOf(nk)>=0)){ hit(40,0); break; } }
+      if(tier) break;
+    }
+  }
+  return tier ? tier*100000-winLen : 0;
+}
+function kanaSwap(s){
+  return String(s||'').replace(/[ぁ-ゖァ-ヶ]/g, c=>{
+    const code=c.charCodeAt(0);
+    return String.fromCharCode(code<0x30A1 ? code+0x60 : code-0x60);
+  });
+}
+function queryYearOf(q){
+  const m=String(q||'').match(/(?:^|\s)((?:19|20)\d{2})(?:\s|$)/);
+  return m ? parseInt(m[1],10) : null;
+}
+function queryVariants(q){
+  const out=[];
+  const push=v=>{ v=(v||'').trim(); if(v && out.indexOf(v)<0) out.push(v); };
+  push(q);
+  push(kanaSwap(q));
+  push(q.replace(/ー/g,''));
+  const yr=queryYearOf(q);
+  if(yr) push(q.replace(new RegExp('\\s*'+yr+'\\s*'),' ').trim());
+  if(/^[a-zA-Z][a-zA-Z\s'-]*$/.test(q.trim())){
+    const toks=q.trim().toLowerCase().split(/\s+/);
+    const kana=toks.map(t=>romajiToKana(t));
+    if(kana.every(Boolean)) push(kana.join(''));
+  }
+  return out.slice(0,4);
+}
+function looseQuery(q){
+  return String(q||'').replace(/[\s　・･\-‐ー―–—_＝＆=&、。,.!?！？「」『』()（）]/g,'')
+    .replace(/(は|が|を|に|の|へ|と|で|も|や)(?=[ぁ-んァ-ヶ一-龥])/g,'');
+}
+function searchBarHTML(id, placeholder, value, inputFn, btnFn){
+  return '<div class="searchrow"><input class="textin" id="'+id+'" type="search" placeholder="'+escA(placeholder)+'" value="'+escA(value||'')+'" oninput="'+inputFn+'(this.value)"><button class="btn primary" onclick="'+btnFn+'()">検索</button></div>';
+}
+function openTmdbSettings(){ showView('set'); openPanel('tmdb'); }
 
 /* ================= TMDb ================= */
 let tmdbQuery='';
@@ -1256,17 +1400,20 @@ function getTmdbToken(){ return (storeGet(LS_TMDB)||'').trim(); }
 async function tmdbFetch(path){
   const tok=getTmdbToken();
   const res=await fetch('https://api.themoviedb.org/3'+path, { headers:{ Authorization:'Bearer '+tok, Accept:'application/json' } });
-  if(res.status===401) throw new Error('TMDbのトークンが無効です（401）。設定タブでトークンを確認してください。');
+  if(res.status===401) throw new Error('TMDbのトークンが無効です（401）');
   if(!res.ok) throw new Error('TMDb検索に失敗しました（HTTP '+res.status+'）');
   return res.json();
 }
-/* 題名を打てば何でも出る検索：ja-JP と en-US の両方で引き、id で重複排除して
-   マージする（日本語題名・原題・英語題名のどれでも当たる）。日本語版を優先し、
-   ポスター・概要が欠けていれば英語版で補う。ページは「もっと見る」で継ぎ足す。 */
+/* 題名を打てば何でも出る検索：表記ゆれバリアント×日英両引きで引き、
+   id で重複排除してマージする。並びは Arcanum 方式の一致度スコア
+   （完全＞前方＞部分、濁点・ローマ字読み込み）→年指定一致→人気順。 */
 async function fetchTmdbSearchPage(q, page){
-  const enc=encodeURIComponent(q);
-  const paths=['/search/movie?language=ja-JP&include_adult=false&page='+page+'&query='+enc,
-               '/search/movie?language=en-US&include_adult=false&page='+page+'&query='+enc];
+  const paths=[];
+  queryVariants(q).forEach(v=>{
+    const enc=encodeURIComponent(v);
+    paths.push('/search/movie?language=ja-JP&include_adult=false&page='+page+'&query='+enc);
+    paths.push('/search/movie?language=en-US&include_adult=false&page='+page+'&query='+enc);
+  });
   const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
   const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
   if(!ok.length) throw settled[0].reason;
@@ -1280,6 +1427,9 @@ async function fetchTmdbSearchPage(q, page){
         if(!cur.poster_path && m.poster_path) cur.poster_path=m.poster_path;
         if(!cur.overview && m.overview) cur.overview=m.overview;
         if(!cur.release_date && m.release_date) cur.release_date=m.release_date;
+        if((!cur.title || cur.title===cur.original_title) && m.title && m.title!==m.original_title) cur.title=m.title;
+        if((m.popularity||0)>(cur.popularity||0)) cur.popularity=m.popularity;
+        if((m.vote_count||0)>(cur.vote_count||0)) cur.vote_count=m.vote_count;
       }
     });
   });
@@ -1289,8 +1439,23 @@ async function fetchTmdbSearchPage(q, page){
     totalResults: Math.max.apply(null, ok.map(j=>j.total_results||0))
   };
 }
+function sortTmdbResults(q){
+  const yr=queryYearOf(q);
+  const qNoYear=yr ? q.replace(new RegExp('\\s*'+yr+'\\s*'),' ').trim() : q;
+  const toks=queryToksOf(qNoYear), qNorm=normSearch(qNoYear);
+  tmdbResults.sort((a,b)=>{
+    let sa=nameScoreForms([a.title,a.original_title],toks,qNorm);
+    let sb=nameScoreForms([b.title,b.original_title],toks,qNorm);
+    if(yr){
+      if(a.release_date && parseInt(a.release_date.slice(0,4),10)===yr) sa+=5000000;
+      if(b.release_date && parseInt(b.release_date.slice(0,4),10)===yr) sb+=5000000;
+    }
+    if(sb!==sa) return sb-sa;
+    return ((b.popularity||0)-(a.popularity||0)) || ((b.vote_count||0)-(a.vote_count||0));
+  });
+}
 function tmdbSearchMsg(){
-  if(!tmdbResults.length) return '見つかりませんでした。別の表記（原題・英語題名）でも試してみてください。';
+  if(!tmdbResults.length) return '見つかりませんでした';
   return '約'+tmdbTotalResults+'件中 '+tmdbResults.length+'件を表示中';
 }
 async function runTmdbSearch(q, page, append){
@@ -1315,6 +1480,15 @@ async function runTmdbSearch(q, page, append){
     } else {
       tmdbResults=r.results;
     }
+    if(!append && !r.results.length){
+      const loose=looseQuery(q);
+      if(loose && loose!==q){
+        const r2=await fetchTmdbSearchPage(loose, 1);
+        if(seq!==tmdbSeq) return;
+        if(r2.results.length){ r.results=r2.results; r.totalPages=r2.totalPages; r.totalResults=r2.totalResults; tmdbResults=r.results; }
+      }
+    }
+    sortTmdbResults(q);
     tmdbPage=page;
     tmdbTotalPages=r.totalPages;
     tmdbTotalResults=r.totalResults;
@@ -1367,7 +1541,7 @@ async function registerTmdb(i, status){
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
     status:(status==='want'?'want':'watched'), rating:(status==='want'?null:rating), memo:null, watchedDate:null });
   touch(); renderAll();
-  alert('登録しました。「作品」タブのライブラリで確認できます。');
+  alert('登録しました');
 }
 
 /* ================= watch providers (TMDb / JustWatch, region JP) =================
@@ -1557,6 +1731,176 @@ function onLibDelete(id){
 }
 
 
+
+/* ================= 人物検索（監督／キャスト共通） =================
+   ローカル集計の絞り込み＋TMDb /search/person。表記ゆれバリアント×
+   日英両引きで引き、並びは Arcanum 方式の一致度（名前完全一致が最上位、
+   次に部門一致を強く優先）→人気順。 */
+const personSearch={
+  directors:{ q:'', results:[], seq:0, timer:null },
+  cast:{ q:'', results:[], seq:0, timer:null }
+};
+let personDetail=null; /* {kind,id,name,works,loading} */
+function onDirQueryInput(v){ onPersonQueryInput('directors', v); }
+function onCastQueryInput(v){ onPersonQueryInput('cast', v); }
+function doDirSearch(){ runPersonSearch('directors'); }
+function doCastSearch(){ runPersonSearch('cast'); }
+function onPersonQueryInput(kind, v){
+  const st=personSearch[kind];
+  st.q=v;
+  if(st.timer) clearTimeout(st.timer);
+  renderPersonBody(kind);
+  if(!v.trim()){ st.seq++; st.results=[]; renderPersonBody(kind); return; }
+  st.timer=setTimeout(()=>{ st.timer=null; runPersonSearch(kind); }, 450);
+}
+function renderPersonBody(kind){ if(kind==='directors') renderDirectors(); else renderCast(); }
+async function fetchPersonSearch(kind, q){
+  const paths=[];
+  queryVariants(q).forEach(v=>{
+    const enc=encodeURIComponent(v);
+    paths.push('/search/person?language=ja-JP&include_adult=false&page=1&query='+enc);
+    paths.push('/search/person?language=en-US&include_adult=false&page=1&query='+enc);
+  });
+  const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
+  const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  if(!ok.length) throw settled[0].reason;
+  const byId={}, order=[];
+  ok.forEach(j=>{
+    (j.results||[]).forEach(m=>{
+      if(!m || !m.id) return;
+      if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
+      else {
+        const cur=byId[m.id];
+        if(!cur.profile_path && m.profile_path) cur.profile_path=m.profile_path;
+        if((!cur.known_for || !cur.known_for.length) && m.known_for && m.known_for.length) cur.known_for=m.known_for;
+        if(!cur.known_for_department && m.known_for_department) cur.known_for_department=m.known_for_department;
+        if((m.popularity||0)>(cur.popularity||0)) cur.popularity=m.popularity;
+      }
+    });
+  });
+  const dept = kind==='directors' ? 'Directing' : 'Acting';
+  const toks=queryToksOf(q), qNorm=normSearch(q);
+  return order.map(id=>byId[id]).sort((a,b)=>{
+    const sa=nameScoreForms([a.name],toks,qNorm), sb=nameScoreForms([b.name],toks,qNorm);
+    const ea=sa>=9000000?1:0, eb=sb>=9000000?1:0;
+    if(eb!==ea) return eb-ea;
+    const da=a.known_for_department===dept?1:0, db=b.known_for_department===dept?1:0;
+    if(db!==da) return db-da;
+    if(sb!==sa) return sb-sa;
+    return (b.popularity||0)-(a.popularity||0);
+  }).slice(0,40);
+}
+async function runPersonSearch(kind){
+  const st=personSearch[kind];
+  const q=st.q.trim();
+  const seq=++st.seq;
+  if(st.timer){ clearTimeout(st.timer); st.timer=null; }
+  if(!q || !getTmdbToken()){ st.results=[]; renderPersonBody(kind); return; }
+  try{
+    let results=await fetchPersonSearch(kind, q);
+    if(seq!==st.seq) return;
+    if(!results.length){
+      const loose=looseQuery(q);
+      if(loose && loose!==q){
+        results=await fetchPersonSearch(kind, loose);
+        if(seq!==st.seq) return;
+      }
+    }
+    st.results=results;
+  }catch(e){
+    if(seq!==st.seq) return;
+    st.results=[];
+  }
+  renderPersonBody(kind);
+}
+function personCardHTML(kind, p){
+  const img=p.profile_path ? 'https://image.tmdb.org/t/p/w185'+p.profile_path : null;
+  const known=(p.known_for||[]).filter(m=>m && (m.title||m.name)).slice(0,2).map(m=>m.title||m.name).join('／');
+  return '<figure class="work" onclick="openPersonDetail(\''+kind+'\','+p.id+',this.getAttribute(\'data-name\'))" data-name="'+escA(p.name||'')+'" role="button" aria-label="'+escA(p.name||'')+'">'
+    + cardPosterHTML(img, p.name, kind==='directors'?'監督':'キャスト', null)
+    + '<figcaption>'+cardTitleHTML(p.name||'')
+    + (known?'<div class="yrs">'+esc(known)+'</div>':'')
+    + '</figcaption></figure>';
+}
+async function openPersonDetail(kind, id, name){
+  personDetail={ kind:kind, id:id, name:name||'', works:[], loading:true };
+  renderPersonBody(kind);
+  try{ window.scrollTo(0,0); }catch(e){}
+  try{
+    const j=await tmdbFetch('/person/'+id+'/movie_credits?language=ja-JP');
+    const raw = kind==='directors'
+      ? (j.crew||[]).filter(m=>m && m.job==='Director')
+      : (j.cast||[]);
+    const seen={};
+    const works=raw.filter(m=>m && m.id && !seen[m.id] && (seen[m.id]=1))
+      .sort((a,b)=>((b.popularity||0)-(a.popularity||0)) || String(b.release_date||'').localeCompare(String(a.release_date||'')));
+    if(personDetail && personDetail.id===id && personDetail.kind===kind){
+      personDetail.works=works; personDetail.loading=false;
+    }
+  }catch(e){
+    if(personDetail && personDetail.id===id){ personDetail.works=[]; personDetail.loading=false; }
+  }
+  renderPersonBody(kind);
+}
+function closePersonDetail(){
+  const k=personDetail && personDetail.kind;
+  personDetail=null;
+  if(k) renderPersonBody(k);
+}
+function personWorkCardHTML(m, i){
+  const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
+  const title=m.title||m.original_title||'';
+  const year=m.release_date ? m.release_date.slice(0,4) : '';
+  const registered=DB.films.some(f=>f.tmdbId===m.id);
+  let h='<figure class="work">'+cardPosterHTML(poster, title, (year?year+'年／':'')+(m.original_title||''), m.id)+'<figcaption>'
+    + cardTitleHTML(title, registered?'<span class="statusbadge">登録済み</span>':'')
+    + '<div class="sub">'+esc(m.original_title||'')+'</div>'
+    + '<div class="yrs">'+esc(year?year+'年':'')+(m.character?'／'+esc(m.character):'')+'</div>';
+  if(!registered){
+    h+='<div class="cardfoot"><div class="btnrow">'
+      + '<button class="btn small" onclick="addPersonWork('+i+',\'want\')">観たいに追加</button>'
+      + '<button class="btn small primary" onclick="addPersonWork('+i+',\'watched\')">観た</button>'
+      + '</div></div>';
+  }
+  h+='</figcaption></figure>';
+  return h;
+}
+function personDetailHTML(kind){
+  const backLabel = kind==='directors' ? '‹ 監督一覧' : '‹ キャスト一覧';
+  let h='<div class="panelnav"><button class="backbtn" onclick="closePersonDetail()">'+backLabel+'</button><div class="panelttl">'+esc(personDetail.name)+'</div></div>';
+  if(personDetail.loading) h+='<div class="note">読み込み中…</div>';
+  else if(personDetail.works.length){ h+=modeBarHTML(); h+=gridHTML(personDetail.works.map(personWorkCardHTML).join('')); }
+  else h+='<div class="empty">見つかりませんでした</div>';
+  return h;
+}
+async function addPersonWork(i, status){
+  if(!personDetail) return;
+  const m=personDetail.works[i]; if(!m) return;
+  if(DB.films.some(f=>f.tmdbId===m.id)) return;
+  let director='', runtime=null;
+  try{
+    const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
+    if(typeof d.runtime==='number') runtime=d.runtime;
+    const crew=(d.credits && d.credits.crew) || [];
+    const dir=crew.find(c=>c.job==='Director');
+    if(dir) director=dir.name||'';
+  }catch(e){ /* 詳細はベストエフォート。登録は続行する */ }
+  DB.films.push({ id:genId(), catalogKey:null, tmdbId:m.id,
+    title:m.title||m.original_title||'', titleOrig:m.original_title||'',
+    year:m.release_date ? parseInt(m.release_date.slice(0,4),10) : null,
+    director:director, runtime:runtime,
+    poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
+    status:status, rating:null, memo:null, watchedDate:null });
+  touch(); renderAll();
+}
+function filterByQuery(list, q, nameOf){
+  const toks=queryToksOf(q);
+  if(!toks.length) return list;
+  const qNorm=normSearch(q);
+  return list.filter(x=>hayMatches(normSearch(nameOf(x)), toks))
+    .slice().sort((a,b)=> nameScoreForms([nameOf(b)],toks,qNorm)-nameScoreForms([nameOf(a)],toks,qNorm));
+}
+
 /* ================= view: 監督 =================
    集計元はライブラリ＋カタログの監督名（既存データのみ）。肖像写真の
    データは無いので捏造せず、代表作ポスターをカードの顔にする。 */
@@ -1592,16 +1936,22 @@ function directorCardHTML(d){
     + '<div class="yrs">観た '+d.watched.length+'本／全 '+d.total+'本</div>'
     + '</figcaption></figure>';
 }
-function openDirector(name){ dirDetail=name; delete renderedRev.directors; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){} }
-function closeDirector(){ dirDetail=null; delete renderedRev.directors; renderDirectors(); }
+function openDirector(name){ dirDetail=name; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){} }
+function closeDirector(){ dirDetail=null; renderDirectors(); }
 function renderDirectors(){
   const wrap=$('directorswrap'); if(!wrap) return;
-  const key=dirDetail||'';
-  if(renderedRev.directors===dataRev && renderedRev.dirDetail===key) return;
-  renderedRev.directors=dataRev; renderedRev.dirDetail=key;
+  if(!$('dirbody')){
+    wrap.innerHTML=searchBarHTML('dirq','監督名で検索',personSearch.directors.q,'onDirQueryInput','doDirSearch')+'<div id="dirbody"></div>';
+  }
+  const body=$('dirbody');
+  const inDetail=!!(dirDetail || (personDetail && personDetail.kind==='directors'));
+  const bar=wrap.querySelector('.searchrow');
+  if(bar) bar.style.display=inDetail ? 'none' : '';
   const stats=directorStats();
   let h='';
-  if(dirDetail){
+  if(personDetail && personDetail.kind==='directors'){
+    h+=personDetailHTML('directors');
+  } else if(dirDetail){
     const d=stats.find(x=>x.name===dirDetail);
     h+='<div class="panelnav"><button class="backbtn" onclick="closeDirector()">‹ 監督一覧</button><div class="panelttl">'+esc(dirDetail)+'</div></div>';
     if(!d){ h+='<div class="empty">この監督の映画が見つかりません</div>'; }
@@ -1613,14 +1963,24 @@ function renderDirectors(){
       if(d.catalog.length) h+='<div class="secttl">カタログの映画</div>'+gridHTML(d.catalog.map(catalogCardHTML).join(''));
     }
   } else {
-    h+='<div class="secttl">監督 <span style="color:var(--sub);font-size:.78em">— '+stats.length+'人</span></div>';
+    const q=personSearch.directors.q.trim();
+    const list=filterByQuery(stats, q, d=>d.name);
+    h+='<div class="secttl">監督 <span style="color:var(--sub);font-size:.78em">— '+list.length+'人</span></div>';
     h+=modeBarHTML();
-    h+= stats.length ? gridHTML(stats.map(directorCardHTML).join(''))
-                      : '<div class="empty">まだ監督の記録がありません</div>';
+    h+= list.length ? gridHTML(list.map(directorCardHTML).join(''))
+                     : (q ? '' : '<div class="empty">まだ監督の記録がありません</div>');
+    if(q && getTmdbToken()){
+      const localNames={};
+      stats.forEach(d=>{ localNames[normSearch(d.name)]=1; });
+      const results=personSearch.directors.results.filter(p=>!localNames[normSearch(p.name||'')]);
+      if(results.length){
+        h+='<div class="secttl">TMDb</div>'+gridHTML(results.map(p=>personCardHTML('directors',p)).join(''));
+      }
+    }
   }
-  wrap.innerHTML=h;
+  body.innerHTML=h;
   scanProviders();
-  wireCardMarqueesIn(wrap);
+  wireCardMarqueesIn(body);
 }
 
 /* ================= view: キャスト =================
@@ -1645,7 +2005,7 @@ async function ensureCastData(){
   const missing=castTargetFilms().filter(t=>!cache['m'+t.tmdbId]);
   if(!missing.length) return;
   castLoading=true; castError='';
-  delete renderedRev.cast; renderCast();
+  renderCast();
   try{
     for(const t of missing){
       const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
@@ -1658,7 +2018,7 @@ async function ensureCastData(){
     castError=(e && e.message) ? e.message : 'キャスト情報の取得に失敗しました';
   }
   castLoading=false;
-  delete renderedRev.cast; renderCast();
+  renderCast();
 }
 function castStats(){
   const cache=castCacheLoad();
@@ -1687,11 +2047,11 @@ function castCardHTML(p){
 }
 function openCast(id){
   castDetail=id; castWorks=[];
-  delete renderedRev.cast; renderCast();
+  renderCast();
   try{ window.scrollTo(0,0); }catch(e){}
   loadCastWorks(id);
 }
-function closeCast(){ castDetail=null; castWorks=[]; delete renderedRev.cast; renderCast(); }
+function closeCast(){ castDetail=null; castWorks=[]; renderCast(); }
 async function loadCastWorks(personId){
   if(!getTmdbToken()) return;
   try{
@@ -1704,7 +2064,7 @@ async function loadCastWorks(personId){
       .sort((a,b)=>(b.popularity||0)-(a.popularity||0))
       .slice(0,8);
   }catch(e){ castWorks=[]; }
-  if(castDetail===personId){ delete renderedRev.cast; renderCast(); }
+  if(castDetail===personId){ renderCast(); }
 }
 async function addCastWork(i, status){
   const m=castWorks[i]; if(!m) return;
@@ -1741,18 +2101,18 @@ function castWorkCardHTML(m, i){
 }
 function renderCast(){
   const wrap=$('castwrap'); if(!wrap) return;
-  const key=(castDetail||'')+'|'+(castLoading?'L':'')+'|'+castWorks.length;
-  if(renderedRev.cast===dataRev && renderedRev.castKey===key) return;
-  renderedRev.cast=dataRev; renderedRev.castKey=key;
-  let h='';
-  if(!getTmdbToken()){
-    h+='<div class="secttl">キャスト</div>'
-      + '<div class="card"><div class="note" style="margin:0">キャスト情報は TMDb から取得します。右上の歯車（設定）で TMDb のトークンを保存すると、登録した映画の出演者から集計してここに並びます。</div></div>';
-    wrap.innerHTML=h;
-    return;
+  if(!$('castbody')){
+    wrap.innerHTML=searchBarHTML('castq','キャスト名で検索',personSearch.cast.q,'onCastQueryInput','doCastSearch')+'<div id="castbody"></div>';
   }
+  const body=$('castbody');
+  const inDetail=!!(castDetail || (personDetail && personDetail.kind==='cast'));
+  const bar=wrap.querySelector('.searchrow');
+  if(bar) bar.style.display=inDetail ? 'none' : '';
   const stats=castStats();
-  if(castDetail){
+  let h='';
+  if(personDetail && personDetail.kind==='cast'){
+    h+=personDetailHTML('cast');
+  } else if(castDetail){
     const p=stats.find(x=>x.id===castDetail);
     h+='<div class="panelnav"><button class="backbtn" onclick="closeCast()">‹ キャスト一覧</button><div class="panelttl">'+esc(p?p.name:'キャスト')+'</div></div>';
     if(!p){ h+='<div class="empty">この人物の記録が見つかりません</div>'; }
@@ -1764,17 +2124,30 @@ function renderCast(){
         h+='<div class="secttl">未登録の代表作</div>'+gridHTML(castWorks.map(castWorkCardHTML).join(''));
       }
     }
+  } else if(!getTmdbToken() && !stats.length){
+    h+='<div class="secttl">キャスト</div>'
+      + '<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
   } else {
-    h+='<div class="secttl">キャスト <span style="color:var(--sub);font-size:.78em">— '+stats.length+'人</span></div>';
+    const q=personSearch.cast.q.trim();
+    const list=filterByQuery(stats, q, p=>p.name);
+    h+='<div class="secttl">キャスト <span style="color:var(--sub);font-size:.78em">— '+list.length+'人</span></div>';
     h+=modeBarHTML();
     if(castLoading) h+='<div class="note">TMDb から出演者情報を取得しています…</div>';
     if(castError) h+='<div class="note">'+esc(castError)+'</div>';
-    if(stats.length) h+=gridHTML(stats.map(castCardHTML).join(''));
-    else if(!castLoading) h+='<div class="empty">まだキャストの記録がありません。映画を登録すると、出演者がここに集計されます。</div>';
+    if(list.length) h+=gridHTML(list.map(castCardHTML).join(''));
+    else if(!castLoading && !q) h+='<div class="empty">まだキャストの記録がありません</div>';
+    if(q && getTmdbToken()){
+      const localIds={};
+      stats.forEach(p=>{ localIds[p.id]=1; });
+      const results=personSearch.cast.results.filter(p=>!localIds[p.id]);
+      if(results.length){
+        h+='<div class="secttl">TMDb</div>'+gridHTML(results.map(p=>personCardHTML('cast',p)).join(''));
+      }
+    }
   }
-  wrap.innerHTML=h;
+  body.innerHTML=h;
   scanProviders();
-  wireCardMarqueesIn(wrap);
+  wireCardMarqueesIn(body);
   ensureCastData();
 }
 
@@ -1831,6 +2204,7 @@ document.addEventListener('pointerdown', function(e){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.1', d:'2026年12月20日', notes:[ '説明文を全部消した。半券は削除し、記録は最近観た＋カレンダー／統計になった。監督・キャスト・作品の3タブに同じ形の検索バーを付け、検索は Arcanum と同じ方式（かな・長音・異体字・ローマ字の表記ゆれを吸収して一致度順）で引けるようにした。設定の歯車アイコンも直した' ]},
   { v:'3.0', d:'2026年12月19日', notes:[ '構造を作り直した：下のタブは「おすすめ／監督／キャスト／作品／記録」の5つになり、設定は右上の歯車へ移った。監督とキャストはカード一覧から詳細へ入れる（キャストは TMDb の出演者情報から集計）。半券・カレンダー・統計と鑑賞件数・最近観たは「記録」に集めた。あわせて Musilabo と同じカード形式にし、大きさは5段階のセグメントで切り替えられる（選択は覚えている）。長い題名は折り返さず1行で流れ、タブやボタンを長押ししてもコピーの吹き出しは出ない' ]},
   { v:'2.7', d:'2026年12月5日', notes:[ '同期の表示を他のアプリと統一：ヘッダーの文字表示をなくし、タイトル横のドットだけで分かる形にした（緑＝同期済み／赤＝未同期・エラー／同期中は赤が柔らかく明滅）。ドットを押すと今まで通り同期できる。詳しい状態は設定に残してある' ]},
   { v:'2.6', d:'2026年11月21日', notes:[ '画面やアプリ自身を説明するだけの案内文を削除・短縮し、読みやすくした' ]},
@@ -1942,8 +2316,7 @@ function renderPanel(){
   else if(key==='tmdb'){
     const tok=getTmdbToken();
     h='<div class="card"><div style="font-weight:700">TMDb連携</div>'
-      +'<div class="note" style="margin-top:4px">映画検索と、各映画の配信情報（どのサブスクで観られるか）の取得に使います。トークンはこの端末内にだけ保存され、Driveには同期されません。</div>'
-      +(tok ? '' : '<div class="note">配信情報の表示にはTMDbトークンが必要です。</div>')
+      +'<div class="note" style="margin-top:4px">トークンはこの端末内にだけ保存され、Driveには同期されません。</div>'
       +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="saveTmdbToken()">保存</button>'
       +(tok ? '<button class="btn" onclick="clearTmdbToken()">消去</button>' : '')+'</div></div>';
@@ -1953,14 +2326,14 @@ function renderPanel(){
       +optRow('標準', UI.fs==='std', "setFs('std')")
       +optRow('大', UI.fs==='big', "setFs('big')")
       +optRow('特大', UI.fs==='huge', "setFs('huge')")
-      +'</div><div class="note">この端末内にだけ保存されます。</div>';
+      +'</div>';
   }
   else if(key==='lh'){
     h='<div class="groupcard">'
       +optRow('狭い', UI.lh==='narrow', "setLh('narrow')")
       +optRow('標準', UI.lh==='std', "setLh('std')")
       +optRow('広い', UI.lh==='wide', "setLh('wide')")
-      +'</div><div class="note">この端末内にだけ保存されます。</div>';
+      +'</div>';
   }
   else if(key==='sound'){
     h='<div class="groupcard">'
@@ -1969,7 +2342,7 @@ function renderPanel(){
       +'</div>'
       +'<div class="card"><div style="font-weight:700">音量 <span id="sndvolval" style="color:var(--acc)">'+UI.sndVol+'%</span></div>'
       +'<input type="range" min="0" max="100" step="5" value="'+UI.sndVol+'" oninput="setSndVol(this.value)" onchange="playTap()" style="margin-top:6px">'
-      +'<div class="note">マナーモードでも鳴ります。</div></div>';
+      +'</div>';
   }
   else if(key==='data'){
     h='<div class="card"><div style="font-weight:700">データ</div><div class="btnrow">'
@@ -2046,7 +2419,7 @@ function showView(name){
   const ALIAS={ home:'rec', criteria:'rec', input:'works', settings:'set' };
   if(ALIAS[name]) name=ALIAS[name];
   else if(name==='calendar' || name==='cal'){ recordsSeg='cal'; name='records'; }
-  else if(name==='stubs' || name==='tickets'){ recordsSeg='stubs'; name='records'; }
+  else if(name==='stubs' || name==='tickets'){ recordsSeg='cal'; name='records'; }
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
@@ -2377,7 +2750,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.0';
+const APP_VERSION='3.1';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
