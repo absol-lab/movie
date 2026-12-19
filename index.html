@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.1">
+<meta name="app-version" content="3.2">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -21,6 +21,7 @@ html{ background:#141210; }
 body{ padding-bottom:96px; font-size:16px; line-height:1.6; -webkit-text-size-adjust:100%; }
 button{ font:inherit; color:inherit; background:none; border:none; cursor:pointer; padding:0; }
 input,textarea,select{ font:inherit; color:inherit; }
+input,textarea,select{ font-size:max(16px,1em); } /* iOS: 入力欄が16px未満だとフォーカス時に自動ズームして戻らなくなる。入力欄は常に16px以上（ピンチズームは残す） */
 a{ color:var(--acc); }
 /* ---------- splash (pure-black fade veil) ---------- */
 #splash{ position:fixed; inset:0; background:#000; z-index:200; transition:opacity .45s ease; }
@@ -68,9 +69,9 @@ main{ padding:12px 14px 0; max-width:640px; margin:0 auto; position:relative; }
 .btn.on{ background:var(--acc); color:#1c1508; border-color:var(--acc); font-weight:700; }
 .btn.danger{ color:var(--red); border-color:var(--red); }
 .btnrow{ display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
-textarea,input.textin,select.textin{ width:100%; background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:11px 12px; font-size:.92em; }
+textarea,input.textin,select.textin{ width:100%; background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:11px 12px; font-size:max(16px,.92em); }
 textarea{ min-height:56px; resize:vertical; }
-.selin{ background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:9px 10px; font-size:.92em; }
+.selin{ background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:9px 10px; font-size:max(16px,.92em); }
 .chiprow{ display:flex; gap:7px; flex-wrap:wrap; margin:8px 0 4px; }
 .tagchip,.chip{ border:1px solid var(--line); background:var(--panel); color:var(--sub); border-radius:999px; padding:7px 13px; font-size:.8em; min-height:44px; cursor:pointer; display:inline-flex; align-items:center; }
 .tagchip.on,.chip.on{ background:var(--acc); color:#1c1508; border-color:var(--acc); font-weight:700; }
@@ -197,7 +198,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 /* ---------- input / library fields ---------- */
 .fieldrow{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
 .fieldrow label{ font-size:.78em; color:var(--sub); display:flex; align-items:center; gap:6px; }
-.fieldrow input[type="date"], .fieldrow input[type="text"].memo{ background:#17140f; border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:16px; color:var(--tx); color-scheme:dark; }
+.fieldrow input[type="date"], .fieldrow input[type="text"].memo{ background:#17140f; border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:max(16px,.92em); color:var(--tx); color-scheme:dark; }
 .fieldrow input[type="text"].memo{ flex:1; min-width:140px; }
 .statusbadge{ display:inline-block; font-size:.66em; border-radius:6px; padding:2px 7px; margin-left:6px; vertical-align:1px; background:rgba(216,162,74,.14); color:var(--acc); border:1px solid rgba(216,162,74,.5); }
 .searchrow{ display:flex; gap:8px; }
@@ -2204,6 +2205,7 @@ document.addEventListener('pointerdown', function(e){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.2', d:'2026年12月20日', notes:[ '検索バーなど入力欄を押した時に画面が拡大されて戻らなくなる問題を修正。入力欄の文字を16px以上にした（ピンチズームはそのまま使える）' ]},
   { v:'3.1', d:'2026年12月20日', notes:[ '説明文を全部消した。半券は削除し、記録は最近観た＋カレンダー／統計になった。監督・キャスト・作品の3タブに同じ形の検索バーを付け、検索は Arcanum と同じ方式（かな・長音・異体字・ローマ字の表記ゆれを吸収して一致度順）で引けるようにした。設定の歯車アイコンも直した' ]},
   { v:'3.0', d:'2026年12月19日', notes:[ '構造を作り直した：下のタブは「おすすめ／監督／キャスト／作品／記録」の5つになり、設定は右上の歯車へ移った。監督とキャストはカード一覧から詳細へ入れる（キャストは TMDb の出演者情報から集計）。半券・カレンダー・統計と鑑賞件数・最近観たは「記録」に集めた。あわせて Musilabo と同じカード形式にし、大きさは5段階のセグメントで切り替えられる（選択は覚えている）。長い題名は折り返さず1行で流れ、タブやボタンを長押ししてもコピーの吹き出しは出ない' ]},
   { v:'2.7', d:'2026年12月5日', notes:[ '同期の表示を他のアプリと統一：ヘッダーの文字表示をなくし、タイトル横のドットだけで分かる形にした（緑＝同期済み／赤＝未同期・エラー／同期中は赤が柔らかく明滅）。ドットを押すと今まで通り同期できる。詳しい状態は設定に残してある' ]},
@@ -2750,7 +2752,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.1';
+const APP_VERSION='3.2';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
