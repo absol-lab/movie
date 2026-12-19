@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.2">
+<meta name="app-version" content="3.3">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -175,6 +175,29 @@ figure.work select.selin{ max-width:100%; }
 .axisrow .fill{ position:absolute; left:0; top:0; bottom:0; background:var(--acc); border-radius:3px; }
 .axisrow .tgt{ position:absolute; top:-3px; width:2px; height:12px; background:var(--acc2); }
 .axisrow .av{ width:52px; flex:none; text-align:right; color:var(--tx); }
+
+/* ---------- 球体ビュー（おすすめ。nothing-to-watch 型の魚眼ポスター球） ---------- */
+.recsegrow{ display:flex; align-items:center; gap:8px; margin-top:2px; }
+.recsegrow .chiprow{ margin:0; }
+.recsegrow .moderow{ margin-left:auto; margin-top:0; }
+.spherewrap{ margin-top:10px; background:radial-gradient(120% 90% at 50% 42%, #221c15 0%, var(--bg) 72%); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.spherehead{ display:flex; align-items:flex-start; gap:10px; padding:14px 14px 4px; min-height:74px; }
+.sphereheadmain{ flex:1; min-width:0; }
+.spheretitle{ display:block; text-align:left; font-size:1.28em; font-weight:800; line-height:1.3; letter-spacing:.01em; padding:0; max-width:100%; }
+.spheretitle .syr{ color:var(--sub); font-weight:600; font-size:.78em; margin-left:7px; white-space:nowrap; }
+.spheregenres{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.spheregenres span{ background:var(--tx); color:#1c1508; border-radius:999px; padding:3px 12px; font-size:.74em; font-weight:700; line-height:1.5; }
+.spherering{ position:relative; flex:none; width:58px; height:58px; }
+.spherering svg{ width:58px; height:58px; transform:rotate(-90deg); }
+.spherering .ringbg{ fill:none; stroke:var(--line); stroke-width:4; }
+.spherering .ringfg{ fill:none; stroke:var(--acc); stroke-width:4; stroke-linecap:round; }
+.spherering .ringtx{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.92em; color:var(--tx); }
+.spherering.off{ visibility:hidden; }
+#spherecv{ display:block; width:100%; height:min(60dvh,540px); min-height:380px; touch-action:none; cursor:grab;
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+#spherecv:active{ cursor:grabbing; }
+.sphereactions{ display:flex; gap:8px; padding:2px 14px 14px; }
+.sphereactions .btn{ flex:1; }
 /* ---------- stars (display) ---------- */
 .stars{ display:flex; gap:4px; margin-top:4px; align-items:center; }
 .stars .st{ color:var(--acc); font-size:.9em; letter-spacing:1px; }
@@ -832,7 +855,13 @@ function renderRec(){
   const wrap=$('recwrap'); if(!wrap) return;
   if(renderedRev.rec===dataRev) return;
   renderedRev.rec=dataRev;
-  let h=modeBarHTML();
+  if(recViewMode()==='sphere'){
+    wrap.innerHTML=recSegHTML()+sphereHTML();
+    sphereMount();
+    return;
+  }
+  sphereStop();
+  let h=recSegHTML();
   h+='<div class="secttl">おすすめ</div>';
   const r=computeRecommendations();
   if(!r.picks.length){
@@ -848,6 +877,336 @@ function renderRec(){
   scanProviders();
   wireCardMarqueesIn(wrap);
 }
+/* ================= 球体ビュー（おすすめ） =================
+   nothing-to-watch.port80.ch の形（ポスターを球面に並べ、真ん中に来た
+   映画が大きく出る）を Cinelabo 向けに。Canvas 2D の魚眼投影で、
+   描画は操作中・慣性アニメーション中だけ rAF を回し、タブを離れたら止める。
+   中身はカタログのおすすめ候補（7軸スコア付き）＋、トークンと★4以上の
+   お気に入りがあれば TMDb similar/recommendations の候補。TMDb 由来で
+   軸データが無いものは一致率を出さない（捏造しない）。 */
+const TMDB_GENRES={28:'アクション',12:'アドベンチャー',16:'アニメ',35:'コメディ',80:'犯罪',99:'ドキュメンタリー',18:'ドラマ',10751:'ファミリー',14:'ファンタジー',36:'歴史',27:'ホラー',10402:'音楽',9648:'ミステリー',10749:'ロマンス',878:'SF',10770:'テレビ映画',53:'スリラー',10752:'戦争',37:'西部劇'};
+function recViewMode(){ return (typeof UI!=='undefined' && UI.recView==='sphere') ? 'sphere' : 'card'; }
+function setRecView(v){
+  if(v!=='card' && v!=='sphere') return;
+  UI.recView=v; saveUI();
+  if(v!=='sphere') sphereStop();
+  delete renderedRev.rec;
+  renderRec();
+  wireCardMarqueesIn($('v-rec'));
+}
+function recSegHTML(){
+  const m=recViewMode();
+  return '<div class="recsegrow"><div class="chiprow">'
+    + '<button class="tagchip'+(m==='card'?' on':'')+'" onclick="setRecView(\'card\')">カード</button>'
+    + '<button class="tagchip'+(m==='sphere'?' on':'')+'" onclick="setRecView(\'sphere\')">球体</button>'
+    + '</div>' + (m==='card' ? modeBarHTML() : '') + '</div>';
+}
+function sphereHTML(){
+  return '<div class="spherewrap">'
+    + '<div class="spherehead"><div class="sphereheadmain">'
+    + '<button type="button" class="spheretitle" id="spheretitle" onclick="sphereOpenCenter()"></button>'
+    + '<div class="spheregenres" id="spheregenres"></div></div>'
+    + '<div class="spherering off" id="spherering"><svg viewBox="0 0 58 58"><circle class="ringbg" cx="29" cy="29" r="25"/><circle class="ringfg" id="sphereringfg" cx="29" cy="29" r="25"/></svg><div class="ringtx" id="sphereringtx"></div></div>'
+    + '</div>'
+    + '<canvas id="spherecv" aria-label="おすすめの球体"></canvas>'
+    + '<div class="sphereactions">'
+    + '<button class="btn small" onclick="sphereAdd(\'want\')">観たいに追加</button>'
+    + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">観た</button>'
+    + '</div></div>';
+}
+const SPH={ items:[], pts:[], rotX:0, rotY:0, velX:0, velY:0, raf:0, dragging:false,
+  center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false };
+function sphereCatalogItems(){
+  const r=computeRecommendations();
+  return r.picks.map(p=>({ key:p.film.key, tmdbId:p.film.tmdbId||null, title:p.film.title,
+    titleOrig:p.film.titleOrig||'', year:p.film.year||null, director:p.film.director||'',
+    genres:p.film.genres||[], poster:p.film.poster||null, score:p.score }));
+}
+function sphereBuildPoints(){
+  const n=SPH.items.length, ga=Math.PI*(3-Math.sqrt(5));
+  SPH.pts=SPH.items.map((it,i)=>{
+    const z=n>1 ? 1-2*(i+0.5)/n : 1;
+    const r=Math.sqrt(Math.max(0,1-z*z)), th=ga*i;
+    return { x:r*Math.cos(th), y:r*Math.sin(th), z:z };
+  });
+  SPH.center=-1;
+}
+function sphereBuild(){
+  SPH.items=sphereCatalogItems();
+  SPH.builtRev=dataRev;
+  sphereBuildPoints();
+  SPH.items.slice(0,90).forEach(it=>sphereImg(it)); /* 上位から先読み */
+  sphereFetchTmdb();
+}
+async function sphereFetchTmdb(){
+  if(!getTmdbToken()) return;
+  const favs=DB.films.filter(f=>f.status==='watched' && typeof f.rating==='number' && f.rating>=4 && tmdbIdForFilm(f))
+    .sort((a,b)=>b.rating-a.rating).slice(0,6);
+  if(!favs.length) return;
+  const rev=dataRev;
+  const paths=[];
+  favs.forEach(f=>{ const id=tmdbIdForFilm(f);
+    paths.push('/movie/'+id+'/similar?language=ja-JP&page=1');
+    paths.push('/movie/'+id+'/recommendations?language=ja-JP&page=1');
+  });
+  let settled;
+  try{ settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p))); }catch(e){ return; }
+  if(rev!==dataRev) return; /* データが変わっていたら古い候補は捨てる */
+  const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
+  const inSphere=new Set(SPH.items.map(it=>it.tmdbId).filter(Boolean));
+  const cand=[];
+  settled.forEach(r=>{
+    if(r.status!=='fulfilled') return;
+    (r.value.results||[]).forEach(m=>{
+      if(!m || !m.id || inLib.has(m.id) || inSphere.has(m.id)) return;
+      inSphere.add(m.id);
+      cand.push({ key:null, tmdbId:m.id, title:m.title||m.original_title||'',
+        titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+        director:'', genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
+        poster:m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:null,
+        score:null, pop:m.popularity||0, vc:m.vote_count||0 });
+    });
+  });
+  if(!cand.length) return;
+  cand.sort((a,b)=>((b.pop*Math.log10(b.vc+10))-(a.pop*Math.log10(a.vc+10))));
+  SPH.items=SPH.items.concat(cand.slice(0, Math.max(0, 340-SPH.items.length)));
+  sphereBuildPoints();
+  sphereDrawSoon();
+}
+function sphereProject(p, rotX, rotY){
+  const cy=Math.cos(rotY), sy=Math.sin(rotY), cx=Math.cos(rotX), sx=Math.sin(rotX);
+  const x1=p.x*cy+p.z*sy, z1=-p.x*sy+p.z*cy, y1=p.y;
+  const y2=y1*cx-z1*sx, z2=y1*sx+z1*cx;
+  return { x:x1, y:y2, z:z2 };
+}
+function sphereCenterIndex(){
+  let best=-1, bz=-2;
+  for(let i=0;i<SPH.pts.length;i++){
+    const q=sphereProject(SPH.pts[i], SPH.rotX, SPH.rotY);
+    if(q.z>bz){ bz=q.z; best=i; }
+  }
+  return best;
+}
+function sphereCenterItem(){
+  const i=sphereCenterIndex();
+  return i>=0 ? SPH.items[i] : null;
+}
+function sphereImg(item){
+  if(!item.poster) return null;
+  if(item._img && item._img.complete && item._img.naturalWidth>0) return item._img;
+  if(!item._imgState){
+    item._imgState='queued';
+    SPH.imgQueue.push(item);
+    spherePumpImgs();
+  }
+  return null;
+}
+function spherePumpImgs(){
+  while(SPH.imgInflight<12 && SPH.imgQueue.length){
+    const item=SPH.imgQueue.shift();
+    if(item._imgState!=='queued') continue;
+    item._imgState='loading'; SPH.imgInflight++;
+    const img=new Image();
+    img.onload=()=>{ item._img=img; item._imgState='done'; SPH.imgInflight--; spherePumpImgs(); sphereDrawSoon(); };
+    img.onerror=()=>{ item._imgState='err'; SPH.imgInflight--; spherePumpImgs(); };
+    img.src=item.poster.replace('/t/p/w342/','/t/p/w185/');
+  }
+}
+function sphereDrawSoon(){
+  if(SPH.raf || currentView!=='rec' || recViewMode()!=='sphere') return;
+  SPH.raf=requestAnimationFrame(ts=>{ SPH.raf=0; sphereFrame(ts); });
+}
+function sphereStart(){
+  if(SPH.raf) return;
+  SPH.lastTs=0;
+  SPH.raf=requestAnimationFrame(sphereFrame);
+}
+function sphereStop(){
+  if(SPH.raf){ cancelAnimationFrame(SPH.raf); SPH.raf=0; }
+  SPH.velX=0; SPH.velY=0; SPH.dragging=false;
+}
+function sphereFrame(ts){
+  SPH.raf=0;
+  if(currentView!=='rec' || recViewMode()!=='sphere') return;
+  const dt=SPH.lastTs ? Math.min(0.05,(ts-SPH.lastTs)/1000) : 0.016;
+  SPH.lastTs=ts;
+  if(SPH.dragging){ sphereDraw(); return; }
+  if(Math.abs(SPH.velX)>0.002 || Math.abs(SPH.velY)>0.002){
+    SPH.rotY+=SPH.velY*dt;
+    SPH.rotX=Math.max(-1.35, Math.min(1.35, SPH.rotX+SPH.velX*dt));
+    const decay=Math.pow(0.12, dt); /* 慣性の減衰 */
+    SPH.velX*=decay; SPH.velY*=decay;
+    sphereDraw();
+    SPH.raf=requestAnimationFrame(sphereFrame);
+  } else {
+    SPH.velX=0; SPH.velY=0;
+    sphereDraw();
+  }
+}
+function sphereDraw(){
+  const cv=$('spherecv'); if(!cv) return;
+  const w=cv.clientWidth, h=cv.clientHeight;
+  if(!w || !h){ SPH.pending=true; return; }
+  SPH.pending=false;
+  const dpr=Math.min(2, window.devicePixelRatio||1);
+  if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
+    cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  }
+  const ctx=cv.getContext('2d'); if(!ctx) return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const cxp=w/2, cyp=h/2, R=Math.max(w,h)*0.60, base=Math.min(w,h)*0.26;
+  const proj=SPH.pts.map((p,i)=>{
+    const q=sphereProject(p, SPH.rotX, SPH.rotY);
+    const theta=Math.acos(Math.max(-1, Math.min(1, q.z)));
+    const sr=R*Math.pow(theta/Math.PI, 0.62);
+    const r2=Math.hypot(q.x,q.y);
+    const sc=r2>1e-6 ? sr/r2 : 0;
+    return { i:i, x:cxp+q.x*sc, y:cyp-q.y*sc, z:q.z,
+      pw:base*Math.pow((q.z+1)/2, 2.0) };
+  });
+  proj.sort((a,b)=>a.z-b.z); /* 奥から描く */
+  let centerI=-1, bz=-2;
+  proj.forEach(d=>{ if(d.z>bz){ bz=d.z; centerI=d.i; } });
+  for(const d of proj){
+    const item=SPH.items[d.i];
+    const alpha=0.25+0.75*Math.pow((d.z+1)/2, 2);
+    ctx.globalAlpha=alpha;
+    if(d.pw<9){
+      ctx.fillStyle='#9a865f';
+      ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(1.4, d.pw/2), 0, Math.PI*2); ctx.fill();
+      continue;
+    }
+    const ph=d.pw*1.5, x=d.x-d.pw/2, y=d.y-ph/2;
+    const img=(d.z>0.35) ? sphereImg(item) : (item._img && item._img.complete && item._img.naturalWidth>0 ? item._img : null);
+    ctx.save();
+    const rad=Math.min(8, d.pw*0.09);
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(x,y,d.pw,ph,rad); else ctx.rect(x,y,d.pw,ph);
+    ctx.clip();
+    if(img) ctx.drawImage(img, x, y, d.pw, ph);
+    else {
+      ctx.fillStyle='#2e271e'; ctx.fillRect(x,y,d.pw,ph);
+      if(d.pw>=54){
+        ctx.fillStyle='#a99e8c'; ctx.font='600 10px sans-serif';
+        ctx.textAlign='center'; ctx.textBaseline='middle';
+        const title=String(item.title||'');
+        const lines=[]; let line='';
+        for(const ch of title){ if(ctx.measureText(line+ch).width>d.pw-10 && line){ lines.push(line); line=ch; if(lines.length>=3) break; } else line+=ch; }
+        if(line && lines.length<3) lines.push(line);
+        lines.forEach((ln,li)=>ctx.fillText(ln, d.x, d.y+(li-(lines.length-1)/2)*13));
+      }
+    }
+    ctx.restore();
+    ctx.strokeStyle='rgba(216,162,74,.16)'; ctx.lineWidth=1;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(x,y,d.pw,ph,rad); else ctx.rect(x,y,d.pw,ph);
+    ctx.stroke();
+    if(d.i===centerI){
+      ctx.globalAlpha=1;
+      ctx.strokeStyle='#d8a24a'; ctx.lineWidth=2;
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x-1,y-1,d.pw+2,ph+2,rad+1); else ctx.rect(x-1,y-1,d.pw+2,ph+2);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;
+  if(centerI!==SPH.center){ SPH.center=centerI; sphereUpdateHead(); }
+}
+function sphereUpdateHead(){
+  const it=SPH.center>=0 ? SPH.items[SPH.center] : null;
+  const t=$('spheretitle'), g=$('spheregenres'), ring=$('spherering');
+  if(!t) return;
+  if(!it){ t.textContent=''; if(g) g.innerHTML=''; if(ring) ring.classList.add('off'); return; }
+  t.innerHTML=esc(it.title)+(it.year?'<span class="syr">('+it.year+')</span>':'');
+  if(g) g.innerHTML=(it.genres||[]).slice(0,3).map(x=>'<span>'+esc(x)+'</span>').join('');
+  if(ring){
+    if(typeof it.score==='number'){
+      ring.classList.remove('off');
+      const C=2*Math.PI*25;
+      const fg=$('sphereringfg');
+      if(fg){ fg.style.strokeDasharray=C; fg.style.strokeDashoffset=C*(1-Math.max(0,Math.min(100,it.score))/100); }
+      const tx=$('sphereringtx'); if(tx) tx.textContent=it.score+'%';
+    } else ring.classList.add('off'); /* 軸データが無い候補は％を出さない */
+  }
+}
+function sphereOpenCenter(){
+  const it=sphereCenterItem(); if(!it) return;
+  if(it.poster){
+    openLightbox(it.poster, it.title, metaLine(it));
+    fillLbProv(it.tmdbId||null);
+  }
+}
+async function sphereAdd(status){
+  const it=sphereCenterItem(); if(!it || SPH.adding) return;
+  if(it.key){ addCatalogFilm(it.key, status, null); return; }
+  if(!it.tmdbId) return;
+  if(DB.films.some(f=>f.tmdbId===it.tmdbId)) return;
+  SPH.adding=true;
+  let director='', runtime=null;
+  try{
+    const d=await tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=credits');
+    if(typeof d.runtime==='number') runtime=d.runtime;
+    const dir=((d.credits&&d.credits.crew)||[]).find(c=>c.job==='Director');
+    if(dir) director=dir.name||'';
+  }catch(e){ /* 詳細はベストエフォート。登録は進める */ }
+  SPH.adding=false;
+  DB.films.push({ id:genId(), catalogKey:null, tmdbId:it.tmdbId, title:it.title,
+    titleOrig:it.titleOrig||'', year:it.year||null, director:director, runtime:runtime,
+    poster:it.poster?it.poster.replace('/t/p/w185/','/t/p/w342/'):null,
+    status:(status==='want'?'want':'watched'), rating:null, memo:null, watchedDate:null });
+  touch(); renderAll();
+}
+function sphereMount(){
+  const cv=$('spherecv'); if(!cv) return;
+  if(SPH.builtRev!==dataRev) sphereBuild();
+  if(!cv._sphereWired){
+    cv._sphereWired=true;
+    let drag=null;
+    cv.addEventListener('pointerdown', e=>{
+      e.stopPropagation();
+      drag={ id:e.pointerId, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY, t:performance.now(), moved:0 };
+      SPH.dragging=true; SPH.velX=0; SPH.velY=0;
+      try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+      sphereStart();
+    });
+    cv.addEventListener('pointermove', e=>{
+      if(!drag || e.pointerId!==drag.id) return;
+      const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+      drag.moved+=Math.abs(dx)+Math.abs(dy);
+      drag.x=e.clientX; drag.y=e.clientY;
+      SPH.rotY+=dx*0.0055;
+      SPH.rotX=Math.max(-1.35, Math.min(1.35, SPH.rotX+dy*0.0055));
+      SPH.velY=dx*0.0055*60; SPH.velX=dy*0.0055*60;
+      sphereDrawSoon();
+    });
+    const end=e=>{
+      if(!drag || e.pointerId!==drag.id) return;
+      const quick=performance.now()-drag.t<350;
+      const tap=drag.moved<8 && quick;
+      const rect=cv.getBoundingClientRect();
+      const nearCenter=Math.hypot(e.clientX-(rect.left+rect.width/2), e.clientY-(rect.top+rect.height/2))<Math.min(rect.width,rect.height)*0.24;
+      drag=null; SPH.dragging=false;
+      if(tap){ SPH.velX=0; SPH.velY=0; if(nearCenter) sphereOpenCenter(); }
+      sphereStart(); /* 慣性 or 最終描画 */
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+  }
+  sphereDraw();
+  sphereUpdateHead();
+  if(currentView==='rec' && !mqReduced() && Math.abs(SPH.velY)<0.01){
+    SPH.velY=0.45; /* 入場のひと回し（減衰して止まる） */
+    sphereStart();
+  }
+}
+function sphereResume(){
+  if(recViewMode()!=='sphere') return;
+  if(SPH.builtRev!==dataRev || SPH.pending || !$('spherecv')){ delete renderedRev.rec; renderRec(); return; }
+  sphereDraw();
+  sphereUpdateHead();
+}
+
 function renderRecordsHead(){
   const wrap=$('recordshead'); if(!wrap) return;
   if(renderedRev.recordsHead===dataRev) return;
@@ -2154,9 +2513,9 @@ function renderCast(){
 
 /* ================= UI settings (device-local only, never synced) ================= */
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, sndVol:20, seenVer:'2.2', cardMode:'def' };
+const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, sndVol:20, seenVer:'2.2', cardMode:'def', recView:'card' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='def'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='def'; if(UI.recView!=='sphere') UI.recView='card'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -2205,6 +2564,7 @@ document.addEventListener('pointerdown', function(e){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.3', d:'2026年12月20日', notes:[ 'おすすめに球体ビューを追加。カード／球体の切替で、ポスターが球面に並び、指で回すと真ん中に来た映画の題名・ジャンル・一致率が出る。真ん中のポスターを押すと詳細が開き、そのまま観たい／観たに追加できる' ]},
   { v:'3.2', d:'2026年12月20日', notes:[ '検索バーなど入力欄を押した時に画面が拡大されて戻らなくなる問題を修正。入力欄の文字を16px以上にした（ピンチズームはそのまま使える）' ]},
   { v:'3.1', d:'2026年12月20日', notes:[ '説明文を全部消した。半券は削除し、記録は最近観た＋カレンダー／統計になった。監督・キャスト・作品の3タブに同じ形の検索バーを付け、検索は Arcanum と同じ方式（かな・長音・異体字・ローマ字の表記ゆれを吸収して一致度順）で引けるようにした。設定の歯車アイコンも直した' ]},
   { v:'3.0', d:'2026年12月19日', notes:[ '構造を作り直した：下のタブは「おすすめ／監督／キャスト／作品／記録」の5つになり、設定は右上の歯車へ移った。監督とキャストはカード一覧から詳細へ入れる（キャストは TMDb の出演者情報から集計）。半券・カレンダー・統計と鑑賞件数・最近観たは「記録」に集めた。あわせて Musilabo と同じカード形式にし、大きさは5段階のセグメントで切り替えられる（選択は覚えている）。長い題名は折り返さず1行で流れ、タブやボタンを長押ししてもコピーの吹き出しは出ない' ]},
@@ -2425,6 +2785,7 @@ function showView(name){
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
+  if(name!=='rec') sphereStop();
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===name));
@@ -2448,6 +2809,7 @@ function showView(name){
   }
   try{ window.scrollTo(0,0); }catch(e){}
   renderView(name);
+  if(name==='rec') sphereResume();
   if(newSec) wireCardMarqueesIn(newSec);
   pinNav();
 }
@@ -2481,9 +2843,9 @@ function healNav(){
   requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ nav.style.opacity=''; }); });
 }
 let navHealTimer=null;
-window.addEventListener('resize', ()=>{ moveInd(); pinNav(); });
+window.addEventListener('resize', ()=>{ moveInd(); pinNav(); if(currentView==='rec' && recViewMode()==='sphere') sphereDrawSoon(); });
 window.addEventListener('scroll', ()=>{ if(navHealTimer) clearTimeout(navHealTimer); navHealTimer=setTimeout(healNav, 160); }, { passive:true });
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(healNav, 60); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) sphereStop(); else setTimeout(healNav, 60); });
 /* ================= swipe back (Pointer Events + direction lock + capture; template v1.2 pattern) ================= */
 function swipeBack(el, followEl, underEl, onBack, canStart){
   if(!el || !followEl) return;
@@ -2752,7 +3114,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.2';
+const APP_VERSION='3.3';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
