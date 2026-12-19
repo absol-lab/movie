@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.8">
+<meta name="app-version" content="3.0">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -36,8 +36,8 @@ h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px
 #syncbar .err{ color:var(--red); }
 .hrow{ display:flex; align-items:center; gap:10px; }
 #savetime{ margin-left:auto; color:var(--sub); font-size:.72em; white-space:nowrap; letter-spacing:.04em; }
-#bellbtn{ position:relative; width:40px; height:40px; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx); }
-#bellbtn svg{ width:20px; height:20px; }
+#bellbtn,#gearbtn{ position:relative; width:40px; height:40px; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx); }
+#bellbtn svg,#gearbtn svg{ width:20px; height:20px; }
 #bellbadge{ position:absolute; top:-4px; right:-4px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:var(--red); color:#fff; font-size:10px; font-weight:800; line-height:1; display:none; align-items:center; justify-content:center; }
 #bellbadge.on{ display:flex; }
 .sbhint{ color:var(--acc); }
@@ -83,14 +83,78 @@ span.tagchip,span.chip{ cursor:default; }
 .poster{ position:relative; flex:none; align-self:flex-start; aspect-ratio:2/3; border-radius:10px; overflow:hidden; background:var(--panel2); border:1px solid var(--line); cursor:pointer; padding:0; display:block; }
 .poster .pfb{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:6px; text-align:center; font-size:11px; line-height:1.45; color:var(--sub); word-break:break-all; }
 .poster img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
-/* ---------- recommendation cards (Musilabo two-tier) ---------- */
-.recrow{ display:flex; gap:12px; align-items:flex-start; }
-.postwrap{ position:relative; flex:none; align-self:flex-start; }
+/* ---------- 操作系のコピー吹き出し・テキスト選択を無効化（全アプリ恒常ルール 2026-11-30） ----------
+   タブ／ボタン／チップ等の操作系は長押しでも iOS の選択・コピー吹き出しを出さない。
+   読み物テキスト（紹介文・履歴・メモ表示など）と入力・編集面は対象外。 */
+button, .tagchip, .chip, .axchip, .ribbon, .datestrip, .scorebox, .topbadge, .ranknum, .statusbadge, #nav, .modebar{
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+}
+.poster img, figure.work img{ -webkit-touch-callout:none; -webkit-user-drag:none; }
+input, textarea, select{ -webkit-touch-callout:default; -webkit-user-select:text; user-select:text; }
+/* ---------- カード形式（Musilabo v3.274 の型を移植：figure.work＋.grid 5段階＋modebar＋1行マーキー） ----------
+   型の出自は図鑑トップ（Musilabo v3.107/v3.158 で移植済みの形）。差し替えは
+   ポスター比率（4:3→2:3）とデータの差し込み口だけ。 */
+figure.work{ margin:0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:6px; overflow:hidden; }
+figure.work .ph{ position:relative; aspect-ratio:2/3; background:var(--panel2); overflow:hidden; border-radius:9px; }
+figure.work .ph .poster{ width:100%; height:100%; border:none; border-radius:9px; }
+figure.work figcaption{ padding:7px 4px 3px; }
+figure.work .nm{ font-family:"Hiragino Mincho ProN","Hiragino Mincho Pro","Yu Mincho","YuMincho",serif; font-size:14.5px; line-height:1.35; display:flex; align-items:baseline; gap:5px; }
+figure.work .nmwrap{ flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; }
+figure.work .nmtx{ display:inline-block; white-space:nowrap; will-change:transform; }
+figure.work .nmtx.mq{ animation:nmmq 10s linear infinite; }
+figure.work .nmtx.mq.mqwa{ animation:none; }
+@keyframes nmmq{
+  0%{ transform:translateX(0); opacity:1; }
+  14%{ transform:translateX(0); opacity:1; animation-timing-function:ease-in-out; }
+  68%{ transform:translateX(var(--mqx,0px)); opacity:1; }
+  80%{ transform:translateX(var(--mqx,0px)); opacity:1; }
+  86%{ transform:translateX(var(--mqx,0px)); opacity:0; }
+  87%{ transform:translateX(0); opacity:0; }
+  94%{ transform:translateX(0); opacity:1; }
+  100%{ transform:translateX(0); opacity:1; }
+}
+@media (prefers-reduced-motion: reduce){ figure.work .nmtx.mq{ animation:none; } }
+figure.work .sub{ font-size:10.5px; color:var(--sub); line-height:1.4; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+figure.work .yrs{ font-size:11px; color:var(--sub); letter-spacing:.03em; line-height:1.35; margin-top:1px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+figure.work .ph .scorebox{ position:absolute; left:6px; bottom:6px; width:auto; background:rgba(18,15,12,.88); border-radius:10px; padding:3px 9px 5px; z-index:2; }
+figure.work .ph .scorebox .num{ font-size:20px; }
+figure.work .areason{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+figure.work .cardfoot{ margin-top:9px; border-top:1px solid var(--line); padding-top:9px; }
+figure.work .cardfoot .btnrow{ margin-top:0; }
+figure.work .fieldrow input[type="date"]{ max-width:100%; min-width:0; }
+figure.work .fieldrow input[type="text"].memo{ min-width:0; }
+figure.work select.selin{ max-width:100%; }
+.grid{ display:grid; gap:10px; margin-top:8px; margin-bottom:6px; align-items:start; }
+.grid.wide{ grid-template-columns:1fr; }
+.grid.def{ grid-template-columns:1fr 1fr; }
+.grid.compact{ grid-template-columns:repeat(3,1fr); gap:10px; }
+.grid.mini{ grid-template-columns:repeat(4,1fr); gap:8px; }
+.grid.micro{ grid-template-columns:repeat(5,1fr); gap:6px; }
+.grid.wide figure.work .nm{ font-size:18px; }
+.grid.compact figure.work .nm{ font-size:12px; }
+.grid.compact figure.work .sub, .grid.compact figure.work .areason, .grid.compact figure.work .axisbars, .grid.compact figure.work .axchips{ display:none; }
+.grid.mini figure.work .nm{ font-size:10.5px; }
+.grid.mini figure.work .sub, .grid.mini figure.work .areason, .grid.mini figure.work .axisbars, .grid.mini figure.work .axchips{ display:none; }
+.grid.mini figure.work{ padding:3px; }
+.grid.mini figure.work figcaption{ padding:3px 1px 1px; }
+.grid.mini figure.work .yrs{ font-size:9.5px; -webkit-line-clamp:1; }
+.grid.micro figure.work .nm{ font-size:9.5px; }
+.grid.micro figure.work .sub, .grid.micro figure.work .areason, .grid.micro figure.work .axisbars, .grid.micro figure.work .axchips{ display:none; }
+.grid.micro figure.work .yrs{ font-size:8.5px; -webkit-line-clamp:1; }
+.grid.mini figure.work .btn, .grid.micro figure.work .btn{ min-height:40px; padding:6px 8px; font-size:11px; width:100%; }
+.grid.mini figure.work .provline, .grid.micro figure.work .provline{ font-size:10px; line-height:1.45; }
+.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:5px; justify-content:flex-end; }
+.modebar{ display:flex; margin-top:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.modebar button{ flex:1; background:none; border:none; border-left:1px solid var(--line); padding:9px 0; font-size:12.5px; letter-spacing:.06em; color:var(--sub); font-family:inherit; min-height:48px; cursor:pointer; }
+.modebar button svg{ width:19px; height:19px; display:block; margin:0 auto; }
+.modebar button:first-child{ border-left:none; }
+.modebar button.on{ color:var(--tx); font-weight:600; box-shadow:inset 0 -3px 0 var(--acc); }
+.moderow .modebar{ flex:none; flex-shrink:0; }
+.moderow .modebar button{ flex:0 0 40px; width:40px; }
+/* ---------- recommendation card bits ---------- */
 .scorebox{ flex:none; width:58px; text-align:center; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:7px 0 5px; }
 .scorebox .num{ font-size:24px; font-weight:800; color:var(--acc); line-height:1; }
 .scorebox .lbl{ font-size:9px; color:var(--sub); margin-top:3px; letter-spacing:.1em; }
-.postwrap .scorebox{ position:absolute; left:6px; bottom:6px; width:auto; background:rgba(18,15,12,.88); border-radius:10px; padding:3px 9px 5px; }
-.postwrap .scorebox .num{ font-size:20px; }
 .atitle{ font-size:15px; font-weight:700; line-height:1.35; }
 .ftitle{ font-size:15px; font-weight:700; line-height:1.35; }
 .aartist,.forig{ color:var(--acc2); font-size:.86em; margin-top:1px; }
@@ -123,13 +187,6 @@ span.tagchip,span.chip{ cursor:default; }
 .bignum .bn{ font-size:40px; font-weight:800; line-height:1.1; }
 .bignum .bn .unit{ font-size:18px; color:var(--acc); font-weight:800; margin-left:3px; }
 .bignum .bl{ font-size:.78em; color:var(--sub); letter-spacing:.06em; margin-top:2px; }
-/* ---------- RECENT rows ---------- */
-.recent{ display:flex; gap:10px; align-items:center; }
-.recent .rmain{ flex:1; min-width:0; }
-.recent .rside{ flex:none; text-align:right; }
-.recent .rdate{ font-size:.8em; color:var(--sub); font-weight:700; }
-.recent .provtop{ font-size:.8em; font-weight:700; color:var(--acc2); margin-top:1px; }
-.recent .provtop:empty{ display:none; }
 /* ---------- criteria ---------- */
 .critrow{ padding:10px 0; border-bottom:1px solid var(--line); }
 .critrow:last-child{ border-bottom:none; }
@@ -138,9 +195,7 @@ span.tagchip,span.chip{ cursor:default; }
 .crithead .cv{ margin-left:auto; font-weight:800; color:var(--acc); }
 .crithint{ font-size:.8em; color:var(--sub); margin-top:2px; line-height:1.6; }
 input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
-/* ---------- input / library rows ---------- */
-.librow{ display:flex; gap:10px; align-items:flex-start; }
-.libmain{ flex:1; min-width:0; }
+/* ---------- input / library fields ---------- */
 .fieldrow{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
 .fieldrow label{ font-size:.78em; color:var(--sub); display:flex; align-items:center; gap:6px; }
 .fieldrow input[type="date"], .fieldrow input[type="text"].memo{ background:#17140f; border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:16px; color:var(--tx); color-scheme:dark; }
@@ -149,11 +204,8 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 .searchrow{ display:flex; gap:8px; }
 .searchrow .textin{ flex:1; }
 .searchrow .btn{ flex:none; }
-.tmdbrow{ display:flex; gap:10px; align-items:flex-start; }
 .formgrid label{ display:block; font-size:.8em; color:var(--sub); margin:8px 0 4px; }
-/* ---------- stubs （半券） ---------- */
-.stubgrid{ display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:4px; }
-.stubp{ width:100%; }
+/* ---------- stubs （半券） overlays ---------- */
 .ribbon{ position:absolute; top:0; right:7px; z-index:2; background:var(--red); color:var(--tx); font-size:10px; font-weight:800; letter-spacing:.02em; padding:3px 5px 7px; line-height:1.15; text-align:center; clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
 .ribbon .rst{ color:#f5c66b; }
 .datestrip{ position:absolute; left:0; bottom:7px; z-index:2; background:rgba(18,15,12,.88); color:var(--tx); font-size:10px; font-weight:700; letter-spacing:.06em; padding:2px 7px; }
@@ -256,36 +308,36 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
       <h1>Cinelabo<span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span><span class="en">MOVIE ATLAS</span></h1>
       <span id="savetime"></span>
       <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span id="bellbadge"></span></button>
+      <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.9M12 18.3v2.9M2.8 12h2.9M18.3 12h2.9M5.2 5.2l2 2M16.8 16.8l2 2M18.8 5.2l-2 2M7.2 16.8l-2 2"/></svg></button>
     </div>
   </header>
 
   <main>
-    <!-- ホーム（おすすめ＋RECENT＋判定基準） -->
-    <section class="view on" id="v-home"><div id="homewrap"></div><div id="criteriawrap"></div></section>
+    <!-- おすすめ（おすすめ＋候補＋判定基準） -->
+    <section class="view on" id="v-rec"><div id="recwrap"></div><div id="criteriawrap"></div></section>
 
-    <!-- カレンダー -->
-    <section class="view" id="v-cal"><div id="calwrap"></div></section>
+    <!-- 監督 -->
+    <section class="view" id="v-directors"><div id="directorswrap"></div></section>
 
-    <!-- 半券 -->
-    <section class="view" id="v-stubs"><div id="stubswrap"></div></section>
+    <!-- キャスト -->
+    <section class="view" id="v-cast"><div id="castwrap"></div></section>
 
     <!-- 作品（好み入力＋ライブラリ） -->
     <section class="view" id="v-works"><div id="inputwrap"></div><div id="librarywrap"></div></section>
 
-    <!-- 統計 -->
-    <section class="view" id="v-stats"><div id="statswrap"></div></section>
+    <!-- 記録（件数＋最近観た＋半券／カレンダー／統計） -->
+    <section class="view" id="v-records"><div id="recordshead"></div><div id="recordsseg"></div><div id="stubswrap"></div><div id="calwrap"></div><div id="statswrap"></div></section>
 
-    <!-- 設定 -->
+    <!-- 設定（右上歯車から。ピルタブには無い） -->
     <section class="view" id="v-set"><div id="settingswrap"></div></section>
   </main>
 
   <nav id="nav"><div id="navind"></div>
-    <button data-v="home" class="on" onclick="showView('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V21h14V9.8"/><path d="M9.5 21v-6.5h5V21"/></svg><span>ホーム</span></button>
-    <button data-v="cal" onclick="showView('cal')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>カレンダー</span></button>
-    <button data-v="stubs" onclick="showView('stubs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>半券</span></button>
+    <button data-v="rec" class="on" onclick="showView('rec')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>おすすめ</span></button>
+    <button data-v="directors" onclick="showView('directors')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/></svg><span>監督</span></button>
+    <button data-v="cast" onclick="showView('cast')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 15.2c2.2.3 3.7 1.9 4.1 4.3"/></svg><span>キャスト</span></button>
     <button data-v="works" onclick="showView('works')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg><span>作品</span></button>
-    <button data-v="stats" onclick="showView('stats')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M6.5 20.5v-5M11 20.5V6M15.5 20.5v-8M20 20.5V9"/></svg><span>統計</span></button>
-    <button data-v="set" onclick="showView('set')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.9M12 18.3v2.9M2.8 12h2.9M18.3 12h2.9M5.2 5.2l2 2M16.8 16.8l2 2M18.8 5.2l-2 2M7.2 16.8l-2 2"/></svg><span>設定</span></button>
+    <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
   <div id="verBadge"></div>
 
@@ -578,6 +630,131 @@ function metaLine(f){
   return parts.join('／');
 }
 
+
+/* ================= カード形式の型（Musilabo v3.274 から移植） =================
+   figure.work カード＋.grid 5段階（wide/def/compact/mini/micro）＋modebar
+   （図鑑トップのセグメント型）＋1行タイトルのマーキー。大きさの選択は
+   UI 設定（movie.ui.v1 の cardMode）に保存し、全カードグリッドに効く。 */
+const MODES=['wide','def','compact','mini','micro'];
+const MODE_LABELS={ wide:'ワイド', def:'標準', compact:'コンパクト', mini:'ミニ', micro:'マイクロ' };
+const MODE_GRIDS={ wide:1, def:2, compact:3, mini:4, micro:5 };
+function cardMode(){ return (typeof UI!=='undefined' && MODES.indexOf(UI.cardMode)>=0) ? UI.cardMode : 'def'; }
+function modeIcon(m){
+  const n=MODE_GRIDS[m]||2;
+  const pad=3, gap=1.6, cell=(24-pad*2-gap*(n-1))/n;
+  let r='';
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++)
+    r+='<rect x="'+(pad+x*(cell+gap)).toFixed(1)+'" y="'+(pad+y*(cell+gap)).toFixed(1)+'" width="'+cell.toFixed(1)+'" height="'+cell.toFixed(1)+'" rx="1"/>';
+  return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+r+'</svg>';
+}
+function modeBarHTML(){
+  return '<div class="moderow"><div class="modebar" role="group" aria-label="表示の大きさ">'
+    + MODES.map(m=>'<button type="button" data-cmode="'+m+'" class="'+(cardMode()===m?'on':'')+'" aria-label="'+MODE_LABELS[m]+'" onclick="setCardMode(\''+m+'\')">'+modeIcon(m)+'</button>').join('')
+    + '</div></div>';
+}
+function setCardMode(m){
+  if(MODES.indexOf(m)<0) return;
+  UI.cardMode=m; saveUI();
+  document.querySelectorAll('.grid').forEach(g=>{ g.className='grid '+m; });
+  document.querySelectorAll('[data-cmode]').forEach(b=>b.classList.toggle('on', b.getAttribute('data-cmode')===m));
+  wireCardMarqueesIn(document, true);
+}
+function gridHTML(cardsHTML){ return '<div class="grid '+cardMode()+'">'+cardsHTML+'</div>'; }
+function cardTitleHTML(title, extra){
+  return '<div class="nm"><span class="nmwrap"><span class="nmtx">'+esc(title||'')+'</span></span>'+(extra||'')+'</div>';
+}
+function cardPosterHTML(posterUrl, title, meta, tmdbId, overlayHTML){
+  let inner='<span class="pfb">'+esc(title||'')+'</span>';
+  if(posterUrl) inner+='<img src="'+escA(posterUrl)+'" alt="" loading="lazy" onerror="this.remove()">';
+  return '<div class="ph"><button type="button" class="poster" data-poster="'+escA(posterUrl||'')+'" data-title="'+escA(title||'')+'" data-meta="'+escA(meta||'')+'"'
+    + (tmdbId?' data-tmdb="'+tmdbId+'"':'')
+    + ' onclick="posterTap(this)" aria-label="ポスターを拡大">'+inner+'</button>'+(overlayHTML||'')+'</div>';
+}
+/* 1行マーキー（Musilabo v3.106〜v3.120 の型）：収まる題名は静止、あふれる題名だけ
+   冒頭で止まる→一定速度で流れる→末尾で止まる→フェードして戻る。同一パスで
+   武装したカードは開始時刻を共有し、画面内で位相が揃う。 */
+const MQ_SPEED=30;
+const MQ_HEAD=1.4, MQ_TAIL=1.2, MQ_FOUT=0.6, MQ_FIN=0.7, MQ_REW=0.1, MQ_REST=0.6;
+function mqNow(){ return (typeof performance!=='undefined' && performance.now)? performance.now() : Date.now(); }
+function mqReduced(){ try{ return !!(typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
+function mqDisarm(tx){
+  if(tx._mqAnim){ try{ tx._mqAnim.cancel(); }catch(e){} tx._mqAnim=null; }
+  tx._mqT0=null;
+  if(tx.classList){ tx.classList.remove('mq'); tx.classList.remove('mqwa'); }
+  if(tx.style && tx.style.removeProperty){ tx.style.removeProperty('--mqx'); tx.style.removeProperty('animation-duration'); tx.style.removeProperty('animation-delay'); }
+}
+function mqMeasure(w, passT){
+  const tx=w.querySelector? w.querySelector('.nmtx') : null;
+  if(!tx || !tx.classList) return true;
+  const cw=w.clientWidth||0;
+  if(!cw) return false; /* まだレイアウトされていない — observer が再試行 */
+  const over=(tx.scrollWidth||0)-cw;
+  if(over>4 && tx.style && tx.style.setProperty){
+    if(mqReduced()){ mqDisarm(tx); return true; }
+    const dist=over+2;
+    const mqx=(-dist)+'px';
+    if(tx.classList.contains('mq') && tx.style.getPropertyValue('--mqx')===mqx && (tx._mqAnim || !tx.animate))
+      return true; /* 同じ距離で既に流れている — 位相を乱さない */
+    tx.style.setProperty('--mqx', mqx);
+    tx.classList.add('mq');
+    const drift=dist/MQ_SPEED;
+    if(tx.animate){
+      const t1=MQ_HEAD, t2=t1+drift, t3=t2+MQ_TAIL, t4=t3+MQ_FOUT, t5=t4+MQ_REW;
+      const total=t5+MQ_FIN+MQ_REST;
+      const X='translateX('+mqx+')', H='translateX(0px)';
+      const kf=[
+        { offset:0, transform:H, opacity:1 },
+        { offset:t1/total, transform:H, opacity:1, easing:'ease-in-out' },
+        { offset:t2/total, transform:X, opacity:1 },
+        { offset:t3/total, transform:X, opacity:1 },
+        { offset:t4/total, transform:X, opacity:0 },
+        { offset:t5/total, transform:H, opacity:0 },
+        { offset:(t5+MQ_FIN)/total, transform:H, opacity:1 },
+        { offset:1, transform:H, opacity:1 }
+      ];
+      if(tx._mqAnim){ try{ tx._mqAnim.cancel(); }catch(e){} tx._mqAnim=null; }
+      tx.style.removeProperty('animation-duration');
+      tx.style.removeProperty('animation-delay');
+      const anim=tx.animate(kf, { duration:total*1000, iterations:Infinity });
+      if(tx._mqT0==null) tx._mqT0=(typeof passT==='number')? passT : mqNow();
+      try{ anim.startTime=tx._mqT0; }catch(e){}
+      tx._mqAnim=anim;
+      tx.classList.add('mqwa');
+    } else {
+      const dur=drift/0.54;
+      tx.classList.remove('mqwa');
+      tx.style.setProperty('animation-duration', dur.toFixed(3)+'s');
+      tx.style.animationDelay=(-(((Date.now()%Math.round(dur*1000)))/1000)).toFixed(3)+'s';
+    }
+  } else {
+    mqDisarm(tx);
+  }
+  return true;
+}
+let mqObserver=null;
+function mqObserve(w){
+  if(typeof IntersectionObserver!=='function') return;
+  if(!mqObserver){
+    mqObserver=new IntersectionObserver(entries=>{
+      const passT=mqNow();
+      entries.forEach(en=>{ if(en.isIntersecting && mqMeasure(en.target, passT)) mqUnobserve(en.target); });
+    }, { rootMargin:'600px 0px' });
+  }
+  try{ mqObserver.observe(w); }catch(e){}
+}
+function mqUnobserve(w){ if(mqObserver){ try{ mqObserver.unobserve(w); }catch(e){} } }
+function wireCardMarqueesIn(root, force){
+  if(!root || !root.querySelectorAll) return;
+  if(force===undefined) force=true;
+  const passT=mqNow(); /* 同一パスで武装した全カードが開始時刻を共有する */
+  root.querySelectorAll('.nmwrap').forEach(w=>{
+    const tx=w.querySelector? w.querySelector('.nmtx') : null;
+    if(!tx || !tx.classList) return;
+    if(!force && tx.classList.contains('mq')) return;
+    if(mqMeasure(w, passT)) mqUnobserve(w); else mqObserve(w);
+  });
+}
+
 /* ================= shared bits ================= */
 function ratingOptions(sel){
   let h='<option value="">未評価</option>';
@@ -626,42 +803,63 @@ function watchedSorted(){
     return idx[b.id]-idx[a.id]; /* later-added first within the same day */
   });
 }
-function recentRowHTML(f){
+function recentCardHTML(f){
   const ptid=tmdbIdForFilm(f);
-  let h='<div class="card"><div class="recent">'+posterWithMeta(posterFor(f), f.title, metaLine(f), 56, ptid)+
-    '<div class="rmain"><div class="atitle" style="font-size:15px">'+esc(f.title)+'</div>'+
-    '<div class="stars">'+starsHTML(f.rating)+'</div></div>'+
-    '<div class="rside"><div class="rdate">'+fmtDateShort(f.watchedDate)+'</div>';
-  if(ptid && getTmdbToken()) h+='<div class="provtop" data-tmdb="'+ptid+'"></div>';
-  h+='</div></div></div>';
+  let h='<figure class="work">'+cardPosterHTML(posterFor(f), f.title, metaLine(f), ptid)+'<figcaption>'
+    + cardTitleHTML(f.title)
+    + '<div class="yrs">'+esc(metaLine(f))+'</div>'
+    + '<div class="stars">'+starsHTML(f.rating)+'</div>'
+    + '<div class="yrs">鑑賞日 '+esc(fmtDateShort(f.watchedDate))+'</div>';
+  h+=provLineHTML(ptid, f);
+  h+='</figcaption></figure>';
   return h;
 }
 function recCardHTML(pick, isTop, rank){
   const f=pick.film;
-  const w=isTop?104:88;
-  let h='<div class="card">';
+  const overlay='<div class="scorebox"><div class="num">'+pick.score+'</div><div class="lbl">マッチ度</div></div>';
+  let h='<figure class="work">'+cardPosterHTML(f.poster, f.title, metaLine(f), f.tmdbId, overlay)+'<figcaption>';
   if(isTop) h+='<span class="topbadge">今夜のおすすめ</span>';
   else h+='<div class="ranknum">'+rank+'位</div>';
-  h+='<div class="recrow"><div class="postwrap">'+posterWithMeta(f.poster, f.title, metaLine(f), w, f.tmdbId)+
-    '<div class="scorebox"><div class="num">'+pick.score+'</div><div class="lbl">マッチ度</div></div></div>';
-  h+='<div style="flex:1;min-width:0">'+
-    '<div class="atitle">'+esc(f.title)+'</div><div class="aartist">'+esc(f.titleOrig||'')+'</div>'+
-    '<div class="ameta">'+esc(metaLine(f))+(f.genres&&f.genres.length?'／'+esc(f.genres.join('・')):'')+'</div>';
+  h+=cardTitleHTML(f.title)
+    + '<div class="sub">'+esc(f.titleOrig||'')+'</div>'
+    + '<div class="yrs">'+esc(metaLine(f))+(f.genres&&f.genres.length?'／'+esc(f.genres.join('・')):'')+'</div>';
   h+=provLineHTML(f.tmdbId, null);
   h+='<div class="areason">'+esc(f.hook||'')+'</div>';
   h+='<div class="axchips">'+pick.reasons.map(r=>'<span class="axchip">'+esc(r)+'</span>').join('')+'</div>';
-  h+='</div></div>';
   h+=axisBarsHTML(pick.axisDetail);
-  h+='<div class="recfoot"><div class="btnrow"><button class="btn small" onclick="addCatalogFilm(\''+f.key+'\',\'want\',null)">観たいに追加</button>'+
-     '<button class="btn small primary" onclick="addCatalogFilm(\''+f.key+'\',\'watched\',null)">観た</button></div></div>';
-  h+='</div>';
+  h+='<div class="cardfoot"><div class="btnrow"><button class="btn small" onclick="addCatalogFilm(\''+f.key+'\',\'want\',null)">観たいに追加</button>'
+     + '<button class="btn small primary" onclick="addCatalogFilm(\''+f.key+'\',\'watched\',null)">観た</button></div></div>';
+  h+='</figcaption></figure>';
   return h;
 }
 
-function renderHome(){
-  const wrap=$('homewrap'); if(!wrap) return;
-  if(renderedRev.home===dataRev) return;
-  renderedRev.home=dataRev;
+function renderRec(){
+  const wrap=$('recwrap'); if(!wrap) return;
+  if(renderedRev.rec===dataRev) return;
+  renderedRev.rec=dataRev;
+  let h=modeBarHTML();
+  h+='<div class="secttl">おすすめ</div>';
+  const r=computeRecommendations();
+  if(r.profileSource==='criteria-only'){
+    h+='<div class="note">まだ好みプロフィールがありません。「作品」タブで好きな映画を★4以上で登録すると、判定基準と半々で混ぜておすすめします。</div>';
+  }
+  if(!r.picks.length){
+    h+='<div class="empty">条件に合う未登録の映画がありません。判定基準の上限を緩めてみてください。</div>';
+  } else {
+    h+=gridHTML(recCardHTML(r.picks[0], true, 1));
+    if(r.picks.length>1){
+      h+='<div class="secttl">候補</div>';
+      h+=gridHTML(r.picks.slice(1,12).map((p,i)=>recCardHTML(p, false, i+2)).join(''));
+    }
+  }
+  wrap.innerHTML=h;
+  scanProviders();
+  wireCardMarqueesIn(wrap);
+}
+function renderRecordsHead(){
+  const wrap=$('recordshead'); if(!wrap) return;
+  if(renderedRev.recordsHead===dataRev) return;
+  renderedRev.recordsHead=dataRev;
   const watched=DB.films.filter(f=>f.status==='watched');
   const want=DB.films.filter(f=>f.status==='want');
   const now=new Date(), Y=now.getFullYear(), ym=Y+'-'+pad2(now.getMonth()+1);
@@ -671,32 +869,42 @@ function renderHome(){
   let n1, l1, n2, l2;
   if(dated.length){ n1=thisYear; l1='今年の鑑賞'; n2=thisMonth; l2='今月の鑑賞'; }
   else { n1=watched.length; l1='観た映画（通算）'; n2=want.length; l2='観たい映画'; }
-  let h='<div class="card hero">'+
-    '<div class="bignums">'+
-    '<div class="bignum"><div class="bn">'+n1+'<span class="unit">本</span></div><div class="bl">'+l1+'</div></div>'+
-    '<div class="bignum"><div class="bn">'+n2+'<span class="unit">本</span></div><div class="bl">'+l2+'</div></div>'+
-    '</div></div>';
-  /* RECENT */
+  let h='<div class="card hero">'
+    + '<div class="bignums">'
+    + '<div class="bignum"><div class="bn">'+n1+'<span class="unit">本</span></div><div class="bl">'+l1+'</div></div>'
+    + '<div class="bignum"><div class="bn">'+n2+'<span class="unit">本</span></div><div class="bl">'+l2+'</div></div>'
+    + '</div></div>';
+  h+=modeBarHTML();
   h+='<div class="secttl">最近観た</div>';
   const rec=watchedSorted().slice(0,5);
-  h+= rec.length ? rec.map(recentRowHTML).join('') : '<div class="empty">まだ記録がありません</div>';
-  /* おすすめ */
-  h+='<div class="secttl">おすすめ</div>';
-  const r=computeRecommendations();
-  if(r.profileSource==='criteria-only'){
-    h+='<div class="note">まだ好みプロフィールがありません。「好み入力」で好きな映画を★4以上で登録すると、判定基準と半々で混ぜておすすめします。</div>';
-  }
-  if(!r.picks.length){
-    h+='<div class="empty">条件に合う未登録の映画がありません。判定基準の上限を緩めてみてください。</div>';
-  } else {
-    h+=recCardHTML(r.picks[0], true, 1);
-    if(r.picks.length>1){
-      h+='<div class="secttl">候補</div>';
-      r.picks.slice(1,12).forEach((p,i)=>{ h+=recCardHTML(p, false, i+2); });
-    }
-  }
+  h+= rec.length ? gridHTML(rec.map(recentCardHTML).join('')) : '<div class="empty">まだ記録がありません</div>';
   wrap.innerHTML=h;
   scanProviders();
+  wireCardMarqueesIn(wrap);
+}
+let recordsSeg='stubs';
+function setRecordsSeg(seg){
+  if(['stubs','cal','stats'].indexOf(seg)<0) return;
+  recordsSeg=seg;
+  renderRecords();
+}
+function renderRecords(){
+  renderRecordsHead();
+  const seg=$('recordsseg');
+  if(seg){
+    seg.innerHTML='<div class="chiprow">'
+      + '<button class="tagchip'+(recordsSeg==='stubs'?' on':'')+'" onclick="setRecordsSeg(\'stubs\')">半券</button>'
+      + '<button class="tagchip'+(recordsSeg==='cal'?' on':'')+'" onclick="setRecordsSeg(\'cal\')">カレンダー</button>'
+      + '<button class="tagchip'+(recordsSeg==='stats'?' on':'')+'" onclick="setRecordsSeg(\'stats\')">統計</button>'
+      + '</div>';
+  }
+  const sw=$('stubswrap'), cw=$('calwrap'), tw=$('statswrap');
+  if(sw) sw.style.display = recordsSeg==='stubs' ? '' : 'none';
+  if(cw) cw.style.display = recordsSeg==='cal' ? '' : 'none';
+  if(tw) tw.style.display = recordsSeg==='stats' ? '' : 'none';
+  if(recordsSeg==='stubs') renderStubs();
+  else if(recordsSeg==='cal') renderCalendar();
+  else renderStats();
 }
 
 /* ================= view: カレンダー ================= */
@@ -753,12 +961,15 @@ function calMove(d){
 
 /* ================= view: 半券 ================= */
 function stubHTML(f){
-  const p=posterFor(f), ptid=tmdbIdForFilm(f);
-  let inner='<span class="pfb">'+esc(f.title||'')+'</span>';
-  if(p) inner+='<img src="'+escA(p)+'" alt="" loading="lazy" onerror="this.remove()">';
-  if(typeof f.rating==='number') inner+='<span class="ribbon"><span class="rst">★</span>'+fmt1(f.rating)+'</span>';
-  inner+='<span class="datestrip'+(f.watchedDate?'':' none')+'">'+(f.watchedDate ? fmtDateShort(f.watchedDate) : '日付なし')+'</span>';
-  return '<button type="button" class="poster stubp" data-poster="'+escA(p||'')+'" data-title="'+escA(f.title||'')+'" data-meta="'+escA(metaLine(f))+'"'+(ptid?' data-tmdb="'+ptid+'"':'')+' onclick="posterTap(this)" aria-label="'+escA(f.title||'')+'">'+inner+'</button>';
+  const ptid=tmdbIdForFilm(f);
+  let overlay='';
+  if(typeof f.rating==='number') overlay+='<span class="ribbon"><span class="rst">★</span>'+fmt1(f.rating)+'</span>';
+  overlay+='<span class="datestrip'+(f.watchedDate?'':' none')+'">'+(f.watchedDate ? fmtDateShort(f.watchedDate) : '日付なし')+'</span>';
+  return '<figure class="work">'+cardPosterHTML(posterFor(f), f.title, metaLine(f), ptid, overlay)+'<figcaption>'
+    + cardTitleHTML(f.title)
+    + '<div class="yrs">'+esc(metaLine(f))+'</div>'
+    + '<div class="stars">'+starsHTML(f.rating)+'</div>'
+    + '</figcaption></figure>';
 }
 function renderStubs(){
   const wrap=$('stubswrap'); if(!wrap) return;
@@ -766,9 +977,11 @@ function renderStubs(){
   renderedRev.stubs=dataRev;
   const list=watchedSorted();
   let h='<div class="secttl">半券 <span style="color:var(--sub);font-size:.78em">— 観た映画 '+list.length+' 本</span></div>';
-  h+= list.length ? '<div class="stubgrid">'+list.map(stubHTML).join('')+'</div>'
+  h+=modeBarHTML();
+  h+= list.length ? gridHTML(list.map(stubHTML).join(''))
                   : '<div class="empty">まだ半券がありません。</div>';
   wrap.innerHTML=h;
+  wireCardMarqueesIn(wrap);
 }
 
 /* ================= view: 統計 ================= */
@@ -909,7 +1122,7 @@ function renderCriteria(){
   wrap.innerHTML=h;
 }
 let homeRefreshTimer=null;
-function queueHomeRefresh(){ if(homeRefreshTimer) clearTimeout(homeRefreshTimer); homeRefreshTimer=setTimeout(()=>{ renderHome(); }, 600); }
+function queueHomeRefresh(){ if(homeRefreshTimer) clearTimeout(homeRefreshTimer); homeRefreshTimer=setTimeout(()=>{ renderRec(); }, 600); }
 function onTargetInput(key, val){
   DB.criteria.targets[key]=parseFloat(val);
   const el=$('critval-'+key); if(el) el.textContent=fmt1(DB.criteria.targets[key]);
@@ -922,12 +1135,13 @@ function onMaxGoreInput(val){
   touch();
   queueHomeRefresh();
 }
-function onMaxRuntime(v){ DB.criteria.maxRuntime=v; touch(); renderCriteria(); renderHome(); }
+function onMaxRuntime(v){ DB.criteria.maxRuntime=v; touch(); renderCriteria(); renderRec(); }
 
 /* ================= view: 好み入力 ================= */
 let catalogQuery='';
 let tmdbResults=[];
 let tmdbMsg='';
+let tmdbPage=0, tmdbTotalPages=0, tmdbTotalResults=0, tmdbSearching=false, tmdbSeq=0, tmdbDebounce=null;
 function renderInput(){
   const wrap=$('inputwrap'); if(!wrap) return;
   let h='';
@@ -935,15 +1149,10 @@ function renderInput(){
   h+='<div class="secttl">TMDbで探す</div>';
   const tok=getTmdbToken();
   if(!tok){
-    h+='<div class="card"><div class="note" style="margin:0">TMDbのトークンが未設定です。「設定」タブでトークンを保存すると、ここから映画を検索して登録できます。</div></div>';
+    h+='<div class="card"><div class="note" style="margin:0">TMDbのトークンが未設定です。右上の歯車（設定）でトークンを保存すると、ここから映画を検索して登録できます。</div></div>';
   } else {
-    h+='<div class="searchrow"><input class="textin" id="tmdbq" type="search" placeholder="映画のタイトルで検索" value="'+escA(tmdbQuery)+'"><button class="btn primary" onclick="doTmdbSearch()">検索</button></div>';
-    if(tmdbMsg) h+='<div class="note">'+esc(tmdbMsg)+'</div>';
-    if(tmdbResults.length){
-      h+='<div style="margin-top:10px">';
-      tmdbResults.forEach((m,i)=>{ h+=tmdbRowHTML(m,i); });
-      h+='</div>';
-    }
+    h+='<div class="searchrow"><input class="textin" id="tmdbq" type="search" placeholder="映画のタイトルで検索（日本語・原題・英語）" value="'+escA(tmdbQuery)+'" oninput="onTmdbQueryInput(this.value)"><button class="btn primary" onclick="doTmdbSearch()">検索</button></div>';
+    h+='<div id="tmdbresults">'+tmdbResultsHTML()+'</div>';
   }
   /* --- catalog search --- */
   h+='<div class="secttl">カタログから探す</div>';
@@ -959,42 +1168,65 @@ function renderInput(){
     '<label>評価</label><select class="selin" id="free-rating">'+ratingOptions(null)+'</select>'+
     '<div class="btnrow"><button class="btn primary" onclick="addFreeFilm()">観た映画として追加</button></div></div>';
   wrap.innerHTML=h;
+  wireCardMarqueesIn(wrap);
 }
 function tmdbRowHTML(m, i){
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : '';
   const already=DB.films.some(f=>f.tmdbId===m.id);
-  let h='<div class="card"><div class="tmdbrow">'+posterWithMeta(poster, title, (year?year+'年／':'')+(m.original_title||''), 56, m.id);
-  h+='<div class="libmain"><div class="ftitle" style="font-size:15px">'+esc(title)+(already?'<span class="statusbadge">登録済み</span>':'')+'</div>'+
-    '<div class="forig">'+esc(m.original_title||'')+'</div><div class="fmeta">'+esc(year?year+'年':'')+'</div>';
+  let h='<figure class="work">'+cardPosterHTML(poster, title, (year?year+'年／':'')+(m.original_title||''), m.id)+'<figcaption>'
+    + cardTitleHTML(title, already?'<span class="statusbadge">登録済み</span>':'')
+    + '<div class="sub">'+esc(m.original_title||'')+'</div>'
+    + '<div class="yrs">'+esc(year?year+'年':'')+'</div>'
+    + provLineHTML(m.id, null);
+  if(m.overview) h+='<div class="areason">'+esc(m.overview)+'</div>';
   if(!already){
-    h+='<div class="fieldrow"><label>評価 <select class="selin" id="tmdb-rating-'+i+'">'+ratingOptions(null)+'</select></label>'+
-      '<button class="btn small primary" onclick="registerTmdb('+i+')">観た・評価する</button></div>';
+    h+='<div class="cardfoot"><div class="fieldrow"><label>評価 <select class="selin" id="tmdb-rating-'+i+'">'+ratingOptions(null)+'</select></label></div>'
+      + '<div class="btnrow"><button class="btn small" onclick="registerTmdb('+i+',\'want\')">観たいに追加</button>'
+      + '<button class="btn small primary" onclick="registerTmdb('+i+',\'watched\')">観た・評価する</button></div></div>';
   }
-  h+='</div></div></div>';
+  h+='</figcaption></figure>';
   return h;
 }
+function tmdbResultsHTML(){
+  let h='';
+  if(tmdbMsg) h+='<div class="note">'+esc(tmdbMsg)+'</div>';
+  if(tmdbResults.length) h+=gridHTML(tmdbResults.map((m,i)=>tmdbRowHTML(m,i)).join(''));
+  if(tmdbPage>0 && tmdbPage<tmdbTotalPages){
+    h+='<div class="btnrow" style="justify-content:center"><button class="btn" onclick="loadMoreTmdb()"'+(tmdbSearching?' disabled':'')+'>'
+      + (tmdbSearching?'読み込み中…':'もっと見る（'+tmdbPage+' / '+tmdbTotalPages+'ページ）')+'</button></div>';
+  }
+  return h;
+}
+function updateTmdbResults(){
+  const el=$('tmdbresults'); if(!el) return;
+  el.innerHTML=tmdbResultsHTML();
+  scanProviders();
+  wireCardMarqueesIn(el);
+}
+
 function catalogListHTML(){
   const q=catalogQuery.trim().toLowerCase();
   const list=CATALOG.filter(f=>!q || (f.title||'').toLowerCase().includes(q) || (f.titleOrig||'').toLowerCase().includes(q) || (f.director||'').toLowerCase().includes(q));
   if(!list.length) return '<div class="empty">見つかりませんでした</div>';
-  let h='';
-  for(const f of list){
+  return gridHTML(list.map(catalogCardHTML).join(''));
+}
+function catalogCardHTML(f){
     const ex=filmByCatalogKey(f.key);
-    h+='<div class="card"><div class="librow">'+posterWithMeta(f.poster, f.title, metaLine(f), 56)+
-      '<div class="libmain"><div class="ftitle" style="font-size:15px">'+esc(f.title)+(ex?'<span class="statusbadge">'+(ex.status==='watched'?'観た':'観たい')+'</span>':'')+'</div>'+
-      '<div class="forig">'+esc(f.titleOrig||'')+'</div><div class="fmeta">'+esc(metaLine(f))+'</div>'+
-      '<div class="fieldrow"><label>評価 <select class="selin" id="cat-rating-'+f.key+'">'+ratingOptions(ex?ex.rating:null)+'</select></label></div>'+
-      '<div class="btnrow"><button class="btn small primary" onclick="onCatalogRegister(\''+f.key+'\',\'watched\')">観た・評価する</button>'+
-      '<button class="btn small" onclick="onCatalogRegister(\''+f.key+'\',\'want\')">観たい</button></div>'+
-      '</div></div></div>';
-  }
-  return h;
+    let h='<figure class="work">'+cardPosterHTML(f.poster, f.title, metaLine(f), f.tmdbId)+'<figcaption>'
+      + cardTitleHTML(f.title, ex?'<span class="statusbadge">'+(ex.status==='watched'?'観た':'観たい')+'</span>':'')
+      + '<div class="sub">'+esc(f.titleOrig||'')+'</div>'
+      + '<div class="yrs">'+esc(metaLine(f))+'</div>'
+      + '<div class="cardfoot"><div class="fieldrow"><label>評価 <select class="selin" id="cat-rating-'+f.key+'">'+ratingOptions(ex?ex.rating:null)+'</select></label></div>'
+      + '<div class="btnrow"><button class="btn small primary" onclick="onCatalogRegister(\''+f.key+'\',\'watched\')">観た・評価する</button>'
+      + '<button class="btn small" onclick="onCatalogRegister(\''+f.key+'\',\'want\')">観たい</button></div></div>'
+      + '</figcaption></figure>';
+    return h;
 }
 function onCatalogQuery(v){
   catalogQuery=v;
-  const el=$('catlist'); if(el) el.innerHTML=catalogListHTML();
+  const el=$('catlist'); if(el){ el.innerHTML=catalogListHTML(); wireCardMarqueesIn(el); }
 }
 function onCatalogRegister(key, status){
   let rating=null;
@@ -1028,26 +1260,96 @@ async function tmdbFetch(path){
   if(!res.ok) throw new Error('TMDb検索に失敗しました（HTTP '+res.status+'）');
   return res.json();
 }
-async function doTmdbSearch(){
-  const q=($('tmdbq').value||'').trim();
-  tmdbQuery=q;
-  if(!q){ tmdbMsg=''; tmdbResults=[]; renderInput(); return; }
-  tmdbMsg='検索中…'; renderInput();
-  const inp=$('tmdbq'); if(inp) inp.value=q;
-  try{
-    const j=await tmdbFetch('/search/movie?language=ja-JP&include_adult=false&query='+encodeURIComponent(q));
-    const seen={}; const out=[];
-    for(const m of (j.results||[])){ if(m && m.id && !seen[m.id]){ seen[m.id]=1; out.push(m); } }
-    tmdbResults=out;
-    tmdbMsg=out.length ? out.length+'件見つかりました' : '見つかりませんでした';
-  }catch(e){
-    tmdbResults=[]; tmdbMsg=(e && e.message) ? e.message : String(e);
-  }
-  renderInput();
-  const inp2=$('tmdbq'); if(inp2) inp2.value=q;
+/* 題名を打てば何でも出る検索：ja-JP と en-US の両方で引き、id で重複排除して
+   マージする（日本語題名・原題・英語題名のどれでも当たる）。日本語版を優先し、
+   ポスター・概要が欠けていれば英語版で補う。ページは「もっと見る」で継ぎ足す。 */
+async function fetchTmdbSearchPage(q, page){
+  const enc=encodeURIComponent(q);
+  const paths=['/search/movie?language=ja-JP&include_adult=false&page='+page+'&query='+enc,
+               '/search/movie?language=en-US&include_adult=false&page='+page+'&query='+enc];
+  const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
+  const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  if(!ok.length) throw settled[0].reason;
+  const byId={}, order=[];
+  ok.forEach(j=>{
+    (j.results||[]).forEach(m=>{
+      if(!m || !m.id) return;
+      if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
+      else {
+        const cur=byId[m.id];
+        if(!cur.poster_path && m.poster_path) cur.poster_path=m.poster_path;
+        if(!cur.overview && m.overview) cur.overview=m.overview;
+        if(!cur.release_date && m.release_date) cur.release_date=m.release_date;
+      }
+    });
+  });
+  return {
+    results: order.map(id=>byId[id]),
+    totalPages: Math.max.apply(null, ok.map(j=>j.total_pages||1)),
+    totalResults: Math.max.apply(null, ok.map(j=>j.total_results||0))
+  };
 }
-async function registerTmdb(i){
+function tmdbSearchMsg(){
+  if(!tmdbResults.length) return '見つかりませんでした。別の表記（原題・英語題名）でも試してみてください。';
+  return '約'+tmdbTotalResults+'件中 '+tmdbResults.length+'件を表示中';
+}
+async function runTmdbSearch(q, page, append){
+  const seq=++tmdbSeq;
+  tmdbSearching=true;
+  if(!append) tmdbMsg='検索中…';
+  updateTmdbResults();
+  try{
+    const r=await fetchTmdbSearchPage(q, page);
+    if(seq!==tmdbSeq) return; /* 古い検索の結果は捨てる */
+    if(append){
+      const byId={};
+      tmdbResults.forEach(m=>{ byId[m.id]=m; });
+      r.results.forEach(m=>{
+        if(!byId[m.id]){ byId[m.id]=m; tmdbResults.push(m); }
+        else {
+          const cur=byId[m.id];
+          if(!cur.poster_path && m.poster_path) cur.poster_path=m.poster_path;
+          if(!cur.overview && m.overview) cur.overview=m.overview;
+        }
+      });
+    } else {
+      tmdbResults=r.results;
+    }
+    tmdbPage=page;
+    tmdbTotalPages=r.totalPages;
+    tmdbTotalResults=r.totalResults;
+    tmdbMsg=tmdbSearchMsg();
+  }catch(e){
+    if(seq!==tmdbSeq) return;
+    if(!append){ tmdbResults=[]; tmdbPage=0; tmdbTotalPages=0; }
+    tmdbMsg=(e && e.message) ? e.message : String(e);
+  }
+  tmdbSearching=false;
+  updateTmdbResults();
+}
+function doTmdbSearch(){
+  const inp=$('tmdbq');
+  const q=((inp && inp.value) || '').trim();
+  tmdbQuery=q;
+  if(tmdbDebounce){ clearTimeout(tmdbDebounce); tmdbDebounce=null; }
+  if(!q){ tmdbSeq++; tmdbResults=[]; tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0; updateTmdbResults(); return; }
+  runTmdbSearch(q, 1, false);
+}
+function onTmdbQueryInput(v){
+  tmdbQuery=v;
+  if(tmdbDebounce) clearTimeout(tmdbDebounce);
+  const q=(v||'').trim();
+  if(!q){ tmdbSeq++; tmdbResults=[]; tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0; updateTmdbResults(); return; }
+  tmdbDebounce=setTimeout(()=>{ tmdbDebounce=null; runTmdbSearch(q, 1, false); }, 450);
+}
+function loadMoreTmdb(){
+  if(tmdbSearching || !tmdbQuery.trim() || tmdbPage>=tmdbTotalPages) return;
+  runTmdbSearch(tmdbQuery.trim(), tmdbPage+1, true);
+}
+
+async function registerTmdb(i, status){
   const m=tmdbResults[i]; if(!m) return;
+  if(DB.films.some(f=>f.tmdbId===m.id)){ alert('すでに登録されています。'); return; }
   const sel=$('tmdb-rating-'+i);
   const rating=(sel && sel.value) ? parseFloat(sel.value) : null;
   let director='', runtime=null;
@@ -1063,9 +1365,9 @@ async function registerTmdb(i){
     year:m.release_date ? parseInt(m.release_date.slice(0,4),10) : null,
     director:director, runtime:runtime,
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
-    status:'watched', rating:rating, memo:null, watchedDate:null });
+    status:(status==='want'?'want':'watched'), rating:(status==='want'?null:rating), memo:null, watchedDate:null });
   touch(); renderAll();
-  alert('登録しました。ライブラリで確認できます。');
+  alert('登録しました。「作品」タブのライブラリで確認できます。');
 }
 
 /* ================= watch providers (TMDb / JustWatch, region JP) =================
@@ -1200,21 +1502,22 @@ function provLineHTML(tmdbId, film){
 /* ================= view: 作品（ライブラリ） ================= */
 let worksFilter='all';
 function setWorksFilter(f){ worksFilter=f; delete renderedRev.library; renderLibrary(); }
-function libRowHTML(f){
-  const poster=posterFor(f);
+function libCardHTML(f){
   const ptid=tmdbIdForFilm(f);
-  let h='<div class="card"><div class="librow">'+posterWithMeta(poster, f.title, metaLine(f), 56, ptid)+
-    '<div class="libmain"><div class="ftitle" style="font-size:15px">'+esc(f.title)+'</div>'+
-    '<div class="forig">'+esc(f.titleOrig||'')+'</div><div class="fmeta">'+esc(metaLine(f))+'</div>'+
-    provLineHTML(ptid, f)+
-    '<div class="fieldrow"><label>評価 <select class="selin" onchange="onLibRating(\''+f.id+'\', this.value)">'+ratingOptions(f.rating)+'</select></label>'+
-    '<label>鑑賞日 <input type="date" value="'+escA(f.watchedDate||'')+'" onchange="onLibDate(\''+f.id+'\', this.value)"></label></div>'+
-    '<div class="fieldrow"><input type="text" class="memo" placeholder="メモ" value="'+escA(f.memo||'')+'" onchange="onLibMemo(\''+f.id+'\', this.value)"></div>'+
-    '<div class="btnrow">';
+  let h='<figure class="work">'+cardPosterHTML(posterFor(f), f.title, metaLine(f), ptid)+'<figcaption>'
+    + cardTitleHTML(f.title)
+    + '<div class="sub">'+esc(f.titleOrig||'')+'</div>'
+    + '<div class="yrs">'+esc(metaLine(f))+'</div>'
+    + provLineHTML(ptid, f)
+    + '<div class="cardfoot">'
+    + '<div class="fieldrow"><label>評価 <select class="selin" onchange="onLibRating(\''+f.id+'\', this.value)">'+ratingOptions(f.rating)+'</select></label>'
+    + '<label>鑑賞日 <input type="date" value="'+escA(f.watchedDate||'')+'" onchange="onLibDate(\''+f.id+'\', this.value)"></label></div>'
+    + '<div class="fieldrow"><input type="text" class="memo" placeholder="メモ" value="'+escA(f.memo||'')+'" onchange="onLibMemo(\''+f.id+'\', this.value)"></div>'
+    + '<div class="btnrow">';
   if(f.status==='watched') h+='<button class="btn small" onclick="onLibToggle(\''+f.id+'\')">観たいに戻す</button>';
   else h+='<button class="btn small primary" onclick="onLibToggle(\''+f.id+'\')">観たにする</button>';
-  h+='<button class="btn small danger" onclick="onLibDelete(\''+f.id+'\')">削除</button></div>'+
-    '</div></div></div>';
+  h+='<button class="btn small danger" onclick="onLibDelete(\''+f.id+'\')">削除</button></div>'
+    + '</div></figcaption></figure>';
   return h;
 }
 function renderLibrary(){
@@ -1224,22 +1527,25 @@ function renderLibrary(){
   const watched=DB.films.filter(f=>f.status==='watched');
   const want=DB.films.filter(f=>f.status==='want');
   let h='<div class="secttl">登録した映画</div>';
-  h+='<div class="chiprow">'+
-    '<button class="tagchip'+(worksFilter==='all'?' on':'')+'" onclick="setWorksFilter(\'all\')">すべて '+DB.films.length+'</button>'+
-    '<button class="tagchip'+(worksFilter==='want'?' on':'')+'" onclick="setWorksFilter(\'want\')">観たい '+want.length+'</button>'+
-    '<button class="tagchip'+(worksFilter==='watched'?' on':'')+'" onclick="setWorksFilter(\'watched\')">観た '+watched.length+'</button>'+
-    '</div>';
+  h+='<div class="chiprow">'
+    + '<button class="tagchip'+(worksFilter==='all'?' on':'')+'" onclick="setWorksFilter(\'all\')">すべて '+DB.films.length+'</button>'
+    + '<button class="tagchip'+(worksFilter==='want'?' on':'')+'" onclick="setWorksFilter(\'want\')">観たい '+want.length+'</button>'
+    + '<button class="tagchip'+(worksFilter==='watched'?' on':'')+'" onclick="setWorksFilter(\'watched\')">観た '+watched.length+'</button>'
+    + '</div>';
+  h+=modeBarHTML();
   if(worksFilter!=='want'){
     h+='<div class="secttl">観た映画（'+watched.length+'）</div>';
-    h+= watched.length ? watched.map(libRowHTML).join('') : '<div class="empty">まだありません</div>';
+    h+= watched.length ? gridHTML(watched.map(libCardHTML).join('')) : '<div class="empty">まだありません</div>';
   }
   if(worksFilter!=='watched'){
     h+='<div class="secttl">観たい映画（'+want.length+'）</div>';
-    h+= want.length ? want.map(libRowHTML).join('') : '<div class="empty">まだありません</div>';
+    h+= want.length ? gridHTML(want.map(libCardHTML).join('')) : '<div class="empty">まだありません</div>';
   }
   wrap.innerHTML=h;
   scanProviders();
+  wireCardMarqueesIn(wrap);
 }
+
 function onLibRating(id, v){ const f=filmById(id); if(!f) return; f.rating=v?parseFloat(v):null; touch(); }
 function onLibDate(id, v){ const f=filmById(id); if(!f) return; f.watchedDate=v||null; touch(); }
 function onLibMemo(id, v){ const f=filmById(id); if(!f) return; f.memo=v||null; touch(); }
@@ -1250,11 +1556,233 @@ function onLibDelete(id){
   DB.films=DB.films.filter(x=>x.id!==id); touch(); renderAll();
 }
 
+
+/* ================= view: 監督 =================
+   集計元はライブラリ＋カタログの監督名（既存データのみ）。肖像写真の
+   データは無いので捏造せず、代表作ポスターをカードの顔にする。 */
+let dirDetail=null;
+function directorStats(){
+  const map={};
+  const ensure=name=>{
+    if(!name || name==='監督名未記載') return null;
+    if(!map[name]) map[name]={ name:name, watched:[], want:[], catalog:[], poster:null };
+    return map[name];
+  };
+  DB.films.forEach(f=>{
+    const d=ensure(f.director); if(!d) return;
+    if(f.status==='watched') d.watched.push(f); else d.want.push(f);
+  });
+  CATALOG.forEach(c=>{
+    const d=ensure(c.director); if(!d) return;
+    if(!filmByCatalogKey(c.key)) d.catalog.push(c);
+  });
+  Object.keys(map).forEach(name=>{
+    const d=map[name];
+    const rep=d.watched.find(f=>posterFor(f)) || d.want.find(f=>posterFor(f));
+    d.poster = rep ? posterFor(rep) : (d.catalog.find(c=>c.poster)||{}).poster || null;
+    d.total=d.watched.length+d.want.length+d.catalog.length;
+  });
+  return Object.keys(map).map(k=>map[k])
+    .sort((a,b)=> (b.watched.length-a.watched.length) || (b.total-a.total) || a.name.localeCompare(b.name,'ja'));
+}
+function directorCardHTML(d){
+  return '<figure class="work" onclick="openDirector(this.getAttribute(\'data-dir\'))" data-dir="'+escA(d.name)+'" role="button" aria-label="'+escA(d.name)+'">'
+    + cardPosterHTML(d.poster, d.name, '監督', null)
+    + '<figcaption>'+cardTitleHTML(d.name)
+    + '<div class="yrs">観た '+d.watched.length+'本／全 '+d.total+'本</div>'
+    + '</figcaption></figure>';
+}
+function openDirector(name){ dirDetail=name; delete renderedRev.directors; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){} }
+function closeDirector(){ dirDetail=null; delete renderedRev.directors; renderDirectors(); }
+function renderDirectors(){
+  const wrap=$('directorswrap'); if(!wrap) return;
+  const key=dirDetail||'';
+  if(renderedRev.directors===dataRev && renderedRev.dirDetail===key) return;
+  renderedRev.directors=dataRev; renderedRev.dirDetail=key;
+  const stats=directorStats();
+  let h='';
+  if(dirDetail){
+    const d=stats.find(x=>x.name===dirDetail);
+    h+='<div class="panelnav"><button class="backbtn" onclick="closeDirector()">‹ 監督一覧</button><div class="panelttl">'+esc(dirDetail)+'</div></div>';
+    if(!d){ h+='<div class="empty">この監督の映画が見つかりません</div>'; }
+    else {
+      h+='<div class="note">観た '+d.watched.length+'本／観たい '+d.want.length+'本／未登録 '+d.catalog.length+'本</div>';
+      h+=modeBarHTML();
+      const lib=d.watched.concat(d.want);
+      if(lib.length) h+='<div class="secttl">登録した映画</div>'+gridHTML(lib.map(libCardHTML).join(''));
+      if(d.catalog.length) h+='<div class="secttl">カタログの映画</div>'+gridHTML(d.catalog.map(catalogCardHTML).join(''));
+    }
+  } else {
+    h+='<div class="secttl">監督 <span style="color:var(--sub);font-size:.78em">— '+stats.length+'人</span></div>';
+    h+=modeBarHTML();
+    h+= stats.length ? gridHTML(stats.map(directorCardHTML).join(''))
+                      : '<div class="empty">まだ監督の記録がありません</div>';
+  }
+  wrap.innerHTML=h;
+  scanProviders();
+  wireCardMarqueesIn(wrap);
+}
+
+/* ================= view: キャスト =================
+   現データにキャスト情報は無いので、TMDb credits を端末トークンで取得し
+   ライブラリの映画から集計する。キャッシュは端末ローカルのみ
+   （movie.cast.v1、同期対象外）。トークン無し・データ無しは正直な空表示。 */
+const LS_CAST='movie.cast.v1';
+let castDetail=null;       /* TMDb person id */
+let castLoading=false;
+let castError='';
+let castWorks=[];          /* 人物詳細の未登録代表作 */
+function castCacheLoad(){ try{ const c=JSON.parse(storeGet(LS_CAST)||'null'); return (c && typeof c==='object') ? c : {}; }catch(e){ return {}; } }
+function castCacheSave(c){ try{ storeSet(LS_CAST, JSON.stringify(c)); }catch(e){} }
+function castTargetFilms(){
+  const seen={}, out=[];
+  DB.films.forEach(f=>{ const id=tmdbIdForFilm(f); if(id && !seen[id]){ seen[id]=1; out.push({ film:f, tmdbId:id }); } });
+  return out;
+}
+async function ensureCastData(){
+  if(castLoading || !getTmdbToken()) return;
+  const cache=castCacheLoad();
+  const missing=castTargetFilms().filter(t=>!cache['m'+t.tmdbId]);
+  if(!missing.length) return;
+  castLoading=true; castError='';
+  delete renderedRev.cast; renderCast();
+  try{
+    for(const t of missing){
+      const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
+      const cast=(j.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,15)
+        .map(c=>({ id:c.id, name:c.name||'', profile:c.profile_path||null, character:c.character||'' }));
+      cache['m'+t.tmdbId]={ cast:cast, at:Date.now() };
+      castCacheSave(cache);
+    }
+  }catch(e){
+    castError=(e && e.message) ? e.message : 'キャスト情報の取得に失敗しました';
+  }
+  castLoading=false;
+  delete renderedRev.cast; renderCast();
+}
+function castStats(){
+  const cache=castCacheLoad();
+  const map={};
+  DB.films.forEach(f=>{
+    const id=tmdbIdForFilm(f); if(!id) return;
+    const entry=cache['m'+id]; if(!entry || !Array.isArray(entry.cast)) return;
+    entry.cast.forEach(c=>{
+      if(!c.id || !c.name) return;
+      if(!map[c.id]) map[c.id]={ id:c.id, name:c.name, profile:c.profile||null, films:[], watched:0 };
+      const p=map[c.id];
+      if(!p.profile && c.profile) p.profile=c.profile;
+      if(!p.films.some(x=>x.id===f.id)){ p.films.push(f); if(f.status==='watched') p.watched++; }
+    });
+  });
+  return Object.keys(map).map(k=>map[k])
+    .sort((a,b)=> (b.watched-a.watched) || (b.films.length-a.films.length) || a.name.localeCompare(b.name,'ja'));
+}
+function castCardHTML(p){
+  const img=p.profile ? 'https://image.tmdb.org/t/p/w185'+p.profile : null;
+  return '<figure class="work" onclick="openCast('+p.id+')" role="button" aria-label="'+escA(p.name)+'">'
+    + cardPosterHTML(img, p.name, 'キャスト', null)
+    + '<figcaption>'+cardTitleHTML(p.name)
+    + '<div class="yrs">出演 '+p.films.length+'本（観た '+p.watched+'本）</div>'
+    + '</figcaption></figure>';
+}
+function openCast(id){
+  castDetail=id; castWorks=[];
+  delete renderedRev.cast; renderCast();
+  try{ window.scrollTo(0,0); }catch(e){}
+  loadCastWorks(id);
+}
+function closeCast(){ castDetail=null; castWorks=[]; delete renderedRev.cast; renderCast(); }
+async function loadCastWorks(personId){
+  if(!getTmdbToken()) return;
+  try{
+    const j=await tmdbFetch('/person/'+personId+'/movie_credits?language=ja-JP');
+    const libIds={};
+    DB.films.forEach(f=>{ const id=tmdbIdForFilm(f); if(id) libIds[id]=1; });
+    const seen={};
+    castWorks=(j.cast||[])
+      .filter(m=>m && m.id && !libIds[m.id] && !seen[m.id] && (seen[m.id]=1))
+      .sort((a,b)=>(b.popularity||0)-(a.popularity||0))
+      .slice(0,8);
+  }catch(e){ castWorks=[]; }
+  if(castDetail===personId){ delete renderedRev.cast; renderCast(); }
+}
+async function addCastWork(i, status){
+  const m=castWorks[i]; if(!m) return;
+  if(DB.films.some(f=>f.tmdbId===m.id)) return;
+  let director='', runtime=null;
+  try{
+    const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
+    if(typeof d.runtime==='number') runtime=d.runtime;
+    const crew=(d.credits && d.credits.crew) || [];
+    const dir=crew.find(c=>c.job==='Director');
+    if(dir) director=dir.name||'';
+  }catch(e){ /* 詳細はベストエフォート。登録は続行する */ }
+  DB.films.push({ id:genId(), catalogKey:null, tmdbId:m.id,
+    title:m.title||m.original_title||'', titleOrig:m.original_title||'',
+    year:m.release_date ? parseInt(m.release_date.slice(0,4),10) : null,
+    director:director, runtime:runtime,
+    poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
+    status:status, rating:null, memo:null, watchedDate:null });
+  castWorks=castWorks.filter(x=>x.id!==m.id);
+  touch(); renderAll();
+}
+function castWorkCardHTML(m, i){
+  const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
+  const title=m.title||m.original_title||'';
+  const year=m.release_date ? m.release_date.slice(0,4) : '';
+  return '<figure class="work">'+cardPosterHTML(poster, title, (year?year+'年／':'')+(m.original_title||''), m.id)+'<figcaption>'
+    + cardTitleHTML(title)
+    + '<div class="sub">'+esc(m.original_title||'')+'</div>'
+    + '<div class="yrs">'+esc(year?year+'年':'')+(m.character?'／'+esc(m.character):'')+'</div>'
+    + '<div class="cardfoot"><div class="btnrow">'
+    + '<button class="btn small" onclick="addCastWork('+i+',\'want\')">観たいに追加</button>'
+    + '<button class="btn small primary" onclick="addCastWork('+i+',\'watched\')">観た</button>'
+    + '</div></div></figcaption></figure>';
+}
+function renderCast(){
+  const wrap=$('castwrap'); if(!wrap) return;
+  const key=(castDetail||'')+'|'+(castLoading?'L':'')+'|'+castWorks.length;
+  if(renderedRev.cast===dataRev && renderedRev.castKey===key) return;
+  renderedRev.cast=dataRev; renderedRev.castKey=key;
+  let h='';
+  if(!getTmdbToken()){
+    h+='<div class="secttl">キャスト</div>'
+      + '<div class="card"><div class="note" style="margin:0">キャスト情報は TMDb から取得します。右上の歯車（設定）で TMDb のトークンを保存すると、登録した映画の出演者から集計してここに並びます。</div></div>';
+    wrap.innerHTML=h;
+    return;
+  }
+  const stats=castStats();
+  if(castDetail){
+    const p=stats.find(x=>x.id===castDetail);
+    h+='<div class="panelnav"><button class="backbtn" onclick="closeCast()">‹ キャスト一覧</button><div class="panelttl">'+esc(p?p.name:'キャスト')+'</div></div>';
+    if(!p){ h+='<div class="empty">この人物の記録が見つかりません</div>'; }
+    else {
+      h+='<div class="note">出演 '+p.films.length+'本（観た '+p.watched+'本）</div>';
+      h+=modeBarHTML();
+      h+='<div class="secttl">登録した映画</div>'+gridHTML(p.films.map(libCardHTML).join(''));
+      if(castWorks.length){
+        h+='<div class="secttl">未登録の代表作</div>'+gridHTML(castWorks.map(castWorkCardHTML).join(''));
+      }
+    }
+  } else {
+    h+='<div class="secttl">キャスト <span style="color:var(--sub);font-size:.78em">— '+stats.length+'人</span></div>';
+    h+=modeBarHTML();
+    if(castLoading) h+='<div class="note">TMDb から出演者情報を取得しています…</div>';
+    if(castError) h+='<div class="note">'+esc(castError)+'</div>';
+    if(stats.length) h+=gridHTML(stats.map(castCardHTML).join(''));
+    else if(!castLoading) h+='<div class="empty">まだキャストの記録がありません。映画を登録すると、出演者がここに集計されます。</div>';
+  }
+  wrap.innerHTML=h;
+  scanProviders();
+  wireCardMarqueesIn(wrap);
+  ensureCastData();
+}
+
 /* ================= UI settings (device-local only, never synced) ================= */
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, sndVol:20, seenVer:'2.2' };
+const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, sndVol:20, seenVer:'2.2', cardMode:'def' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='def'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -1303,6 +1831,7 @@ document.addEventListener('pointerdown', function(e){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.0', d:'2026年12月19日', notes:[ '構造を作り直した：下のタブは「おすすめ／監督／キャスト／作品／記録」の5つになり、設定は右上の歯車へ移った。監督とキャストはカード一覧から詳細へ入れる（キャストは TMDb の出演者情報から集計）。半券・カレンダー・統計と鑑賞件数・最近観たは「記録」に集めた。あわせて Musilabo と同じカード形式にし、大きさは5段階のセグメントで切り替えられる（選択は覚えている）。長い題名は折り返さず1行で流れ、タブやボタンを長押ししてもコピーの吹き出しは出ない' ]},
   { v:'2.7', d:'2026年12月5日', notes:[ '同期の表示を他のアプリと統一：ヘッダーの文字表示をなくし、タイトル横のドットだけで分かる形にした（緑＝同期済み／赤＝未同期・エラー／同期中は赤が柔らかく明滅）。ドットを押すと今まで通り同期できる。詳しい状態は設定に残してある' ]},
   { v:'2.6', d:'2026年11月21日', notes:[ '画面やアプリ自身を説明するだけの案内文を削除・短縮し、読みやすくした' ]},
   { v:'2.5', d:'2026年11月13日', notes:[ 'タイトルとベルの位置を下げ、時計やバッテリー表示と重ならないよう修正' ]},
@@ -1499,24 +2028,27 @@ function importDataFile(input){
 }
 
 /* ================= navigation (pill nav + slide views) ================= */
-const NAV_VIEWS=['home','cal','stubs','works','stats','set'];
-let currentView='home';
+const NAV_VIEWS=['rec','directors','cast','works','records'];
+let currentView='rec';
 let viewAnimTimer=null;
 const reducedMotion=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function renderView(name){
-  if(name==='home'){ renderHome(); renderCriteria(); }
-  if(name==='cal') renderCalendar();
-  if(name==='stubs') renderStubs();
+  if(name==='rec'){ renderRec(); renderCriteria(); }
+  if(name==='directors') renderDirectors();
+  if(name==='cast') renderCast();
   if(name==='works'){ renderInput(); renderLibrary(); }
-  if(name==='stats') renderStats();
+  if(name==='records') renderRecords();
   if(name==='set') renderSettings();
 }
+
 function showView(name){
-  /* legacy view names map onto the six pill-nav views */
-  if(name==='calendar') name='cal';
-  else if(name==='settings') name='set';
-  else if(name==='input') name='works';
-  else if(name==='criteria') name='home';
+  /* 旧ビュー名は新タブへ張り替える（古い保存状態・旧リンクで壊れない） */
+  const ALIAS={ home:'rec', criteria:'rec', input:'works', settings:'set' };
+  if(ALIAS[name]) name=ALIAS[name];
+  else if(name==='calendar' || name==='cal'){ recordsSeg='cal'; name='records'; }
+  else if(name==='stubs' || name==='tickets'){ recordsSeg='stubs'; name='records'; }
+  else if(name==='stats'){ recordsSeg='stats'; name='records'; }
+  if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
@@ -1541,16 +2073,19 @@ function showView(name){
   }
   try{ window.scrollTo(0,0); }catch(e){}
   renderView(name);
+  if(newSec) wireCardMarqueesIn(newSec);
   pinNav();
 }
 
 function moveInd(){
   const b=document.querySelector('#nav button.on'); const ind=$('navind');
-  if(b && ind){ ind.style.left=(b.offsetLeft+4)+'px'; ind.style.width=(b.offsetWidth-8)+'px'; }
+  if(!ind) return;
+  if(b){ ind.style.opacity='1'; ind.style.left=(b.offsetLeft+4)+'px'; ind.style.width=(b.offsetWidth-8)+'px'; }
+  else ind.style.opacity='0'; /* 設定（歯車）表示中はどのタブも選択されていない */
 }
 function renderAll(){
   for(const k in renderedRev) delete renderedRev[k];
-  renderHome(); renderCalendar(); renderStubs(); renderLibrary(); renderStats();
+  renderRec(); renderDirectors(); renderCast(); renderLibrary(); renderRecords();
   renderCriteria(); renderInput(); renderSettings();
 }
 
@@ -1842,7 +2377,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='2.8';
+const APP_VERSION='3.0';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
