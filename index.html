@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.3">
+<meta name="app-version" content="3.4">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -2564,6 +2564,7 @@ document.addEventListener('pointerdown', function(e){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.4', d:'2026年12月21日', notes:[ '設定の同期まわりを33RPMと同じ形に揃えた。保存済みのシークレットは画面に表示せず、空欄のまま「保存して接続テスト」を押せば今の設定で接続を確かめられる' ]},
   { v:'3.3', d:'2026年12月20日', notes:[ 'おすすめに球体ビューを追加。カード／球体の切替で、ポスターが球面に並び、指で回すと真ん中に来た映画の題名・ジャンル・一致率が出る。真ん中のポスターを押すと詳細が開き、そのまま観たい／観たに追加できる' ]},
   { v:'3.2', d:'2026年12月20日', notes:[ '検索バーなど入力欄を押した時に画面が拡大されて戻らなくなる問題を修正。入力欄の文字を16px以上にした（ピンチズームはそのまま使える）' ]},
   { v:'3.1', d:'2026年12月20日', notes:[ '説明文を全部消した。半券は削除し、記録は最近観た＋カレンダー／統計になった。監督・キャスト・作品の3タブに同じ形の検索バーを付け、検索は Arcanum と同じ方式（かな・長音・異体字・ローマ字の表記ゆれを吸収して一致度順）で引けるようにした。設定の歯車アイコンも直した' ]},
@@ -2667,12 +2668,10 @@ function renderPanel(){
     const rc=relayCfg();
     h='<div class="card"><div style="font-weight:700">同期（中継）</div>'
       +'<div class="note" style="margin-top:4px">URL は初期値のまま、シークレットだけ貼ってください。</div>'
-      +'<div class="syncstat" id="syncstat" style="margin-top:6px"></div>'
       +'<div style="margin-top:8px"><input class="textin" id="relay-url-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL" value="'+(rc ? escA(rc.url) : RELAY_URL_DEFAULT)+'"></div>'
-      +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="'+(rc ? escA(rc.secret) : '')+'"></div>'
+      +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(rc ? '設定済み（変更するときだけ入力）' : 'シークレット')+'" value=""></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'
-      +(rc ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')
-      +'<button class="btn" onclick="syncNow(\'manual\')">今すぐ同期</button></div>'
+      +(rc ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'
       +'<div class="note" id="relaystat" style="margin-top:6px">'+(rc ? '設定済みです。' : '未設定です（この間は端末内に保存されます）。')+'</div></div>';
   }
   else if(key==='tmdb'){
@@ -3058,12 +3057,15 @@ async function relayCall(op, name, content){
 }
 function relaySaveAndTest(){
   const u=$('relay-url-in'), s=$('relay-secret-in'), st=$('relaystat');
-  const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT, secret=(s ? s.value : '').trim();
-  if(!secret){ if(st) st.textContent='シークレットを入力してください（URLは入力済みです）'; return; }
+  const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT;
+  const prev=relayCfg();
+  const secret=(s ? s.value : '').trim() || (prev ? prev.secret : '');
+  if(!secret){ if(st) st.textContent='シークレットを入力してください'; return; }
   storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret }));
   if(st) st.textContent='接続テスト中…';
   relayCall('ping').then(()=>{
-    if(st) st.textContent='接続OK — 中継で同期します。';
+    refreshSettings();
+    const st2=$('relaystat'); if(st2) st2.textContent='接続OK — 中継で同期します。';
     renderSyncStatus();
     syncNow('relay');
   }).catch(e=>{ if(st) st.textContent='接続に失敗しました：'+((e && e.message) || e); });
@@ -3114,7 +3116,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.3';
+const APP_VERSION='3.4';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
