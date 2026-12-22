@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.6.1">
+<meta name="app-version" content="3.6.2">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -3211,7 +3211,7 @@ function renderDirectors(){
    現データにキャスト情報は無いので、TMDb credits を端末トークンで取得し
    ライブラリの映画から集計する。キャッシュは端末ローカルのみ
    （movie.cast.v1、同期対象外）。トークン無し・データ無しは正直な空表示。 */
-const LS_CAST='movie.cast.v1';
+const LS_CAST='movie.cast.v2'; /* v2: order/popularity 付き（旧キャッシュは破棄） */
 let castDetail=null;       /* TMDb person id */
 let castLoading=false;
 let castError='';
@@ -3230,17 +3230,23 @@ async function ensureCastData(){
   if(!missing.length) return;
   castLoading=true; castError='';
   renderCast();
-  try{
-    for(const t of missing){
-      const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
-      const cast=(j.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,15)
-        .map(c=>({ id:c.id, name:c.name||'', profile:c.profile_path||null, character:c.character||'' }));
-      cache['m'+t.tmdbId]={ cast:cast, at:Date.now() };
-      castCacheSave(cache);
-    }
-  }catch(e){
-    castError=(e && e.message) ? e.message : 'キャスト情報の取得に失敗しました';
+  /* 1作品の失敗で残り全部を止めない（旧: 先頭の失敗で14人で止まった）。
+     4並列で全作品分を取得し、失敗した作品だけ次回再取得する。 */
+  let failed=0;
+  for(let i=0;i<missing.length;i+=4){
+    await Promise.all(missing.slice(i,i+4).map(async t=>{
+      try{
+        const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
+        const cast=(j.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,15)
+          .map(c=>({ id:c.id, name:c.name||'', profile:c.profile_path||null, character:c.character||'',
+            order:(typeof c.order==='number')?c.order:99,
+            pop:(typeof c.popularity==='number')?c.popularity:0 }));
+        cache['m'+t.tmdbId]={ cast:cast, at:Date.now() };
+        castCacheSave(cache);
+      }catch(e){ failed++; }
+    }));
   }
+  if(failed) castError='一部の作品のキャスト取得に失敗しました（'+failed+'件）。開き直すと再取得します';
   castLoading=false;
   renderCast();
 }
@@ -3252,14 +3258,19 @@ function castStats(){
     const entry=cache['m'+id]; if(!entry || !Array.isArray(entry.cast)) return;
     entry.cast.forEach(c=>{
       if(!c.id || !c.name) return;
-      if(!map[c.id]) map[c.id]={ id:c.id, name:c.name, profile:c.profile||null, films:[], watched:0 };
+      if(!map[c.id]) map[c.id]={ id:c.id, name:c.name, profile:c.profile||null, films:[], watched:0, bestOrder:99, pop:0 };
       const p=map[c.id];
       if(!p.profile && c.profile) p.profile=c.profile;
+      if(typeof c.order==='number' && c.order<p.bestOrder) p.bestOrder=c.order;
+      if(typeof c.pop==='number' && c.pop>p.pop) p.pop=c.pop;
       if(!p.films.some(x=>x.id===f.id)){ p.films.push(f); if(f.status==='watched') p.watched++; }
     });
   });
+  /* 並び: 出演本数 → クレジット順位（主演級が上）→ 人気度 → 名前。
+     旧: 観た本数→出演本数→名前順で、同点だと端役が名前順で先頭に来た。 */
   return Object.keys(map).map(k=>map[k])
-    .sort((a,b)=> (b.watched-a.watched) || (b.films.length-a.films.length) || a.name.localeCompare(b.name,'ja'));
+    .sort((a,b)=> (b.films.length-a.films.length) || (a.bestOrder-b.bestOrder)
+      || (b.pop-a.pop) || a.name.localeCompare(b.name,'ja'));
 }
 function castCardHTML(p){
   const img=p.profile ? 'https://image.tmdb.org/t/p/w185'+p.profile : null;
@@ -3400,6 +3411,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.2', d:'2026年12月22日', notes:[
+    'キャスト一覧の並びを直した。出演本数が多い順、次に主演級（クレジット順位が高い人）が上に来る。取得が途中で止まって14人しか出なかった問題も直し、全作品分を取りに行く']},
   { v:'3.6.1', d:'2026年12月22日', notes:[
     'TMDbトークンを同期データにも保存するようにした。ショートカットを作り直しても貼り直しは不要。設定で消去すると同期データからも消える',
     '「球体」を「壁」に作り直した。ポスターの壁が魚眼レンズのように歪んで画面いっぱいに敷き詰められ、中心の1枚が大きく読め、縁へ行くほど圧縮されて点になる（前は球面にまばらに浮いて見えていた）']},
@@ -3607,12 +3620,14 @@ function saveTmdbToken(){
   if(v) storeSet(LS_TMDB, v); else storeDel(LS_TMDB);
   storeSet(LS_TMDB_SYNCED,'1');
   DB.tmdbToken=v; touch(); /* 同期データにも保存（空なら削除が伝播） */
+  storeDel(LS_CAST); ensureCastData(); /* 古いキャッシュを捨てて取り直す */
   refreshSettings(); renderInput();
   alert('保存しました。');
 }
 function clearTmdbToken(){
   storeDel(LS_TMDB); storeSet(LS_TMDB_SYNCED,'1');
   DB.tmdbToken=''; touch(); /* 同期データ側も消す */
+  storeDel(LS_CAST);
   refreshSettings(); renderInput();
 }
 function importDataFile(input){
@@ -4002,7 +4017,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.6.1';
+const APP_VERSION='3.6.2';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
