@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.6.8">
+<meta name="app-version" content="3.6.9">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -463,6 +463,15 @@ button.dprow{ cursor:pointer; }
 .provsrc{ color:var(--sub); font-size:.78em; margin-top:5px; }
 .doverview{ font-size:.9em; line-height:1.75; }
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
+.searchkinds{ display:flex; gap:6px; margin:10px 0 4px; overflow-x:auto; }
+.searchkinds .tagchip{ flex:1; white-space:nowrap; }
+.histrow{ display:flex; align-items:center; gap:8px; width:100%; text-align:left;
+  padding:11px 4px; background:none; border:none; border-bottom:1px solid var(--line2);
+  font:inherit; color:var(--tx); cursor:pointer; }
+.histrow .hq{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.histrow .hk{ color:var(--sub); font-size:.78em; flex:none; }
+.histdel{ color:var(--sub); font-size:.85em; background:none; border:none; font:inherit; cursor:pointer; padding:4px; }
+#v-search .searchbodyhide .searchrow{ display:none; }
 .dsimrow{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; overscroll-behavior-x:contain; }
 .dsimrow figure.work{ flex:none; width:104px; }
 /* v3.6.8: 詳細シートは #lightbox 内にあり、#lightbox img の max-width:78% が
@@ -817,14 +826,14 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
     <!-- おすすめ（おすすめ＋候補＋判定基準） -->
     <section class="view on" id="v-rec"><div id="recwrap"></div><div id="criteriawrap"></div></section>
 
-    <!-- 監督 -->
-    <section class="view" id="v-directors"><div id="directorswrap"></div></section>
-
-    <!-- キャスト -->
-    <section class="view" id="v-cast"><div id="castwrap"></div></section>
-
-    <!-- 作品（好み入力＋ライブラリ） -->
-    <section class="view" id="v-works"><div id="inputwrap"></div><div id="librarywrap"></div></section>
+    <!-- 検索（映画／ドラマ／アニメ／監督／キャスト統合） -->
+    <section class="view" id="v-search">
+      <div id="searchhead"></div>
+      <div id="searchbody-movie"><div id="inputwrap"></div><div id="librarywrap"></div></div>
+      <div id="searchbody-tv" style="display:none"><div id="tvwrap"></div></div>
+      <div id="searchbody-directors" style="display:none"><div id="directorswrap"></div></div>
+      <div id="searchbody-cast" style="display:none"><div id="castwrap"></div></div>
+    </section>
 
     <!-- 記録（件数＋最近観た＋カレンダー／統計） -->
     <section class="view" id="v-records"><div id="recordshead"></div><div id="recordsseg"></div><div id="calwrap"></div><div id="statswrap"></div></section>
@@ -835,9 +844,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
 
   <nav id="nav"><div id="navind"></div>
     <button data-v="rec" class="on" onclick="showView('rec')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>おすすめ</span></button>
-    <button data-v="directors" onclick="showView('directors')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/></svg><span>監督</span></button>
-    <button data-v="cast" onclick="showView('cast')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 15.2c2.2.3 3.7 1.9 4.1 4.3"/></svg><span>キャスト</span></button>
-    <button data-v="works" onclick="showView('works')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></svg><span>作品</span></button>
+    <button data-v="search" onclick="showView('search')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
     <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
   <div id="verBadge"></div>
@@ -1124,11 +1131,17 @@ let SIMITEMS=[];
 function openFilmDetail(ctx){ LB=ctx; renderDetail(); $('lightbox').classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
 function detailMeta1(ctx, d){
   const parts=[];
-  if(d && d.release_date){ const p=d.release_date.split('-');
+  const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
+  if(isTv && d && d.first_air_date){ const p=d.first_air_date.split('-');
+    parts.push(p[0]+'年'+parseInt(p[1],10)+'月'+parseInt(p[2],10)+'日放送開始'); }
+  else if(d && d.release_date){ const p=d.release_date.split('-');
     parts.push(p[0]+'年'+parseInt(p[1],10)+'月'+parseInt(p[2],10)+'日公開'); }
   else if(ctx.year) parts.push(ctx.year+'年');
-  const rt=(d && typeof d.runtime==='number' && d.runtime) ? d.runtime : ctx.runtime;
-  if(rt) parts.push(rt+'分');
+  if(isTv && d && d.number_of_seasons) parts.push(d.number_of_seasons+'シーズン');
+  if(isTv && d && d.number_of_episodes) parts.push('全'+d.number_of_episodes+'話');
+  const rt=(d && typeof d.runtime==='number' && d.runtime) ? d.runtime
+    : (d && d.episode_run_time && d.episode_run_time[0]) ? d.episode_run_time[0] : ctx.runtime;
+  if(rt) parts.push((isTv?'1話':'')+rt+'分');
   if(d && d.production_countries && d.production_countries.length)
     parts.push(d.production_countries.map(c=>c.name).join('・'));
   const genres=(d && d.genres && d.genres.length) ? d.genres.map(g=>g.name) : (ctx.genres||[]);
@@ -1197,7 +1210,7 @@ function detailShowAllCast(){
 }
 function detailPerson(kind, id, name){
   closeLightbox();
-  showView(kind);
+  searchKind=kind; showView('search');
   openPersonDetail(kind, id, name||'');
 }
 function detailVoteHTML(ctx, d){
@@ -1236,7 +1249,16 @@ function lbAdd(status){
   else if(ctx.kind==='tmdb') registerTmdb(ctx.idx, status, rating);
   else if(ctx.kind==='personwork') addPersonWork(ctx.idx, status, rating);
   else if(ctx.kind==='castwork') addCastWork(ctx.idx, status, rating);
+  else if(ctx.kind==='tv') addTvFilm(ctx, status, rating);
   else if(ctx.tmdbId) addTmdbFilmById(ctx, status, rating);
+}
+async function addTvFilm(ctx, status, rating){
+  if(DB.films.some(f=>f.tmdbId===ctx.tmdbId && (f.mediaType||'movie')!=='movie')) return;
+  DB.films.push({ id:genId(), catalogKey:null, tmdbId:ctx.tmdbId,
+    mediaType:ctx.mediaType||'tv', title:ctx.title||'', titleOrig:ctx.titleOrig||'',
+    year:ctx.year||null, director:'', runtime:null, poster:ctx.poster||null,
+    status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null });
+  touch(); renderAll();
 }
 async function addTmdbFilmById(ctx, status, rating){
   if(DB.films.some(f=>f.tmdbId===ctx.tmdbId)) return;
@@ -1287,11 +1309,12 @@ function renderDetail(){
 }
 async function detailFetch(ctx){
   const id=ctx.tmdbId;
-  let d=DCache[id];
+  let d=DCache[(ctx.mediaType||'movie')+':'+id];
   if(!d){
     try{
-      d=await tmdbFetch('/movie/'+id+'?language=ja-JP&append_to_response=credits,videos,keywords,similar,release_dates');
-      DCache[id]=d;
+      const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
+      d=await tmdbFetch((isTv?'/tv/':'/movie/')+id+'?language=ja-JP&append_to_response=credits,videos,keywords,similar'+(isTv?'':',release_dates'));
+      DCache[(ctx.mediaType||'movie')+':'+id]=d;
     }catch(e){ return; }
   }
   if(LB!==ctx) return;
@@ -1332,10 +1355,11 @@ async function detailFetch(ctx){
     $('dsimilar').style.display='';
     $('dsimrow').innerHTML=sim.map((m,i)=>slimCardHTML({
       poster:m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:null,
-      title:m.title||m.original_title||'',
+      title:m.title||m.name||m.original_title||m.original_name||'',
       onclick:'openSimilarDetail('+i+')', tmdbId:m.id,
-      movie:{ tmdbId:m.id, title:m.title||m.original_title||'', titleOrig:m.original_title||'',
-        year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+      movie:{ tmdbId:m.id, title:m.title||m.name||'', titleOrig:m.original_title||m.original_name||'',
+        year:(m.release_date||m.first_air_date)?parseInt((m.release_date||m.first_air_date).slice(0,4),10):null,
+        mediaType:ctx.mediaType||'movie',
         poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average }
     })).join('');
     wireCardMarqueesIn($('dsimrow'));
@@ -1361,8 +1385,9 @@ function detailPlayTrailer(key){
 }
 function openSimilarDetail(i){
   const m=SIMITEMS[i]; if(!m) return;
-  openFilmDetail({ kind:'similar', tmdbId:m.id, title:m.title||m.original_title||'',
-    titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+  openFilmDetail({ kind:'similar', tmdbId:m.id, title:m.title||m.name||m.original_title||m.original_name||'',
+    mediaType:(LB&&LB.mediaType)||'movie',
+    titleOrig:m.original_title||m.original_name||'', year:(m.release_date||m.first_air_date)?parseInt((m.release_date||m.first_air_date).slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
     overview:m.overview||'', vote:m.vote_average });
@@ -1381,7 +1406,7 @@ function openLibDetail(id){
   const c=f.catalogKey ? CATALOG_BY_KEY[f.catalogKey] : null;
   openFilmDetail({ kind:'lib', libId:f.id, key:f.catalogKey||null, tmdbId:tmdbIdForFilm(f),
     title:f.title, titleOrig:f.titleOrig||'', year:f.year||null, director:f.director||'',
-    runtime:runtimeFor(f), genres:(c&&c.genres)||[], poster:posterFor(f), hook:(c&&c.hook)||'' });
+    runtime:runtimeFor(f), genres:(c&&c.genres)||[], poster:posterFor(f), hook:(c&&c.hook)||'', mediaType:f.mediaType||'movie' });
 }
 function openTmdbDetail(i){
   const m=tmdbResults[i]; if(!m) return;
@@ -1538,8 +1563,8 @@ function toggleFan(id){
 }
 function openFan(i){
   const f=FANLIST[i]; if(!f) return;
-  if(f.tmdbId){ showView(f.kind==='directors'?'directors':'cast'); openPersonDetail(f.kind, f.tmdbId, f.name, f.profile||''); }
-  else if(f.kind==='directors'){ showView('directors'); openDirector(f.name); }
+  if(f.tmdbId){ searchKind=f.kind; showView('search'); openPersonDetail(f.kind, f.tmdbId, f.name, f.profile||''); }
+  else if(f.kind==='directors'){ searchKind='directors'; showView('search'); openDirector(f.name); }
 }
 function slimCardHTML(o){
   const overlay=(o.tmdbId?flagHTML(o.tmdbId):'')
@@ -3006,6 +3031,12 @@ function provItems(list){
   return (list||[]).map(x=> typeof x==='string' ? { name:x, logo:null } : x)
     .filter(x=>x && x.name);
 }
+function provMediaType(tmdbId){
+  const f=DB.films.find(x=>x.tmdbId===tmdbId);
+  if(f && (f.mediaType==='tv'||f.mediaType==='anime')) return 'tv';
+  if(LB && LB.tmdbId===tmdbId && (LB.mediaType==='tv'||LB.mediaType==='anime')) return 'tv';
+  return 'movie';
+}
 async function fetchProviders(tmdbId){
   const c=provLoad();
   const ent=c['p'+tmdbId];
@@ -3014,7 +3045,7 @@ async function fetchProviders(tmdbId){
   if(provInflight[tmdbId]) return provInflight[tmdbId];
   const pr=(async()=>{
     try{
-      const j=await tmdbFetch('/movie/'+tmdbId+'/watch/providers');
+      const j=await tmdbFetch('/'+(provMediaType(tmdbId))+'/'+tmdbId+'/watch/providers');
       const jp=(j && j.results && j.results.JP) || null;
       const e={ at:Date.now(), hasJP:!!jp, link: jp ? (jp.link||null) : null,
         flatrate: jp ? provBaseNames(jp.flatrate) : [],
@@ -3143,14 +3174,14 @@ function setWorksFilter(f){ worksFilter=f; delete renderedRev.library; renderLib
 function libCardHTML(f){
   return slimCardHTML({ poster:posterFor(f), title:f.title, tmdbId:tmdbIdForFilm(f),
     onclick:"openLibDetail('"+f.id+"')",
-    movie:{ libId:f.id, catalogKey:f.catalogKey, tmdbId:tmdbIdForFilm(f), title:f.title } });
+    movie:{ libId:f.id, catalogKey:f.catalogKey, tmdbId:tmdbIdForFilm(f), title:f.title, mediaType:f.mediaType||'movie' } });
 }
 function renderLibrary(){
   const wrap=$('librarywrap'); if(!wrap) return;
   if(renderedRev.library===dataRev && renderedRev.worksFilter===worksFilter) return;
   renderedRev.library=dataRev; renderedRev.worksFilter=worksFilter;
-  const watched=DB.films.filter(f=>f.status==='watched');
-  const want=DB.films.filter(f=>f.status==='want');
+  const watched=DB.films.filter(f=>f.status==='watched' && (f.mediaType||'movie')==='movie');
+  const want=DB.films.filter(f=>f.status==='want' && (f.mediaType||'movie')==='movie');
   let h='<div class="secttl">登録した映画</div>';
   h+='<div class="chiprow">'
     + '<button class="tagchip'+(worksFilter==='all'?' on':'')+'" onclick="setWorksFilter(\'all\')">すべて '+(watched.length+want.length)+'</button>'
@@ -3629,6 +3660,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.9', d:'2026年12月23日', notes:[
+    '下部タブをおすすめ／検索／記録の3つに統合した。検索タブで映画・ドラマ・アニメ・監督・キャストを切り替えて全部検索でき、検索履歴も残る。ドラマとアニメも登録・評価・記録できる']},
   { v:'3.6.8', d:'2026年12月23日', notes:[
     '壁の操作を直した。押すと膨らんだままになり、押しっぱなしにしなくてよくなった。別の場所を押すと膨らみが移動し、中心のポスターをもう一度押した時だけ詳細が開く。膨らみの外側を押すと閉じる',
     '壁を球体として作り直した。暗い点群の壁の手前にポスターの球体が浮かび、指を動かすとついてきて表面のポスターが入れ替わる。中心は歪まず読め、縁は奥へ回り込んで細く圧縮される',
@@ -3886,23 +3919,218 @@ function importDataFile(input){
   reader.readAsText(file);
 }
 
+
+/* ================= 検索タブ（v3.6.9 統合） =================
+   下部タブは おすすめ／検索／記録。検索切替は 映画／ドラマ／アニメ／監督／
+   キャスト（「作品」という名前は使わない）。上に検索欄、その下に切替タブ、
+   検索履歴リスト＋履歴削除（Filmarks形式、ユーザーは無し）。
+   ドラマ・アニメは TMDb /search/tv。アニメは genre 16、ドラマはそれ以外。
+   登録は mediaType を持ち、既存データは映画として互換。 */
+const SEARCH_KINDS=[['movie','映画'],['drama','ドラマ'],['anime','アニメ'],
+  ['directors','監督'],['cast','キャスト']];
+let searchKind='movie';
+let tvQuery='', tvResults=[], tvMsg='', tvSeq=0, tvTimer=null;
+const LS_SEARCH_HIST='movie.searchhistory.v1';
+function searchHistLoad(){
+  try{ const a=JSON.parse(storeGet(LS_SEARCH_HIST)||'[]'); return Array.isArray(a)?a:[]; }
+  catch(e){ return []; }
+}
+function searchHistSave(q){
+  q=(q||'').trim(); if(q.length<1) return;
+  let a=searchHistLoad().filter(x=>!(x.q===q && x.kind===searchKind));
+  a.unshift({ q:q, kind:searchKind, at:Date.now() });
+  storeSet(LS_SEARCH_HIST, JSON.stringify(a.slice(0,20)));
+}
+function searchHistClear(){ storeDel(LS_SEARCH_HIST); renderSearchHead(); }
+function searchHistTap(i){
+  const h=searchHistLoad()[i]; if(!h) return;
+  searchKind=h.kind; renderSearch();
+  const inp=$('searchq'); if(inp) inp.value=h.q;
+  onSearchQueryInput(h.q); doSearchSubmit();
+}
+function searchKindLabel(k){
+  const f=SEARCH_KINDS.find(x=>x[0]===k); return f?f[1]:k;
+}
+function searchPlaceholder(){
+  return { movie:'映画のタイトルで検索', drama:'ドラマのタイトルで検索',
+    anime:'アニメのタイトルで検索', directors:'監督名で検索', cast:'キャスト名で検索' }[searchKind];
+}
+function searchQueryOf(){
+  if(searchKind==='movie') return tmdbQuery;
+  if(searchKind==='drama'||searchKind==='anime') return tvQuery;
+  return personSearch[searchKind].q;
+}
+function renderSearchHead(){
+  const wrap=$('searchhead'); if(!wrap) return;
+  const q=searchQueryOf();
+  let h='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="'
+    +escA(searchPlaceholder())+'" value="'+escA(q||'')+'" oninput="onSearchQueryInput(this.value)"'
+    +' onkeydown="if(event.key===\'Enter\')doSearchSubmit()">'
+    +'<button class="btn primary" onclick="doSearchSubmit()">検索</button></div>';
+  h+='<div class="searchkinds">'+SEARCH_KINDS.map(k=>
+    '<button type="button" class="tagchip'+(searchKind===k[0]?' on':'')
+    +'" onclick="setSearchKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>';
+  if(!q.trim()){
+    const hist=searchHistLoad();
+    if(hist.length){
+      h+='<div class="secttl" style="display:flex;align-items:center">検索履歴'
+        +'<button type="button" class="histdel" style="margin-left:auto" onclick="searchHistClear()">履歴を削除</button></div>';
+      h+=hist.map((x,i)=>'<button type="button" class="histrow" onclick="searchHistTap('+i+')">'
+        +'<span class="hq">'+esc(x.q)+'</span><span class="hk">'+esc(searchKindLabel(x.kind))+'</span></button>').join('');
+    }
+  }
+  wrap.innerHTML=h;
+}
+function setSearchKind(k){
+  if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
+  searchKind=k; renderSearch();
+}
+function renderSearch(){
+  renderSearchHead();
+  const bodies={ movie:'searchbody-movie', drama:'searchbody-tv', anime:'searchbody-tv',
+    directors:'searchbody-directors', cast:'searchbody-cast' };
+  Object.keys(bodies).forEach(k=>{
+    const el=$(bodies[k]); if(el) el.style.display = (k===searchKind)?'':'none';
+  });
+  /* 本体側の旧検索欄は隠す（上の検索欄が全部を駆動する） */
+  ['searchbody-movie','searchbody-directors','searchbody-cast'].forEach(id=>{
+    const el=$(id); if(el) el.classList.add('searchbodyhide');
+  });
+  if(searchKind==='movie'){ renderInput(); renderLibrary(); }
+  else if(searchKind==='drama'||searchKind==='anime') renderTvBody();
+  else if(searchKind==='directors') renderDirectors();
+  else if(searchKind==='cast') renderCast();
+}
+let searchHistTimer=null;
+function onSearchQueryInput(v){
+  if(searchKind==='movie'){ onTmdbQueryInput(v); onCatalogQuery(v); }
+  else if(searchKind==='drama'||searchKind==='anime') onTvQueryInput(v);
+  else onPersonQueryInput(searchKind, v);
+  if(searchHistTimer) clearTimeout(searchHistTimer);
+  if(v.trim().length>=2) searchHistTimer=setTimeout(()=>{ searchHistSave(v); }, 1500);
+  renderSearchHeadKeepFocus(v);
+}
+function renderSearchHeadKeepFocus(v){
+  /* 履歴の表示/非表示だけ更新し、入力フォーカスは奪わない */
+  const head=$('searchhead'); if(!head) return;
+  const hadHist=!!head.querySelector('.histrow');
+  if((!v.trim())===hadHist) return;
+  const inp=$('searchq'); const pos=inp?inp.selectionStart:null;
+  renderSearchHead();
+  const inp2=$('searchq');
+  if(inp2){ inp2.focus(); if(pos!=null) try{ inp2.setSelectionRange(pos,pos); }catch(e){} }
+}
+function doSearchSubmit(){
+  const inp=$('searchq'); const q=((inp&&inp.value)||'').trim();
+  if(q) searchHistSave(q);
+  if(searchKind==='movie'){ tmdbQuery=q; if(q) runTmdbSearch(q,1,false); }
+  else if(searchKind==='drama'||searchKind==='anime'){ tvQuery=q; if(q) runTvSearch(q); }
+  else runPersonSearch(searchKind);
+  renderSearchHeadKeepFocus(q);
+}
+/* ---- ドラマ／アニメ（TMDb TV） ---- */
+function onTvQueryInput(v){
+  tvQuery=v;
+  if(tvTimer) clearTimeout(tvTimer);
+  if(!v.trim()){ tvSeq++; tvResults=[]; tvMsg=''; renderTvBody(); return; }
+  tvTimer=setTimeout(()=>{ tvTimer=null; runTvSearch(v.trim()); }, 450);
+}
+async function runTvSearch(q){
+  const seq=++tvSeq;
+  if(!getTmdbToken()){ tvMsg=''; tvResults=[]; renderTvBody(); return; }
+  tvMsg='検索中…'; renderTvBody();
+  try{
+    const paths=[];
+    queryVariants(q).forEach(v=>{
+      const enc=encodeURIComponent(v);
+      paths.push('/search/tv?language=ja-JP&include_adult=false&page=1&query='+enc);
+      paths.push('/search/tv?language=en-US&include_adult=false&page=1&query='+enc);
+    });
+    const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
+    if(seq!==tvSeq) return;
+    const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    if(!ok.length) throw settled[0].reason;
+    const byId={}, order=[];
+    ok.forEach(j=>{ (j.results||[]).forEach(m=>{
+      if(!m||!m.id) return;
+      if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
+      else { const cur=byId[m.id];
+        if(!cur.poster_path&&m.poster_path) cur.poster_path=m.poster_path;
+        if((!cur.name||cur.name===cur.original_name)&&m.name&&m.name!==m.original_name) cur.name=m.name;
+      }
+    });});
+    const wantAnime=searchKind==='anime';
+    tvResults=order.map(id=>byId[id])
+      .filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime)
+      .sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+    tvMsg=tvResults.length?'':'見つかりませんでした';
+  }catch(e){
+    if(seq!==tvSeq) return;
+    tvResults=[]; tvMsg=(e&&e.message)?e.message:String(e);
+  }
+  renderTvBody();
+}
+function tvCardHTML(m,i){
+  const poster=m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:null;
+  const title=m.name||m.original_name||'';
+  const year=m.first_air_date?parseInt(m.first_air_date.slice(0,4),10):null;
+  const mt=(m.genre_ids||[]).indexOf(16)>=0?'anime':'tv';
+  return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
+    onclick:'openTvDetail('+i+')',
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_name||'', year:year,
+      mediaType:mt, vote:m.vote_average,
+      poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null } });
+}
+function renderTvBody(){
+  const wrap=$('tvwrap'); if(!wrap) return;
+  const mt=searchKind==='anime'?'anime':'tv';
+  let h='';
+  if(!getTmdbToken()){
+    h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
+  } else if(tvQuery.trim()){
+    if(tvMsg) h+='<div class="note">'+esc(tvMsg)+'</div>';
+    if(tvResults.length) h+=modeBarHTML()+gridHTML(tvResults.map(tvCardHTML).join(''));
+  } else {
+    const lib=DB.films.filter(f=>(f.mediaType||'movie')===mt);
+    const watched=lib.filter(f=>f.status==='watched'), want=lib.filter(f=>f.status==='want');
+    h+='<div class="secttl">登録した'+(mt==='anime'?'アニメ':'ドラマ')+'</div>'+modeBarHTML();
+    h+='<div class="secttl">観た（'+watched.length+'）</div>'
+      +(watched.length?gridHTML(watched.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
+    h+='<div class="secttl">観たい（'+want.length+'）</div>'
+      +(want.length?gridHTML(want.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
+  }
+  wrap.innerHTML=h;
+  wireCardMarqueesIn(wrap);
+}
+function openTvDetail(i){
+  const m=tvResults[i]; if(!m) return;
+  const mt=(m.genre_ids||[]).indexOf(16)>=0?'anime':'tv';
+  openFilmDetail({ kind:'tv', idx:i, tmdbId:m.id, mediaType:mt,
+    title:m.name||m.original_name||'', titleOrig:m.original_name||'',
+    year:m.first_air_date?parseInt(m.first_air_date.slice(0,4),10):null,
+    poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
+    overview:m.overview||'', vote:m.vote_average });
+}
+
 /* ================= navigation (pill nav + slide views) ================= */
-const NAV_VIEWS=['rec','directors','cast','works','records'];
+const NAV_VIEWS=['rec','search','records'];
 let currentView='rec';
 let viewAnimTimer=null;
 const reducedMotion=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function renderView(name){
   if(name==='rec'){ renderRec(); renderCriteria(); }
-  if(name==='directors') renderDirectors();
-  if(name==='cast') renderCast();
-  if(name==='works'){ renderInput(); renderLibrary(); }
+  if(name==='search') renderSearch();
   if(name==='records') renderRecords();
   if(name==='set') renderSettings();
 }
 
 function showView(name){
   /* 旧ビュー名は新タブへ張り替える（古い保存状態・旧リンクで壊れない） */
-  const ALIAS={ home:'rec', criteria:'rec', input:'works', settings:'set' };
+  const ALIAS={ home:'rec', criteria:'rec', settings:'set' };
+  if(name==='directors' || name==='cast' || name==='works' || name==='input'){
+    searchKind = name==='directors' ? 'directors' : name==='cast' ? 'cast' : 'movie';
+    name='search';
+  }
   if(ALIAS[name]) name=ALIAS[name];
   else if(name==='calendar' || name==='cal'){ recordsSeg='cal'; name='records'; }
   else if(name==='stubs' || name==='tickets'){ recordsSeg='cal'; name='records'; }
@@ -3946,7 +4174,7 @@ function moveInd(){
 }
 function renderAll(){
   for(const k in renderedRev) delete renderedRev[k];
-  renderRec(); renderDirectors(); renderCast(); renderLibrary(); renderRecords();
+  renderRec(); renderDirectors(); renderCast(); renderLibrary(); renderRecords(); renderTvBody();
   renderCriteria(); renderInput(); renderSettings();
 }
 
@@ -4250,7 +4478,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.6.8';
+const APP_VERSION='3.6.9';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
