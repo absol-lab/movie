@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.6.9">
+<meta name="app-version" content="3.6.10">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1305,6 +1305,16 @@ function renderDetail(){
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
   $('lbbody').innerHTML=h;
   fillLbProv(ctx.tmdbId||null);
+  if(ctx.tmdbId){
+    const applyBest=path=>{
+      if(!path || LB!==ctx) return;
+      const img=document.querySelector('.dposter img');
+      if(img) img.src='https://image.tmdb.org/t/p/w500'+path;
+    };
+    const cachedBest=bestPosterPath(ctx.tmdbId, ctx.mediaType||'movie');
+    if(cachedBest) applyBest(cachedBest);
+    fetchBestPoster(ctx.tmdbId, ctx.mediaType||'movie').then(applyBest);
+  }
   if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
 }
 async function detailFetch(ctx){
@@ -1569,7 +1579,8 @@ function openFan(i){
 function slimCardHTML(o){
   const overlay=(o.tmdbId?flagHTML(o.tmdbId):'')
     +(o.match!=null?'<span class="matchchip">マッチ '+o.match+'</span>':'');
-  return '<figure class="work" onclick="'+o.onclick+'" role="button" aria-label="'+escA(o.title||'')+'">'
+  return '<figure class="work" onclick="'+o.onclick+'" role="button" aria-label="'+escA(o.title||'')+'"'
+    +(o.tmdbId?' data-tmdb="'+o.tmdbId+'" data-media="'+((o.movie&&o.movie.mediaType)||'movie')+'"':'')+'>'
     + cardPosterHTML(o.poster, o.title, '', null, overlay)
     + '<figcaption>'+((o.showTitle && !o.movie)?cardTitleHTML(o.title):'')
     +(o.movie?movieBandHTML(o.movie):statBandHTML(o.band))+'</figcaption></figure>';
@@ -1875,7 +1886,19 @@ function sphereBuild(){
   SPH.items=sphereCatalogItems();
   SPH.builtRev=dataRev;
   sphereBuildPoints();
+  SPH.items.forEach(it=>{
+    const best=it.tmdbId ? bestPosterUrl(it.tmdbId,'movie','w185') : null;
+    if(best) it.poster=best;
+  });
   SPH.items.slice(0,200).forEach(it=>sphereImg(it)); /* 上位から先読み */
+  SPH.items.slice(0,60).forEach(it=>{
+    if(!it.tmdbId) return;
+    fetchBestPoster(it.tmdbId,'movie').then(path=>{
+      if(!path) return;
+      const url='https://image.tmdb.org/t/p/w185'+path;
+      if(it.poster!==url){ it.poster=url; it._img=null; it._imgState=null; sphereImg(it); sphereDrawSoon(); }
+    });
+  });
   sphereFetchTmdb();
 }
 async function sphereFetchTmdb(){
@@ -3133,7 +3156,93 @@ async function resolveProvId(title, origTitle, year){
   c[ck]=found||0; provSave();
   return found;
 }
+/* ================= 現地ポスター（v3.6.10） =================
+   カードのポスターは日本版（現地）を使う。TMDb images で日本語ポスター候補を
+   取り、評価（vote_average→vote_count）で一番良いものを選ぶ。日本版が
+   無ければ言語なし→英語の最良。選んだポスターは端末キャッシュし、
+   カード・詳細・壁で同じものを使う。 */
+const LS_POSTERS='movie.posters.v1';
+let posterCache=null;
+const posterInflight={}, posterQueue=[];
+let posterActive=0;
+function posterCacheLoad(){
+  if(posterCache) return posterCache;
+  try{ posterCache=JSON.parse(storeGet(LS_POSTERS)||'{}'); if(!posterCache||typeof posterCache!=='object') posterCache={}; }
+  catch(e){ posterCache={}; }
+  return posterCache;
+}
+function bestPosterPath(tmdbId, mediaType){
+  if(!tmdbId) return null;
+  const e=posterCacheLoad()[(mediaType||'movie')+':'+tmdbId];
+  return e ? e.path : null;
+}
+function bestPosterUrl(tmdbId, mediaType, size){
+  const path=bestPosterPath(tmdbId, mediaType);
+  return path ? 'https://image.tmdb.org/t/p/'+(size||'w342')+path : null;
+}
+function pickBestPoster(posters){
+  const score=p=>[p.vote_average||0, p.vote_count||0];
+  const sorted=(posters||[]).filter(p=>p && p.file_path).slice().sort((a,b)=>{
+    const sa=score(a), sb=score(b);
+    return (sb[0]-sa[0]) || (sb[1]-sa[1]);
+  });
+  for(const lang of ['ja', null, 'en']){
+    const hit=sorted.find(p=>(p.iso_639_1||null)===lang);
+    if(hit) return hit.file_path;
+  }
+  return sorted.length ? sorted[0].file_path : null;
+}
+function fetchBestPoster(tmdbId, mediaType){
+  const key=(mediaType||'movie')+':'+tmdbId;
+  const cached=posterCacheLoad()[key];
+  if(cached && (Date.now()-cached.at)<30*24*3600*1000) return Promise.resolve(cached.path);
+  if(posterInflight[key]) return posterInflight[key];
+  if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
+  const pr=new Promise(resolve=>{
+    posterQueue.push({ tmdbId:tmdbId, mediaType:mediaType||'movie', key:key, resolve:resolve });
+    pumpPosterQueue();
+  });
+  posterInflight[key]=pr;
+  pr.then(()=>{ delete posterInflight[key]; });
+  return pr;
+}
+function pumpPosterQueue(){
+  while(posterActive<4 && posterQueue.length){
+    const job=posterQueue.shift();
+    posterActive++;
+    const base=(job.mediaType==='tv'||job.mediaType==='anime')?'tv':'movie';
+    tmdbFetch('/'+base+'/'+job.tmdbId+'/images?include_image_language=ja,null,en')
+      .then(j=>{
+        const path=pickBestPoster(j && j.posters);
+        if(path){
+          posterCacheLoad()[job.key]={ path:path, at:Date.now() };
+          try{ storeSet(LS_POSTERS, JSON.stringify(posterCache)); }catch(e){}
+        }
+        job.resolve(path);
+      })
+      .catch(()=>job.resolve(null))
+      .then(()=>{ posterActive--; pumpPosterQueue(); });
+  }
+}
+function scanPosters(){
+  if(!getTmdbToken()) return;
+  document.querySelectorAll('figure.work[data-tmdb]:not([data-pdone])').forEach(el=>{
+    el.setAttribute('data-pdone','1');
+    const id=parseInt(el.getAttribute('data-tmdb'),10);
+    const media=el.getAttribute('data-media')||'movie';
+    if(!id) return;
+    const apply=path=>{
+      if(!path) return;
+      const img=el.querySelector('.ph .poster img');
+      if(img) img.src='https://image.tmdb.org/t/p/w342'+path;
+    };
+    const cached=bestPosterPath(id, media);
+    if(cached) apply(cached);
+    fetchBestPoster(id, media).then(apply);
+  });
+}
 function scanProviders(){
+  scanPosters();
   if(!getTmdbToken()) return;
   document.querySelectorAll('.provtop[data-tmdb]:not([data-done])').forEach(el=>{
     el.setAttribute('data-done','1');
@@ -3660,6 +3769,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.10', d:'2026年12月23日', notes:[
+    'ポスターを日本版（現地）にした。日本語ポスター候補から評価の一番良いものを選び、カード・詳細・壁で同じものを使う。日本版が無ければ原語版の最良']},
   { v:'3.6.9', d:'2026年12月23日', notes:[
     '下部タブをおすすめ／検索／記録の3つに統合した。検索タブで映画・ドラマ・アニメ・監督・キャストを切り替えて全部検索でき、検索履歴も残る。ドラマとアニメも登録・評価・記録できる']},
   { v:'3.6.8', d:'2026年12月23日', notes:[
@@ -4100,7 +4211,7 @@ function renderTvBody(){
       +(want.length?gridHTML(want.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
   }
   wrap.innerHTML=h;
-  wireCardMarqueesIn(wrap);
+  wireCardMarqueesIn(wrap); scanPosters();
 }
 function openTvDetail(i){
   const m=tvResults[i]; if(!m) return;
@@ -4478,7 +4589,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.6.9';
+const APP_VERSION='3.6.10';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
