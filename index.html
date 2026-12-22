@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.5.0">
+<meta name="app-version" content="3.5.1">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -1339,7 +1339,9 @@ function cardPosterHTML(posterUrl, title, meta, tmdbId, overlayHTML){
   if(posterUrl) inner+='<img src="'+escA(posterUrl)+'" alt="" loading="lazy" onerror="this.remove()">';
   return '<div class="ph"><div class="poster">'+inner+'</div>'+(overlayHTML||'')+'</div>';
 }
-/* Filmarks形カード（v3.5.0）: ポスター＋題名1行＋数値帯。帯は実在データのみ最大3項目。
+/* Filmarks形カード（v3.5.0、v3.5.1で題名行を削除）: ポスター＋数値帯のみ。
+   題名は詳細画面で見せ、カードでは aria-label にだけ残す。監督／キャストの
+   人物カードだけ showTitle で名前行を出す。帯は実在データのみ最大3項目。
    items: [ラベル, 値, 'gold'?]。タップはカード全体で詳細へ。 */
 function statBandHTML(items){
   const list=(items||[]).filter(x=>x && x[1]!=null && x[1]!=='').slice(0,3);
@@ -1351,7 +1353,7 @@ function statBandHTML(items){
 function slimCardHTML(o){
   return '<figure class="work" onclick="'+o.onclick+'" role="button" aria-label="'+escA(o.title||'')+'">'
     + cardPosterHTML(o.poster, o.title, '', null, o.tmdbId?flagHTML(o.tmdbId):'')
-    + '<figcaption>'+cardTitleHTML(o.title)+statBandHTML(o.band)+'</figcaption></figure>';
+    + '<figcaption>'+(o.showTitle?cardTitleHTML(o.title):'')+statBandHTML(o.band)+'</figcaption></figure>';
 }
 /* 上映中／上映予定の旗: TMDb now_playing/upcoming（JP）を端末キャッシュし、
    日本公開日が未来=上映予定＋日付、公開から約2か月以内=上映中。
@@ -2878,7 +2880,7 @@ async function runPersonSearch(kind){
 function personCardHTML(kind, p){
   const img=p.profile_path ? 'https://image.tmdb.org/t/p/w185'+p.profile_path : null;
   const known=(p.known_for||[]).filter(m=>m && (m.title||m.name)).length;
-  return slimCardHTML({ poster:img, title:p.name||'',
+  return slimCardHTML({ poster:img, title:p.name||'', showTitle:true,
     onclick:"openPersonDetail('"+kind+"',"+p.id+",this.getAttribute('data-name'))\" data-name=\""+escA(p.name||''),
     band:[['代表作', known?known+'本':null]] });
 }
@@ -2982,7 +2984,7 @@ function directorStats(){
     .sort((a,b)=> (b.watched.length-a.watched.length) || (b.total-a.total) || a.name.localeCompare(b.name,'ja'));
 }
 function directorCardHTML(d){
-  return slimCardHTML({ poster:d.poster, title:d.name,
+  return slimCardHTML({ poster:d.poster, title:d.name, showTitle:true,
     onclick:"openDirector(this.getAttribute('data-dir'))\" data-dir=\""+escA(d.name),
     band:[['観た', d.watched.length+'本'], ['全', d.total+'本']] });
 }
@@ -3089,7 +3091,7 @@ function castStats(){
 }
 function castCardHTML(p){
   const img=p.profile ? 'https://image.tmdb.org/t/p/w185'+p.profile : null;
-  return slimCardHTML({ poster:img, title:p.name,
+  return slimCardHTML({ poster:img, title:p.name, showTitle:true,
     onclick:'openCast('+p.id+')',
     band:[['出演', p.films.length+'本'], ['観た', p.watched+'本']] });
 }
@@ -3224,6 +3226,7 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.5.1', d:'2026年12月22日', notes:[ '映画カードから題名を消した。ポスターと数値の帯だけのカードになり、題名は押して開く詳細画面で見える。監督・キャストの人物カードは名前のまま' ]},
   { v:'3.5.0', d:'2026年12月22日', notes:[
     '映画カードを作り直した。ポスターと数値の帯だけのカードが3列に並ぶ形（おすすめは1位も同じカードで候補と一本化）。カードを押すと詳細が開く（前はポスター画像だけが押せた）',
     '詳細画面を新しくした。監督・脚本・キャスト、★評価、予告編、観る（見放題・レンタル・購入）、あらすじ、成分ワード、似ている作品。人物を押すとその人物のページへ',
@@ -3792,7 +3795,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.5.0';
+const APP_VERSION='3.5.1';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
