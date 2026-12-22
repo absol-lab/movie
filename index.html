@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.6.10">
+<meta name="app-version" content="3.6.11">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -3161,7 +3161,7 @@ async function resolveProvId(title, origTitle, year){
    取り、評価（vote_average→vote_count）で一番良いものを選ぶ。日本版が
    無ければ言語なし→英語の最良。選んだポスターは端末キャッシュし、
    カード・詳細・壁で同じものを使う。 */
-const LS_POSTERS='movie.posters.v1';
+const LS_POSTERS='movie.posters.v2';
 let posterCache=null;
 const posterInflight={}, posterQueue=[];
 let posterActive=0;
@@ -3181,15 +3181,28 @@ function bestPosterUrl(tmdbId, mediaType, size){
   return path ? 'https://image.tmdb.org/t/p/'+(size||'w342')+path : null;
 }
 function pickBestPoster(posters){
-  const score=p=>[p.vote_average||0, p.vote_count||0];
-  const sorted=(posters||[]).filter(p=>p && p.file_path).slice().sort((a,b)=>{
-    const sa=score(a), sb=score(b);
-    return (sb[0]-sa[0]) || (sb[1]-sa[1]);
-  });
-  for(const lang of ['ja', null, 'en']){
-    const hit=sorted.find(p=>(p.iso_639_1||null)===lang);
-    if(hit) return hit.file_path;
-  }
+  /* v3.6.11 選び方（本人ドゥームズデイ例）: 日本版の集合絵キービジュアルより
+     絵としてセンスのあるティザー／アート系を優先する。文字なし（language
+     null）を大きく加点し、日本語は少しだけ。人物が大勢並ぶ集合絵・文字だらけ
+     の販促ポスターは、評価が同じなら後ろに回る。基本は vote_average と
+     vote_count（票数が少ない高評価は割り引く）。 */
+  const langBonus=p=>{
+    const l=p.iso_639_1||null;
+    return l===null ? 1.4 : l==='ja' ? 0.35 : l==='en' ? 0 : -0.2;
+  };
+  const score=p=>{
+    const va=p.vote_average||0, vc=p.vote_count||0;
+    const conf=0.55+0.45*Math.min(1,Math.log10(vc+1)/1.6);
+    let sc=(va+langBonus(p))*conf;
+    if(p.width && p.height){
+      const ar=p.width/p.height;
+      if(Math.abs(ar-2/3)<0.04) sc+=0.15; /* 2:3に近い */
+      if(p.width>=500) sc+=0.1;
+    }
+    return sc;
+  };
+  const sorted=(posters||[]).filter(p=>p && p.file_path).slice()
+    .sort((a,b)=>score(b)-score(a));
   return sorted.length ? sorted[0].file_path : null;
 }
 function fetchBestPoster(tmdbId, mediaType){
@@ -3769,6 +3782,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.11', d:'2026年12月23日', notes:[
+    'ポスター選びを変えた。集合絵のキービジュアルより、文字なしのティザーやアート系のセンスある絵を優先する']},
   { v:'3.6.10', d:'2026年12月23日', notes:[
     'ポスターを日本版（現地）にした。日本語ポスター候補から評価の一番良いものを選び、カード・詳細・壁で同じものを使う。日本版が無ければ原語版の最良']},
   { v:'3.6.9', d:'2026年12月23日', notes:[
@@ -4589,7 +4604,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.6.10';
+const APP_VERSION='3.6.11';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
