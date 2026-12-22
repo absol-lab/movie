@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.6.0">
+<meta name="app-version" content="3.6.1">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -942,6 +942,7 @@ function seedData(){
     updatedAt: 0, /* 0 so real data adopted from Drive always wins on first sync */
     films: [],
     profileName: '',
+    tmdbToken: '',
     fans: [],
     criteria: JSON.parse(JSON.stringify(DEFAULT_CRITERIA))
   };
@@ -981,6 +982,7 @@ function normalizeData(d){
     updatedAt: (typeof d.updatedAt==='number') ? d.updatedAt : 0,
     films: Array.isArray(d.films) ? d.films.map(normalizeFilm).filter(Boolean) : [],
     profileName: (typeof d.profileName==='string') ? d.profileName : '',
+    tmdbToken: (typeof d.tmdbToken==='string') ? d.tmdbToken.trim() : '',
     fans: Array.isArray(d.fans) ? d.fans.map(normalizeFan).filter(Boolean) : [],
     criteria: {
       targets: targets,
@@ -1714,7 +1716,7 @@ function recSegHTML(){
   const m=recViewMode();
   return '<div class="recsegrow"><div class="chiprow">'
     + '<button class="tagchip'+(m==='card'?' on':'')+'" onclick="setRecView(\'card\')">カード</button>'
-    + '<button class="tagchip'+(m==='sphere'?' on':'')+'" onclick="setRecView(\'sphere\')">球体</button>'
+    + '<button class="tagchip'+(m==='sphere'?' on':'')+'" onclick="setRecView(\'sphere\')">壁</button>'
     + '</div>' + (m==='card' ? modeBarHTML() : '') + '</div>';
 }
 function sphereHTML(){
@@ -1724,7 +1726,7 @@ function sphereHTML(){
     + '<div class="spheregenres" id="spheregenres"></div></div>'
     + '<div class="spherering off" id="spherering"><svg viewBox="0 0 58 58"><circle class="ringbg" cx="29" cy="29" r="25"/><circle class="ringfg" id="sphereringfg" cx="29" cy="29" r="25"/></svg><div class="ringtx" id="sphereringtx"></div></div>'
     + '</div>'
-    + '<canvas id="spherecv" aria-label="おすすめの球体"></canvas>'
+    + '<canvas id="spherecv" aria-label="おすすめの壁"></canvas>'
     + '<div class="sphereactions">'
     + '<button class="btn small" onclick="sphereAdd(\'want\')">観たいに追加</button>'
     + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">観た</button>'
@@ -1738,14 +1740,33 @@ function sphereCatalogItems(){
     titleOrig:p.film.titleOrig||'', year:p.film.year||null, director:p.film.director||'',
     genres:p.film.genres||[], poster:p.film.poster||null, score:p.score }));
 }
-function sphereBuildPoints(){
-  const n=SPH.items.length, ga=Math.PI*(3-Math.sqrt(5));
-  SPH.pts=SPH.items.map((it,i)=>{
-    const z=n>1 ? 1-2*(i+0.5)/n : 1;
-    const r=Math.sqrt(Math.max(0,1-z*z)), th=ga*i;
-    return { x:r*Math.cos(th), y:r*Math.sin(th), z:z };
-  });
-  SPH.center=-1;
+function sphereBuildPoints(){ SPH.layout=null; SPH.center=-1; }
+/* 参照録画（nothing-to-watch）は球面の点群ではなく、平面格子を魚眼で
+   歪ませた形: 中心が膨らんで大きく読め、縁へ行くほどタイルが圧縮されて
+   平均色の点になる。v3.6.0 は Fibonacci 球面＋急勾配で、トークン無し
+   （カタログ約60枚）だと大半が点以下に潰れてまばらに浮いて見えた。
+   格子＋魚眼なら枚数が少なくてもタイル自体が画面を敷き詰める。 */
+function sphereLayout(w,h){
+  const n=Math.max(1,SPH.items.length);
+  let cols=Math.max(5,Math.ceil(Math.sqrt(n*(w/h)*1.5)));
+  if(cols%2===0) cols++; /* 中心セルを正確に中央へ */
+  let rows=Math.max(7,Math.round(h/(1.5*w/cols)));
+  if(rows%2===0) rows++;
+  const key=n+'|'+cols+'|'+rows;
+  if(SPH.layout && SPH.layout.key===key) return SPH.layout;
+  /* 上位候補が中心近くに来るよう、セルを中心からの距離順に割り当てる */
+  const cells=[];
+  for(let j=0;j<rows;j++) for(let i=0;i<cols;i++)
+    cells.push({i:i,j:j,d:Math.hypot((i+0.5)/cols-0.5,(j+0.5)/rows-0.5)});
+  cells.sort((a,b)=>a.d-b.d);
+  const cellItem=new Array(cols*rows).fill(-1);
+  cells.forEach((c,rank)=>{ if(rank<n) cellItem[c.j*cols+c.i]=rank; });
+  SPH.layout={ key:key, cols:cols, rows:rows, cellItem:cellItem };
+  return SPH.layout;
+}
+function sphereCellItemIndex(L,i,j){
+  const ci=((i%L.cols)+L.cols)%L.cols, cj=((j%L.rows)+L.rows)%L.rows;
+  return L.cellItem[cj*L.cols+ci];
 }
 function sphereBuild(){
   SPH.items=sphereCatalogItems();
@@ -1794,19 +1815,11 @@ async function sphereFetchTmdb(){
   SPH.items.slice(0,260).forEach(it=>sphereImg(it));
   sphereDrawSoon();
 }
-function sphereProject(p, rotX, rotY){
-  const cy=Math.cos(rotY), sy=Math.sin(rotY), cx=Math.cos(rotX), sx=Math.sin(rotX);
-  const x1=p.x*cy+p.z*sy, z1=-p.x*sy+p.z*cy, y1=p.y;
-  const y2=y1*cx-z1*sx, z2=y1*sx+z1*cx;
-  return { x:x1, y:y2, z:z2 };
-}
 function sphereCenterIndex(){
-  let best=-1, bz=-2;
-  for(let i=0;i<SPH.pts.length;i++){
-    const q=sphereProject(SPH.pts[i], SPH.rotX, SPH.rotY);
-    if(q.z>bz){ bz=q.z; best=i; }
-  }
-  return best;
+  const cv=$('spherecv'); if(!cv || !SPH.items.length) return -1;
+  const L=sphereLayout(cv.clientWidth||390, cv.clientHeight||700);
+  const i=Math.round((0.5+SPH.rotY)*L.cols-0.5), j=Math.round((0.5+SPH.rotX)*L.rows-0.5);
+  return sphereCellItemIndex(L,i,j);
 }
 function sphereCenterItem(){
   const i=sphereCenterIndex();
@@ -1868,7 +1881,7 @@ function sphereFrame(ts){
   if(SPH.dragging){ sphereDraw(); return; }
   if(Math.abs(SPH.velX)>0.002 || Math.abs(SPH.velY)>0.002){
     SPH.rotY+=SPH.velY*dt;
-    SPH.rotX=Math.max(-1.35, Math.min(1.35, SPH.rotX+SPH.velX*dt));
+    SPH.rotX+=SPH.velX*dt;
     const decay=Math.pow(0.12, dt); /* 慣性の減衰 */
     SPH.velX*=decay; SPH.velY*=decay;
     sphereDraw();
@@ -1890,47 +1903,56 @@ function sphereDraw(){
   const ctx=cv.getContext('2d'); if(!ctx) return;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
-  /* 密度: 本数が多いほど円盤を大きく・勾配を急に。少ない時（カタログのみ）は
-     円盤を締めてポスター同士を重ね、空白だらけにしない。 */
-  const n=SPH.items.length, mn=Math.min(w,h);
-  /* 全画面没入（参照録画）: 歪んだ格子が四隅まで届き、中心1枚が大きく
-     読め、周縁は点になる。R は対角基準で画面いっぱいに広げる。 */
-  const R=Math.hypot(w,h)*(n<150?0.50:0.58), base=mn*(n<150?0.24:0.30), kPow=n<150?2.6:2.9;
-  const cxp=w/2, cyp=h/2;
-  const proj=SPH.pts.map((p,i)=>{
-    const q=sphereProject(p, SPH.rotX, SPH.rotY);
-    const theta=Math.acos(Math.max(-1, Math.min(1, q.z)));
-    const sr=R*Math.pow(theta/Math.PI, 0.52);
-    const r2=Math.hypot(q.x,q.y);
-    const sc=r2>1e-6 ? sr/r2 : 0;
-    return { i:i, x:cxp+q.x*sc, y:cyp-q.y*sc, z:q.z,
-      pw:base*Math.pow((q.z+1)/2, kPow) };
-  });
-  proj.sort((a,b)=>a.z-b.z); /* 奥から描く */
-  let centerI=-1, bz=-2;
-  proj.forEach(d=>{ if(d.z>bz){ bz=d.z; centerI=d.i; } });
+  /* 魚眼の壁（参照録画そのもの。球体ではない）: 平面格子の各セルの
+     四隅を tanh 魚眼で歪ませた四辺形として描くので、タイル同士が
+     重ならず隙間なく敷き詰まり、中心が膨らんで大きく読め、縁は
+     圧縮されて平均色の点になる。中心の拡大率は枚数によらず一定。 */
+  const L=sphereLayout(w,h), cellW=w/L.cols;
+  const k=Math.max(1.4, Math.min(5.5, 74/cellW)), tk=Math.tanh(k), WS=1.3; /* WS: 四隅まで届かせる拡大 */
+  const cxp=w/2, cyp=h/2, proj=[];
+  const warp=(u,v)=>{
+    const rho=Math.hypot(u,v);
+    const tang=(rho>1e-6 ? Math.tanh(k*rho)/tk/rho : k/tk)*WS;
+    return [cxp+u*tang*cxp, cyp+v*tang*cyp];
+  };
+  const i0=Math.floor((SPH.rotY-0.75)*L.cols), i1=Math.ceil((SPH.rotY+0.75)*L.cols);
+  const j0=Math.floor((SPH.rotX-0.75)*L.rows), j1=Math.ceil((SPH.rotX+0.75)*L.rows);
+  for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){
+    const idx=sphereCellItemIndex(L,i,j); if(idx<0) continue;
+    const u0=(i/L.cols-0.5-SPH.rotY)*2, u1=((i+1)/L.cols-0.5-SPH.rotY)*2;
+    const v0=(j/L.rows-0.5-SPH.rotX)*2, v1=((j+1)/L.rows-0.5-SPH.rotX)*2;
+    const rho=Math.hypot((u0+u1)/2,(v0+v1)/2); if(rho>1.5) continue;
+    let pts=[warp(u0,v0),warp(u1,v0),warp(u1,v1),warp(u0,v1)];
+    const gx=pts.reduce((a,q)=>a+q[0],0)/4, gy=pts.reduce((a,q)=>a+q[1],0)/4;
+    pts=pts.map(q=>[gx+(q[0]-gx)*0.93, gy+(q[1]-gy)*0.93]); /* 格子の黒線 */
+    const xs=pts.map(q=>q[0]), ys=pts.map(q=>q[1]);
+    const bx=Math.min.apply(null,xs), by=Math.min.apply(null,ys);
+    proj.push({ i:idx, pts:pts, x:gx, y:gy, z:1-rho,
+      bx:bx, by:by, pw:Math.max.apply(null,xs)-bx, ph:Math.max.apply(null,ys)-by });
+  }
+  proj.sort((a,b)=>a.z-b.z); /* 縁（点）から描く */
+  const centerI=sphereCenterIndex();
+  const quadPath=d=>{
+    ctx.beginPath();
+    ctx.moveTo(d.pts[0][0],d.pts[0][1]);
+    for(let q=1;q<4;q++) ctx.lineTo(d.pts[q][0],d.pts[q][1]);
+    ctx.closePath();
+  };
   for(const d of proj){
     const item=SPH.items[d.i];
-    const alpha=0.25+0.75*Math.pow((d.z+1)/2, 1.6);
-    ctx.globalAlpha=alpha;
-    if(d.pw<14){
-      /* 周縁は平均色の点で軽量描画（画像未読込でも円盤が埋まる） */
-      if(d.z>0.1) sphereImg(item);
+    ctx.globalAlpha=Math.max(0.4, Math.min(1, 1.15-Math.max(0,1-d.z)*0.55));
+    if(d.pw<13 || d.ph<13){
+      /* 縁は平均色の点（画像未読込でも壁が埋まる） */
+      if(d.z>0.25) sphereImg(item);
       ctx.fillStyle=item._col||'#8a6b45';
-      const dw=Math.max(2.2, d.pw), dh=dw*1.5;
-      ctx.fillRect(d.x-dw/2, d.y-dh/2, dw, dh);
+      quadPath(d); ctx.fill();
       continue;
     }
-    const ph=d.pw*1.5, x=d.x-d.pw/2, y=d.y-ph/2;
-    const img=(d.z>0.1) ? sphereImg(item) : (item._img && item._img.complete && item._img.naturalWidth>0 ? item._img : null);
-    ctx.save();
-    const rad=Math.min(14, d.pw*0.16);
-    ctx.beginPath();
-    if(ctx.roundRect) ctx.roundRect(x,y,d.pw,ph,rad); else ctx.rect(x,y,d.pw,ph);
-    ctx.clip();
-    if(img) ctx.drawImage(img, x, y, d.pw, ph);
+    const img=(d.z>0.25) ? sphereImg(item) : (item._img && item._img.complete && item._img.naturalWidth>0 ? item._img : null);
+    ctx.save(); quadPath(d); ctx.clip();
+    if(img) ctx.drawImage(img, d.bx, d.by, d.pw, d.ph);
     else {
-      ctx.fillStyle=item._col||'#2e271e'; ctx.fillRect(x,y,d.pw,ph);
+      ctx.fillStyle=item._col||'#2e271e'; ctx.fillRect(d.bx,d.by,d.pw,d.ph);
       if(d.pw>=54){
         ctx.fillStyle='#a99e8c'; ctx.font='600 10px sans-serif';
         ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -1942,16 +1964,10 @@ function sphereDraw(){
       }
     }
     ctx.restore();
-    ctx.strokeStyle='rgba(25,10,5,.35)'; ctx.lineWidth=1;
-    ctx.beginPath();
-    if(ctx.roundRect) ctx.roundRect(x,y,d.pw,ph,rad); else ctx.rect(x,y,d.pw,ph);
-    ctx.stroke();
     if(d.i===centerI){
       ctx.globalAlpha=1;
       ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=2;
-      ctx.beginPath();
-      if(ctx.roundRect) ctx.roundRect(x-1,y-1,d.pw+2,ph+2,rad+1); else ctx.rect(x-1,y-1,d.pw+2,ph+2);
-      ctx.stroke();
+      quadPath(d); ctx.stroke();
     }
   }
   ctx.globalAlpha=1;
@@ -2019,9 +2035,9 @@ function sphereMount(){
       const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
       drag.moved+=Math.abs(dx)+Math.abs(dy);
       drag.x=e.clientX; drag.y=e.clientY;
-      SPH.rotY+=dx*0.0055;
-      SPH.rotX=Math.max(-1.35, Math.min(1.35, SPH.rotX+dy*0.0055));
-      SPH.velY=dx*0.0055*60; SPH.velX=dy*0.0055*60;
+      SPH.rotY-=dx*0.0016;
+      SPH.rotX-=dy*0.0016;
+      SPH.velY=-dx*0.0016*60; SPH.velX=-dy*0.0016*60;
       sphereDrawSoon();
     });
     const end=e=>{
@@ -2040,7 +2056,7 @@ function sphereMount(){
   sphereDraw();
   sphereUpdateHead();
   if(currentView==='rec' && !mqReduced() && Math.abs(SPH.velY)<0.01){
-    SPH.velY=0.45; /* 入場のひと回し（減衰して止まる） */
+    SPH.velY=0.14; /* 入場のひと流れ（減衰して止まる） */
     sphereStart();
   }
 }
@@ -2604,6 +2620,21 @@ function openTmdbSettings(){ showView('set'); openPanel('tmdb'); }
 /* ================= TMDb ================= */
 let tmdbQuery='';
 function getTmdbToken(){ return (storeGet(LS_TMDB)||'').trim(); }
+/* トークンは同期データ（movie.json）にも保存し、貼り直しを不要にする
+   （本人 2026-12-22「これ毎回貼らなくていいようにして」）。
+   LS_TMDB_SYNCED は「この端末のトークンは同期済み」の印。印があるのに
+   同期データ側が空なら、他端末での削除が伝播したとみなして端末側も消す。
+   印が無い端末側トークンは旧方式の貼り付けなので同期データへ移行する。 */
+const LS_TMDB_SYNCED='tmdb-token-synced';
+function reconcileTmdbToken(){
+  if(!DB) return;
+  const local=getTmdbToken(), synced=(DB.tmdbToken||'').trim();
+  const flag=!!storeGet(LS_TMDB_SYNCED);
+  if(synced && local!==synced){ storeSet(LS_TMDB, synced); storeSet(LS_TMDB_SYNCED,'1'); }
+  else if(!synced && local && flag){ storeDel(LS_TMDB); }
+  else if(!synced && local && !flag){ DB.tmdbToken=local; saveLocal(); }
+  else if(synced && local===synced && !flag){ storeSet(LS_TMDB_SYNCED,'1'); }
+}
 async function tmdbFetch(path){
   const tok=getTmdbToken();
   const res=await fetch('https://api.themoviedb.org/3'+path, { headers:{ Authorization:'Bearer '+tok, Accept:'application/json' } });
@@ -3369,6 +3400,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.1', d:'2026年12月22日', notes:[
+    'TMDbトークンを同期データにも保存するようにした。ショートカットを作り直しても貼り直しは不要。設定で消去すると同期データからも消える',
+    '「球体」を「壁」に作り直した。ポスターの壁が魚眼レンズのように歪んで画面いっぱいに敷き詰められ、中心の1枚が大きく読め、縁へ行くほど圧縮されて点になる（前は球面にまばらに浮いて見えていた）']},
   { v:'3.6.0', d:'2026年12月22日', notes:[
     'カード下の帯をFilmarksと同じにした。左が目（観た）、真ん中がクリップ（観たい）、右が星（評価）。目とクリップは押すとその場で切り替わり、付いている方は黄色くなる。評価は自分の評価、無ければTMDbの評価を薄く表示',
     '記録タブをマイページの形にした。プロフィールと、観た／観たい／Fanの大きな3タブ。監督・キャストのページでFan!を押すとFanタブに並ぶ。名前は設定「プロフィール」で変えられる。カレンダーと統計は右上のアイコンから',
@@ -3498,7 +3532,7 @@ function renderPanel(){
   else if(key==='tmdb'){
     const tok=getTmdbToken();
     h='<div class="card"><div style="font-weight:700">TMDb連携</div>'
-      +'<div class="note" style="margin-top:4px">トークンはこの端末内にだけ保存され、Driveには同期されません。</div>'
+      +'<div class="note" style="margin-top:4px">トークンは同期データにも保存されるので、ショートカットを作り直しても貼り直しは不要です。消去すると同期データからも消えます。</div>'
       +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="saveTmdbToken()">保存</button>'
       +(tok ? '<button class="btn" onclick="clearTmdbToken()">消去</button>' : '')+'</div></div>';
@@ -3562,7 +3596,8 @@ function setWin95Off(){ UI.win95=false; saveUI(); applyUI(); renderPanel(); pinN
 
 
 function exportData(){
-  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const copy=Object.assign({}, DB, { tmdbToken:'' }); /* 書き出しにトークンを含めない */
+  const blob=new Blob([JSON.stringify(copy,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='movie.json'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
@@ -3570,10 +3605,16 @@ function exportData(){
 function saveTmdbToken(){
   const v=($('tmdb-token-in').value||'').trim();
   if(v) storeSet(LS_TMDB, v); else storeDel(LS_TMDB);
+  storeSet(LS_TMDB_SYNCED,'1');
+  DB.tmdbToken=v; touch(); /* 同期データにも保存（空なら削除が伝播） */
   refreshSettings(); renderInput();
   alert('保存しました。');
 }
-function clearTmdbToken(){ storeDel(LS_TMDB); refreshSettings(); renderInput(); }
+function clearTmdbToken(){
+  storeDel(LS_TMDB); storeSet(LS_TMDB_SYNCED,'1');
+  DB.tmdbToken=''; touch(); /* 同期データ側も消す */
+  refreshSettings(); renderInput();
+}
 function importDataFile(input){
   const file=input && input.files && input.files[0];
   input.value='';
@@ -3588,7 +3629,7 @@ function importDataFile(input){
       if(!confirm('今のデータを、読み込んだデータ（映画'+d.films.length+'件）で置き換えますか？')) return;
       DB=d;
       DB.updatedAt=Date.now(); /* imported data wins the next sync and uploads */
-      saveLocal(); scheduleSync(); renderAll();
+      saveLocal(); reconcileTmdbToken(); scheduleSync(); renderAll();
       alert('インポートしました（映画'+DB.films.length+'件）。');
     }catch(e){
       alert('読み込めませんでした：'+((e && e.message) ? e.message : e));
@@ -3938,9 +3979,17 @@ async function syncNow(reason){
     } else {
       const remote=await downloadMovie(file.id);
       if(remote && remote.updatedAt>DB.updatedAt){
-        DB=remote; saveLocal(); renderAll();
+        /* 旧方式トークンの移行待ちがあれば、リモート採用で消さない */
+        const pending=(!remote.tmdbToken && DB.tmdbToken && getTmdbToken()===DB.tmdbToken
+          && !storeGet(LS_TMDB_SYNCED)) ? DB.tmdbToken : '';
+        DB=remote; saveLocal(); reconcileTmdbToken();
+        if(pending && !DB.tmdbToken){ DB.tmdbToken=pending; touch(); }
+        renderAll();
       } else if(DB.updatedAt>(remote?remote.updatedAt:0)){
         await uploadMovieUpdate(file.id, DB);
+        if(DB.tmdbToken && getTmdbToken()===DB.tmdbToken) storeSet(LS_TMDB_SYNCED,'1');
+      } else {
+        reconcileTmdbToken();
       }
     }
     lastSyncAt=Date.now();
@@ -3953,7 +4002,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.6.0';
+const APP_VERSION='3.6.1';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
@@ -4004,7 +4053,7 @@ document.addEventListener('touchstart', function(){}, { passive:true });
 
 /* ================= init ================= */
 (function init(){
-  loadLocal();
+  loadLocal(); reconcileTmdbToken();
   loadUI(); applyUI(); ensureReleaseFlags();
   const sp=$('splash');
   if(sp){
