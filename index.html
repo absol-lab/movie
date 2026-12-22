@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.6.7">
+<meta name="app-version" content="3.6.8">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -145,7 +145,7 @@ figure.work select.selin{ max-width:100%; }
 .grid.micro figure.work .yrs{ font-size:8.5px; -webkit-line-clamp:1; }
 .grid.mini figure.work .btn, .grid.micro figure.work .btn{ min-height:40px; padding:6px 8px; font-size:11px; width:100%; }
 .grid.mini figure.work .provline, .grid.micro figure.work .provline{ font-size:10px; line-height:1.45; }
-.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:5px; justify-content:flex-end; }
+.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:5px; justify-content:flex-start; } /* v3.6.8 サイズ切替は左寄せ（全タブ共通） */
 .modebar{ display:flex; margin-top:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
 .modebar button{ flex:1; background:none; border:none; border-left:1px solid var(--line); padding:9px 0; font-size:12.5px; letter-spacing:.06em; color:var(--sub); font-family:inherit; min-height:48px; cursor:pointer; }
 .modebar button svg{ width:19px; height:19px; display:block; margin:0 auto; }
@@ -180,7 +180,7 @@ figure.work select.selin{ max-width:100%; }
 /* ---------- 球体ビュー（おすすめ。nothing-to-watch 型の魚眼ポスター球） ---------- */
 .recsegrow{ display:flex; align-items:center; gap:8px; margin-top:2px; }
 .recsegrow .chiprow{ margin:0; }
-.recsegrow .moderow{ margin-left:auto; margin-top:0; }
+.recsegrow .moderow{ margin-left:0; margin-top:0; }
 .spherewrap{ position:relative; margin:8px -14px 0; background:#000; overflow:hidden;
   height:calc(100dvh - 202px - env(safe-area-inset-bottom, 0px)); min-height:440px; }
 .spherehead{ position:absolute; top:0; left:0; right:0; z-index:5; display:flex; align-items:flex-start; gap:10px; padding:14px 16px 4px; pointer-events:none; }
@@ -398,21 +398,38 @@ figure.work .ph{ position:relative; }
 .dposter{ position:relative; }
 /* ---------- 詳細シート（Filmarks構造） ---------- */
 .lbcard{ max-width:560px; max-height:92dvh; text-align:left; padding:16px 16px 20px; }
-.dttl{ font-size:1.22em; font-weight:800; line-height:1.35; padding-right:44px; }
+.dttl{ font-size:1.45em; font-weight:800; line-height:1.3; padding-right:44px; }
 .dttl .dyr{ color:var(--sub); font-weight:600; font-size:.8em; white-space:nowrap; }
 .dorig{ color:var(--sub); font-size:.82em; margin-top:1px; }
 .dmeta1{ color:var(--sub); font-size:.82em; margin-top:5px; line-height:1.6; }
-.dtop{ display:flex; gap:14px; margin-top:12px; align-items:flex-start; }
-.dposter{ flex:none; width:118px; }
-.dposter img{ width:118px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:6px; background:var(--panel2); max-width:none; max-height:none; }
-.dposter .pfb2{ width:118px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:6px; background:var(--panel2); }
+/* v3.6.8 詳細=Filmarks形式: 左に大きなポスター、右列に見出し＋グレーの角丸行。
+   役名は名前の下に小さく。win95の質感は維持し配置と寸法を合わせる。 */
+.dtop{ display:flex; gap:16px; margin-top:14px; align-items:flex-start; }
+.dpostercol{ flex:none; width:148px; }
+.dposter{ position:relative; width:148px; }
+.dposter img{ width:148px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
+.dposter .pfb2{ width:148px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
 .dpeople{ flex:1; min-width:0; }
-.dprow{ display:flex; gap:8px; width:100%; text-align:left; padding:5px 2px; border-bottom:1px solid var(--line2); font-size:.88em; line-height:1.45; align-items:baseline; }
+.dphead{ font-size:.8em; color:var(--sub); font-weight:700; margin:10px 0 5px; }
+.dphead:first-child{ margin-top:0; }
+.dprow{ display:block; width:100%; text-align:left; padding:8px 12px; margin-bottom:6px;
+  background:rgba(128,128,128,.16); border:none; border-radius:10px; font:inherit;
+  font-size:.92em; line-height:1.4; color:var(--tx); }
 button.dprow{ cursor:pointer; }
-.dprow .dpl{ flex:none; width:44px; color:var(--sub); font-size:.82em; }
-.dprow .dpn{ font-weight:700; min-width:0; }
-.dprow .dpc{ color:var(--sub); font-size:.86em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dmore{ color:var(--acc); font-size:.84em; font-weight:700; padding:7px 2px; cursor:pointer; }
+.dprow .dpn{ font-weight:700; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dprow .dpc{ color:var(--sub); font-size:.8em; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dmore{ color:var(--acc); font-size:.86em; font-weight:700; padding:4px 2px; cursor:pointer; background:none; border:none; font:inherit; }
+.dvote{ justify-content:flex-start; margin-top:10px; }
+.dtoggle{ display:flex; gap:8px; margin-top:10px; }
+.dtoggle button{ flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+  padding:8px 2px; background:rgba(128,128,128,.16); border:none; border-radius:10px;
+  font:inherit; font-size:.78em; font-weight:700; color:var(--sub); cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.dtoggle button svg{ width:22px; height:22px; display:block; }
+.dtoggle button.on{ background:#ffe600; color:#190A05; }
+.dtrailersearch{ display:block; margin-top:14px; padding:11px; text-align:center;
+  background:rgba(128,128,128,.16); border-radius:10px; color:var(--tx);
+  font-weight:700; font-size:.9em; text-decoration:none; }
 .dvote{ display:flex; align-items:center; gap:10px; margin-top:14px; flex-wrap:wrap; }
 .dvote .vstars{ color:var(--acc); font-size:1.05em; letter-spacing:2px; }
 .dvote .vnum{ font-weight:800; font-size:1.05em; }
@@ -428,11 +445,31 @@ button.dprow{ cursor:pointer; }
 #lbprov{ border-top:none; padding-top:0; margin-top:0; font-size:.88em; }
 .provrow{ display:flex; gap:8px; padding:4px 0; line-height:1.6; }
 .provrow .pl{ flex:none; width:64px; color:var(--sub); font-size:.86em; }
+/* v3.6.8 観る=Filmarks形式: 見放題/レンタル/購入タブ＋サービスロゴ */
+.provtabs{ display:flex; gap:18px; border-bottom:1px solid var(--line); }
+.provtab{ background:none; border:none; font:inherit; font-weight:700; color:var(--sub);
+  padding:6px 2px 8px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.provtab.on{ color:var(--tx); border-bottom-color:var(--acc); }
+.provpanel{ display:none; padding:12px 0 4px; }
+.provpanel.on{ display:block; }
+.provlogos{ display:flex; flex-wrap:wrap; gap:12px; }
+.provlogo{ width:56px; text-align:center; text-decoration:none; color:inherit; display:block; }
+#lightbox .provlogo img{ width:48px; height:48px; max-width:none; max-height:none;
+  border-radius:12px; object-fit:cover; display:block; margin:0 auto; border:1px solid var(--line); }
+.provlogo .pvn{ font-size:9.5px; color:var(--sub); line-height:1.3; margin-top:4px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.provnone{ color:var(--sub); font-size:.88em; }
 .provsrc{ color:var(--sub); font-size:.78em; margin-top:5px; }
 .doverview{ font-size:.9em; line-height:1.75; }
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
 .dsimrow{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; overscroll-behavior-x:contain; }
 .dsimrow figure.work{ flex:none; width:104px; }
+/* v3.6.8: 詳細シートは #lightbox 内にあり、#lightbox img の max-width:78% が
+   似ている作品カードのポスターまで縮めていた（内枠が見える壊れ方）。
+   カード内ポスターは枠いっぱい（2:3）が正。 */
+#lightbox .dsimrow figure.work .ph .poster img{ max-width:none; max-height:none; width:100%; height:100%; object-fit:cover; }
+.dsimrow figure.work figcaption{ padding:5px 6px 0; }
 .daxis{ margin-top:12px; }
 /* ================================================================
    win95 層（33RPM v3.364 body.win95 の移植。セレクタは Cinelabo の
@@ -1060,8 +1097,11 @@ function computeRecommendations(){
 /* ================= poster + lightbox ================= */
 function posterHTML(posterUrl, title, width){
   const w=width||84;
-  let inner='<span class="pfb">'+esc(title||'')+'</span>';
-  if(posterUrl) inner+='<img src="'+escA(posterUrl)+'" alt="" loading="lazy" onerror="this.remove()">';
+  /* 映画カードにタイトル文字は出さない（本人再指摘2026-12-23）。
+     ポスターが無い時のプレートだけ例外。aria-labelは維持。 */
+  let inner=posterUrl
+    ? '<img src="'+escA(posterUrl)+'" alt="" loading="lazy" onerror="this.remove()">'
+    : '<span class="pfb">'+esc(title||'')+'</span>';
   return '<button type="button" class="poster" style="width:'+w+'px" data-poster="'+escA(posterUrl||'')+'" data-title="'+escA(title||'')+'" onclick="posterTap(this)" aria-label="ポスターを拡大">'+inner+'</button>';
 }
 function posterTap(el){
@@ -1084,7 +1124,8 @@ let SIMITEMS=[];
 function openFilmDetail(ctx){ LB=ctx; renderDetail(); $('lightbox').classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
 function detailMeta1(ctx, d){
   const parts=[];
-  if(d && d.release_date) parts.push(d.release_date.replace(/-/g,'/')+'公開');
+  if(d && d.release_date){ const p=d.release_date.split('-');
+    parts.push(p[0]+'年'+parseInt(p[1],10)+'月'+parseInt(p[2],10)+'日公開'); }
   else if(ctx.year) parts.push(ctx.year+'年');
   const rt=(d && typeof d.runtime==='number' && d.runtime) ? d.runtime : ctx.runtime;
   if(rt) parts.push(rt+'分');
@@ -1096,27 +1137,59 @@ function detailMeta1(ctx, d){
 }
 function detailPeopleHTML(ctx, d, showAll){
   let rows='';
-  const row=(label,name,sub,kind,id)=>{
+  const row=(name,sub,kind,id)=>{
     if(!name) return '';
-    const inner='<span class="dpl">'+label+'</span><span class="dpn">'+esc(name)+'</span>'
+    const inner='<span class="dpn">'+esc(name)+'</span>'
       +(sub?'<span class="dpc">'+esc(sub)+'</span>':'');
     return id ? '<button type="button" class="dprow" onclick="detailPerson(\''+kind+'\','+id+',this.getAttribute(\'data-name\'))" data-name="'+escA(name)+'">'+inner+'</button>'
               : '<div class="dprow">'+inner+'</div>';
   };
   if(d && d.credits){
     const crew=d.credits.crew||[], cast=(d.credits.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99));
-    crew.filter(c=>c.job==='Director').slice(0,2).forEach(c=>{ rows+=row('監督',c.name,'','directors',c.id); });
+    const dirs=crew.filter(c=>c.job==='Director').slice(0,2);
+    if(dirs.length){ rows+='<div class="dphead">監督</div>';
+      dirs.forEach(c=>{ rows+=row(c.name,'','directors',c.id); }); }
     const seenW={};
-    crew.filter(c=>['Screenplay','Writer','Novel','Story'].indexOf(c.job)>=0)
-      .filter(c=>!seenW[c.id] && (seenW[c.id]=1)).slice(0,2)
-      .forEach(c=>{ rows+=row('脚本',c.name,'','directors',c.id); });
-    const n=showAll ? Math.min(cast.length,24) : Math.min(cast.length,5);
-    for(let i=0;i<n;i++) rows+=row(i===0?'出演':'',cast[i].name,cast[i].character||'','cast',cast[i].id);
-    if(cast.length>n) rows+='<button type="button" class="dmore" onclick="detailShowAllCast()">もっと見る（全'+cast.length+'人）</button>';
+    const writers=crew.filter(c=>['Screenplay','Writer','Novel','Story'].indexOf(c.job)>=0)
+      .filter(c=>!seenW[c.id] && (seenW[c.id]=1)).slice(0,2);
+    if(writers.length){ rows+='<div class="dphead">脚本</div>';
+      writers.forEach(c=>{ rows+=row(c.name,'','directors',c.id); }); }
+    if(cast.length){
+      rows+='<div class="dphead">キャスト</div>';
+      const n=showAll ? Math.min(cast.length,24) : Math.min(cast.length,5);
+      for(let i=0;i<n;i++) rows+=row(cast[i].name,cast[i].character||'','cast',cast[i].id);
+      if(cast.length>n) rows+='<button type="button" class="dmore" onclick="detailShowAllCast()">もっと見る</button>';
+    }
   } else if(ctx.director){
-    rows+=row('監督',ctx.director,'',null,null);
+    rows+='<div class="dphead">監督</div>'+row(ctx.director,'',null,null);
   }
   return rows;
+}
+function detailToggleHTML(ctx){
+  /* Filmarksの観た/観たい人数の位置には自分のトグルを置く（他サービスの
+     数値は捏造しない）。 */
+  const lib=ctx.libId ? filmById(ctx.libId)
+    : (ctx.key ? filmByCatalogKey(ctx.key)
+    : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
+  const watched=lib && lib.status==='watched', want=lib && lib.status==='want';
+  return '<div class="dtoggle">'
+    +'<button type="button" class="'+(watched?'on':'')+'" onclick="lbToggleStatus(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
+    +'<button type="button" class="'+(want?'on':'')+'" onclick="lbToggleStatus(\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
+    +'</div>';
+}
+function lbToggleStatus(status){
+  if(!LB) return;
+  const ctx=LB;
+  const lib=ctx.libId ? filmById(ctx.libId)
+    : (ctx.key ? filmByCatalogKey(ctx.key)
+    : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
+  if(lib){
+    if(lib.status===status){ /* 同じ状態をもう一度押したら解除 */
+      lib.status='none'; touch(); renderAll(); renderDetail(); return;
+    }
+    lib.status=status; touch(); renderAll(); renderDetail(); return;
+  }
+  lbAdd(status);
 }
 function detailShowAllCast(){
   if(!LB || !LB._d) return;
@@ -1149,15 +1222,10 @@ function detailActionsHTML(ctx){
       +'<label>鑑賞日 <input type="date" value="'+escA(lib.watchedDate||'')+'" onchange="lbLibDate(this.value)"></label></div>'
       +'<div class="fieldrow"><input type="text" class="memo" placeholder="メモ" value="'+escA(lib.memo||'')+'" onchange="lbLibMemo(this.value)"></div>'
       +'<div class="btnrow">';
-    h+= lib.status==='watched'
-      ? '<button class="btn small" onclick="lbLibToggle()">観たいに戻す</button>'
-      : '<button class="btn small primary" onclick="lbLibToggle()">観たにする</button>';
     h+='<button class="btn small danger" onclick="lbLibDelete()">削除</button></div>';
     return h;
   }
-  return '<div class="fieldrow"><label>自分の評価 <select class="selin" id="lb-rating">'+ratingOptions(null)+'</select></label></div>'
-    +'<div class="btnrow"><button class="btn small" onclick="lbAdd(\'want\')">観たいに追加</button>'
-    +'<button class="btn small primary" onclick="lbAdd(\'watched\')">観た</button></div>';
+  return '<div class="fieldrow"><label>自分の評価 <select class="selin" id="lb-rating">'+ratingOptions(null)+'</select></label></div>';
 }
 function lbRatingVal(){ const sel=$('lb-rating'); return (sel && sel.value) ? parseFloat(sel.value) : null; }
 function lbAdd(status){
@@ -1196,10 +1264,13 @@ function renderDetail(){
   let h='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
   if(ctx.titleOrig && ctx.titleOrig!==ctx.title) h+='<div class="dorig">'+esc(ctx.titleOrig)+'</div>';
   h+='<div class="dmeta1" id="dmeta1">'+esc(ctx.meta || detailMeta1(ctx,null))+'</div>';
-  h+='<div class="dtop"><div class="dposter">'
+  h+='<div class="dtop"><div class="dpostercol"><div class="dposter">'
     +(poster?'<img src="'+escA(poster)+'" alt="" onerror="this.remove()">':'<div class="pfb2">'+esc(ctx.title||'')+'</div>')+(ctx.tmdbId?'<span id="dflag">'+flagHTML(ctx.tmdbId)+'</span>':'')
+    +'</div><div class="dvote" id="dvote">'+detailVoteHTML(ctx,null)+'</div>'
+    +detailToggleHTML(ctx)
     +'</div><div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false)+'</div></div>';
-  h+='<div class="dvote" id="dvote">'+detailVoteHTML(ctx,null)+'</div>';
+  h+='<a class="dtrailersearch" href="https://www.youtube.com/results?search_query='
+    +encodeURIComponent((ctx.title||'')+' 予告編')+'" target="_blank" rel="noopener">予告編を検索</a>';
   h+='<div class="dtrailer" id="dtrailer"></div>';
   if(ctx.reasons && ctx.reasons.length)
     h+='<div class="axchips">'+ctx.reasons.map(r=>'<span class="axchip">'+esc(r)+'</span>').join('')+'</div>';
@@ -1475,7 +1546,7 @@ function slimCardHTML(o){
     +(o.match!=null?'<span class="matchchip">マッチ '+o.match+'</span>':'');
   return '<figure class="work" onclick="'+o.onclick+'" role="button" aria-label="'+escA(o.title||'')+'">'
     + cardPosterHTML(o.poster, o.title, '', null, overlay)
-    + '<figcaption>'+(o.showTitle?cardTitleHTML(o.title):'')
+    + '<figcaption>'+((o.showTitle && !o.movie)?cardTitleHTML(o.title):'')
     +(o.movie?movieBandHTML(o.movie):statBandHTML(o.band))+'</figcaption></figure>';
 }
 /* 上映中／上映予定の旗: TMDb now_playing/upcoming（JP）を端末キャッシュし、
@@ -1733,7 +1804,7 @@ function sphereHTML(){
 }
 const SPH={ items:[], pts:[], rotX:0, rotY:0, velX:0, velY:0, raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
-  lens:{ x:0, y:0, tx:0, ty:0, q:0, target:0 }, centerCand:-1, centerSince:0 };
+  lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false }, centerCand:-1, centerSince:0 };
 function sphereCatalogItems(){
   const r=computeRecommendations();
   return r.picks.map(p=>({ key:p.film.key, tmdbId:p.film.tmdbId||null, title:p.film.title,
@@ -1888,7 +1959,7 @@ function sphereStart(){
 function sphereStop(){
   if(SPH.raf){ cancelAnimationFrame(SPH.raf); SPH.raf=0; }
   SPH.velX=0; SPH.velY=0; SPH.dragging=false;
-  if(SPH.lens){ SPH.lens.q=0; SPH.lens.target=0; }
+  if(SPH.lens){ SPH.lens.q=0; SPH.lens.qv=0; SPH.lens.target=0; SPH.lens.open=false; }
 }
 function sphereFrame(ts){
   SPH.raf=0;
@@ -1912,14 +1983,21 @@ function sphereFrame(ts){
 }
 function sphereLensStep(dt){
   const L=SPH.lens; if(!L) return false;
-  /* フレームレート非依存補間。押下75ms・収縮130ms・レンズ追従25ms */
-  const tau=(L.target>L.q)?0.075:0.130;
-  L.q+=(L.target-L.q)*(1-Math.exp(-dt/tau));
+  /* v3.6.8 ばね感: 開く時はわずかに行き過ぎて戻る（にゅーん）、閉じる時も
+     弾性のある収縮。減衰比<1のばねをフレームレート非依存で積分する。 */
+  const omega=(L.target>L.q)?13.3:7.7, zeta=(L.target>L.q)?0.52:0.68;
+  const steps=Math.max(1,Math.ceil(dt/0.008)), h=dt/steps;
+  for(let i=0;i<steps;i++){
+    const acc=omega*omega*(L.target-L.q)-2*zeta*omega*(L.qv||0);
+    L.qv=(L.qv||0)+acc*h; L.q+=L.qv*h;
+  }
+  L.q=Math.max(-0.05,Math.min(1.25,L.q));
   const follow=1-Math.exp(-dt/0.025);
   L.x+=(L.tx-L.x)*follow;
   L.y+=(L.ty-L.y)*follow;
-  if(Math.abs(L.target-L.q)<0.002) L.q=L.target;
-  return Math.abs(L.target-L.q)>0.002 || Math.hypot(L.tx-L.x,L.ty-L.y)>0.5;
+  if(Math.abs(L.target-L.q)<0.002 && Math.abs(L.qv)<0.02){ L.q=L.target; L.qv=0; }
+  return Math.abs(L.target-L.q)>0.002 || Math.abs(L.qv)>0.02
+    || Math.hypot(L.tx-L.x,L.ty-L.y)>0.5;
 }
 function sphereDraw(){
   const cv=$('spherecv'); if(!cv) return;
@@ -1933,136 +2011,107 @@ function sphereDraw(){
   const ctx=cv.getContext('2d'); if(!ctx) return;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
-  /* v3.6.7 GPT協議: 膜変形。ポスターの面そのもの（隙間も含む）を頂点単位で
-     同じ変換に通す。u=r/L、a=d/(M-1)、s=1+q*d*(1-u)^2/(u+a)（u<1）、
-     p'=c+(p-c)s。中心点の倍率は 1+q*(M-1) だが、ポスターは有限の大きさが
-     あるため四隅の倍率は下がり、M=20 で中心ポスター幅は約58pxになる
-     （狙い50〜65px）。
-     ポスター面はセルほぼ全面（ピッチの92%幅・2:3）を変形させ、描画時に
-     重心へ向けて縮める係数gを掛ける。通常時g≈0.49で約2.7×4.0pxの点
-     （占有率約24%）、膨らみ内部ではg→0.98でポスター同士が密に並ぶ。
-     参照動画の島はポスターが隙間少なく並ぶため、占有率を保ったままでは
-     島の中心に大きな黒い菱形が開いてしまう（実測で確認）ことへの対処。
-     d=0.42、L=画面短辺×0.55、qは0→1補間。中心は2:3近く、肩は放射方向に
-     圧縮されて細長く歪む。膨らみの画面外はみ出しは許容し中心補正しない。
-     輪郭線・陰影なし。Canvas一括描画（DOM個別変形なし）。 */
+  /* v3.6.8 根本作り直し（本人言語化）: 平面の拡大ではなく、ポスターが貼られた
+     球体が暗い点群の壁の手前に浮かんでいる。中心ポスターが最大で歪まず読め、
+     周りは球面に沿って奥へ回り込み、縁ほど細く圧縮されて消える。角は丸く、
+     隙間は黒。輪郭は陰影でなく回り込みで見える。
+     実装は3D球体として描く: 壁の格子セルを球面に写像し（経度θ・緯度φ）、
+     正射影＋弱い透視で投影。裏面（z<=0）は描かない。球体は常に指の位置を
+     追い、壁は固定。指を動かすと球体がついてきて表面のポスターが入れ替わる
+     （転がる感じ）。平面ワープの延長では作らない。 */
   const L=sphereLayout(w,h);
-  const lens=SPH.lens||{x:w/2,y:h/2,q:0,target:0};
-  const q=lens.q, M=20, D=0.42, A=D/(M-1), Lw=Math.min(w,h)*0.55;
-  const warp=(px,py)=>{
-    if(q<0.003) return [px,py];
-    const dx=px-lens.x, dy=py-lens.y, r=Math.hypot(dx,dy);
-    if(r>=Lw || r<1e-6) return [px,py];
-    const u=r/Lw, sc=1+q*D*(1-u)*(1-u)/(u+A);
-    return [lens.x+dx*sc, lens.y+dy*sc];
-  };
+  const lens=SPH.lens||{x:w/2,y:h/2,tx:w/2,ty:h/2,q:0,target:0};
+  const q=lens.q;
+  const flatW=L.pitchX*0.92, flatH=flatW*1.5;
   const offX=SPH.rotY*L.cols, offY=SPH.rotX*L.rows;
+  /* 壁: 暗い点群（固定。球体の下でもそのまま） */
+  const dotGroups=new Map();
   const i0=Math.floor(offX)-1, i1=i0+L.cols+2;
   const j0=Math.floor(offY)-1, j1=j0+L.rows+2;
-  const flatW=L.pitchX*0.92, flatH=flatW*1.5;
-  const insetX=(L.pitchX-flatW)/2, insetY=(L.pitchY-flatH)/2;
-  const dotGroups=new Map(); /* itemIdx -> [pts,...] 平均色ドットを一括fill */
-  const imgCells=[];
   for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){
-    const x0=(i-offX)*L.pitchX+insetX, y0=(j-offY)*L.pitchY+insetY;
-    const cx=x0+flatW/2, cy=y0+flatH/2;
-    const distC=(q>=0.003)?Math.hypot(cx-lens.x,cy-lens.y):Infinity;
-    let pts;
-    if(distC<Lw+L.pitchY){
-      pts=[warp(x0,y0),warp(x0+flatW,y0),
-           warp(x0+flatW,y0+flatH),warp(x0,y0+flatH)];
-    } else {
-      if(x0+flatW<-2 || x0>w+2 || y0+flatH<-2 || y0>h+2) continue;
-      pts=[[x0,y0],[x0+flatW,y0],[x0+flatW,y0+flatH],[x0,y0+flatH]];
-    }
-    /* 縮み係数g: 通常時は点、膨らみ内部では密なポスター面へ */
-    const rawW=Math.max(pts[0][0],pts[1][0],pts[2][0],pts[3][0])
-              -Math.min(pts[0][0],pts[1][0],pts[2][0],pts[3][0]);
-    const g=0.49+0.49*Math.min(1,Math.max(0,(rawW-6)/42));
-    const gx=(pts[0][0]+pts[1][0]+pts[2][0]+pts[3][0])/4;
-    const gy=(pts[0][1]+pts[1][1]+pts[2][1]+pts[3][1])/4;
-    pts=pts.map(pt=>[gx+(pt[0]-gx)*g, gy+(pt[1]-gy)*g]);
-    const xs=[pts[0][0],pts[1][0],pts[2][0],pts[3][0]];
-    const ys=[pts[0][1],pts[1][1],pts[2][1],pts[3][1]];
-    const bx=Math.min(xs[0],xs[1],xs[2],xs[3]), by=Math.min(ys[0],ys[1],ys[2],ys[3]);
-    const bw=Math.max(xs[0],xs[1],xs[2],xs[3])-bx;
-    const bh=Math.max(ys[0],ys[1],ys[2],ys[3])-by;
-    if(bx+bw<-2 || bx>w+2 || by+bh<-2 || by>h+2) continue;
+    const cx=(i-offX+0.5)*L.pitchX, cy=(j-offY+0.5)*L.pitchY;
+    if(cx<-4||cx>w+4||cy<-4||cy>h+4) continue;
     const idx=sphereCellItemIndex(L,i,j); if(idx<0) continue;
-    if(bw>=7 || bh>=10){
-      imgCells.push({ idx:idx, pts:pts, bx:bx, by:by, bw:bw, bh:bh,
-        x0:x0, y0:y0, distC:distC, g:g, gx:gx, gy:gy });
-    } else {
-      let g=dotGroups.get(idx);
-      if(!g){ g=[]; dotGroups.set(idx,g); }
-      g.push(pts);
-    }
+    let g=dotGroups.get(idx);
+    if(!g){ g=[]; dotGroups.set(idx,g); }
+    g.push([cx-flatW*0.245,cy-flatH*0.245,flatW*0.49,flatH*0.49]);
   }
   ctx.globalAlpha=0.82;
-  dotGroups.forEach((quads,idx)=>{
+  dotGroups.forEach((rects,idx)=>{
     const item=SPH.items[idx];
     ctx.fillStyle=item._col||'#8a6b45';
     ctx.beginPath();
-    for(const pts of quads){
-      ctx.moveTo(pts[0][0],pts[0][1]);
-      ctx.lineTo(pts[1][0],pts[1][1]);
-      ctx.lineTo(pts[2][0],pts[2][1]);
-      ctx.lineTo(pts[3][0],pts[3][1]);
-      ctx.closePath();
-    }
+    for(const r of rects) ctx.rect(r[0],r[1],r[2],r[3]);
     ctx.fill();
   });
-  const quadPath=pts=>{
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0],pts[0][1]);
-    for(let k=1;k<4;k++) ctx.lineTo(pts[k][0],pts[k][1]);
-    ctx.closePath();
-  };
-  for(const d of imgCells){
-    const item=SPH.items[d.idx];
-    const img=sphereImg(item);
-    ctx.globalAlpha=1;
-    if(!img){
-      ctx.fillStyle=item._col||'#2e271e';
-      quadPath(d.pts); ctx.fill();
-      if(d.bw>=54){
-        ctx.fillStyle='#a99e8c'; ctx.font='600 10px sans-serif';
-        ctx.textAlign='center'; ctx.textBaseline='middle';
-        const title=String(item.title||'');
-        const lines=[]; let line='';
-        for(const ch of title){ if(ctx.measureText(line+ch).width>d.bw-10 && line){ lines.push(line); line=ch; if(lines.length>=3) break; } else line+=ch; }
-        if(line && lines.length<3) lines.push(line);
-        lines.forEach((ln,li)=>ctx.fillText(ln, d.bx+d.bw/2, d.by+d.bh/2+(li-(lines.length-1)/2)*13));
+  ctx.globalAlpha=1;
+  if(q>0.02){
+    /* 球体: 半径は画面短辺の20%（島の直径は約33%）。ばねの q が1を超えると
+       わずかに大きく膨らんで戻る。視差: 球体は指より少し遅れてついてくる。 */
+    const R=Math.min(w,h)*0.24*Math.min(1.15,Math.max(0,q));
+    const scx=lens.x-(lens.tx-lens.x)*0.45, scy=lens.y-(lens.ty-lens.y)*0.45;
+    const alpha=0.55; /* ポスター1枚分の経度（rad）。中心約48×72px */
+    const u=offX+lens.x/L.pitchX-0.5, v=offY+lens.y/L.pitchY-0.5;
+    /* 落ち影: 球体が壁の手前に浮いている */
+    const sg=ctx.createRadialGradient(scx,scy+R*0.92,4,scx,scy+R*0.92,R*1.05);
+    sg.addColorStop(0,'rgba(0,0,0,'+(0.45*Math.min(1,q)).toFixed(3)+')');
+    sg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=sg;
+    ctx.beginPath(); ctx.ellipse(scx,scy+R*0.92,R*1.05,R*0.34,0,0,Math.PI*2); ctx.fill();
+    const cells=[];
+    for(let j=Math.floor(v)-3;j<=Math.floor(v)+3;j++)
+      for(let i=Math.floor(u)-3;i<=Math.floor(u)+3;i++){
+        const th=(i-u)*alpha, ph=(j-v)*alpha*1.12;
+        const px=Math.sin(th)*Math.cos(ph), py=Math.sin(ph),
+              pz=Math.cos(th)*Math.cos(ph);
+        if(pz<=0.03) continue; /* 裏面は描かない */
+        const persp=1/(1-0.18*pz);
+        const sx=scx+R*px*persp, sy=scy+R*py*persp;
+        const pw=R*alpha*0.92*Math.cos(th)*persp;
+        const phh=R*alpha*1.5*0.92*Math.cos(ph)*persp;
+        if(pw<1.2||phh<1.2) continue;
+        const idx=sphereCellItemIndex(L,i,j); if(idx<0) continue;
+        cells.push({ idx:idx, sx:sx, sy:sy, pw:pw, ph:phh, pz:pz, th:th });
       }
-      continue;
-    }
-    if(q>=0.003 && d.bw>=14 && d.distC<Lw){
-      /* 膨らみ内部は4×4メッシュ分割し、各小片をアフィン近似で描く */
-      const N=4, sw=flatW/N, sh=flatH/N;
-      const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
-      for(let b=0;b<N;b++) for(let a=0;a<N;a++){
-        const fx=d.x0+a*sw, fy=d.y0+b*sh;
-        const shrink=pt=>[d.gx+(pt[0]-d.gx)*d.g, d.gy+(pt[1]-d.gy)*d.g];
-        const p0=shrink(warp(fx,fy)), p1=shrink(warp(fx+sw,fy)),
-              p3=shrink(warp(fx,fy+sh)), p2=shrink(warp(fx+sw,fy+sh));
-        ctx.save();
-        quadPath([p0,p1,p2,p3]); ctx.clip();
-        ctx.transform((p1[0]-p0[0])/sw,(p1[1]-p0[1])/sw,
-                      (p3[0]-p0[0])/sh,(p3[1]-p0[1])/sh,p0[0],p0[1]);
-        const sx=a*iw/N, sy=b*ih/N, sww=iw/N, shh=ih/N, ex=1.0;
-        ctx.drawImage(img, Math.max(0,sx-ex/sw*sww), Math.max(0,sy-ex/sh*shh),
-          sww+2*ex/sw*sww, shh+2*ex/sh*shh, -ex,-ex,sw+2*ex,sh+2*ex);
-        ctx.restore();
+    cells.sort((a,b)=>a.pz-b.pz); /* 縁から中心へ */
+    for(const c of cells){
+      const item=SPH.items[c.idx];
+      const img=sphereImg(item);
+      const x=c.sx-c.pw/2, y=c.sy-c.ph/2;
+      const rad=Math.min(c.pw,c.ph)*0.12;
+      ctx.save();
+      /* 剛体傾き: 縁のポスターは球面に沿ってわずかに傾く（最大約14°） */
+      ctx.translate(c.sx,c.sy); ctx.rotate(-c.th*0.22); ctx.translate(-c.sx,-c.sy);
+      ctx.globalAlpha=Math.min(1,q)*Math.min(1,c.pz/0.22);
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x,y,c.pw,c.ph,rad); else ctx.rect(x,y,c.pw,c.ph);
+      ctx.clip();
+      if(img) ctx.drawImage(img,x,y,c.pw,c.ph);
+      else{
+        ctx.fillStyle=item._col||'#2e271e'; ctx.fillRect(x,y,c.pw,c.ph);
+        if(c.pw>=40){
+          ctx.fillStyle='#a99e8c'; ctx.font='600 10px sans-serif';
+          ctx.textAlign='center'; ctx.textBaseline='middle';
+          const title=String(item.title||'');
+          const lines=[]; let line='';
+          for(const ch of title){ if(ctx.measureText(line+ch).width>c.pw-10 && line){ lines.push(line); line=ch; if(lines.length>=3) break; } else line+=ch; }
+          if(line && lines.length<3) lines.push(line);
+          lines.forEach((ln,li)=>ctx.fillText(ln,c.sx,c.sy+(li-(lines.length-1)/2)*13));
+        }
       }
-    } else {
-      ctx.save(); quadPath(d.pts); ctx.clip();
-      ctx.drawImage(img, d.bx, d.by, d.bw, d.bh);
+      /* 高さに応じた明暗: 奥へ回り込むほど暗く落ちる */
+      ctx.fillStyle='rgba(0,0,0,'+((1-c.pz)*0.52).toFixed(3)+')';
+      ctx.fillRect(x,y,c.pw,c.ph);
       ctx.restore();
     }
+    ctx.globalAlpha=1;
+    /* 頂点側の明るさ（左上寄り）。輪郭線は引かない */
+    const hg=ctx.createRadialGradient(scx-R*0.35,scy-R*0.45,2,scx-R*0.35,scy-R*0.45,R*1.25);
+    hg.addColorStop(0,'rgba(255,244,220,'+(0.10*Math.min(1,q)).toFixed(3)+')');
+    hg.addColorStop(1,'rgba(255,244,220,0)');
+    ctx.fillStyle=hg; ctx.fillRect(scx-R*1.3,scy-R*1.3,R*2.6,R*2.6);
   }
-  ctx.globalAlpha=1;
-  /* タイトル追従: レンズ中心に最も近いポスター（変形前座標）。50〜80ms安定
-     判定でちらつきを防ぎ、収縮中は最後の題名を維持。題名自体は変形しない。 */
+  /* タイトル追従: 球体中心に最も近いポスター（60ms安定判定、収縮中は維持） */
   let cand;
   if(lens.target===0 && q>0.02 && SPH.center>=0) cand=SPH.center;
   else cand=sphereItemAt(L, q>0.02?lens.x:w/2, q>0.02?lens.y:h/2);
@@ -2124,62 +2173,69 @@ function sphereMount(){
   if(!cv._sphereWired){
     cv._sphereWired=true;
     let drag=null;
+    /* v3.6.8 操作（本人「押しっぱなしじゃないと拡大されないし、押したら
+       手前に出てくる前に詳細が表示されちゃう」）:
+       - タップで膨らみが開き、指を離しても開いたまま（押しっぱなし不要）
+       - 別の場所を押すと膨らみがそこへ移動
+       - 既に開いている膨らみの中心ポスターをもう一度タップした時だけ詳細
+       - 初回タップ・ドラッグでは絶対に詳細を開かない
+       - ドラッグ中は膨らみが指に追従して開いたまま、離しても開いたまま
+       - 膨らみの外側（影響半径の外）をタップすると滑らかに閉じる */
     cv.addEventListener('pointerdown', e=>{
       e.stopPropagation();
-      drag={ id:e.pointerId, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY,
-        t:performance.now(), lt:performance.now(), mode:'lens' };
-      SPH.dragging=true; SPH.velX=0; SPH.velY=0;
       const r0=cv.getBoundingClientRect();
-      SPH.lens.x=SPH.lens.tx=e.clientX-r0.left;
-      SPH.lens.y=SPH.lens.ty=e.clientY-r0.top;
-      SPH.lens.target=1;
+      const px=e.clientX-r0.left, py=e.clientY-r0.top;
+      const wasOpen=!!SPH.lens.open;
+      const Lw=Math.min(cv.clientWidth||390,cv.clientHeight||700)*0.32;
+      const distLens=Math.hypot(px-SPH.lens.x,py-SPH.lens.y);
+      drag={ id:e.pointerId, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY,
+        t:performance.now(), mode:'lens', wasOpen:wasOpen,
+        startLensX:SPH.lens.x, startLensY:SPH.lens.y,
+        outside:wasOpen && distLens>Lw,
+        centerTap:wasOpen && Math.pow((px-SPH.lens.x)/38,2)+Math.pow((py-SPH.lens.y)/56,2)<=1 };
+      SPH.dragging=true; SPH.velX=0; SPH.velY=0;
+      if(!wasOpen){ SPH.lens.x=px; SPH.lens.y=py; }
+      if(!drag.outside && !drag.centerTap){ SPH.lens.tx=px; SPH.lens.ty=py; }
+      SPH.lens.open=true; SPH.lens.target=1;
       try{ cv.setPointerCapture(e.pointerId); }catch(_){}
       sphereStart();
     });
     cv.addEventListener('pointermove', e=>{
       if(!drag || e.pointerId!==drag.id) return;
-      const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
       drag.x=e.clientX; drag.y=e.clientY;
       const dist=Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0);
-      /* 微小移動はレンズ追従。6〜8px以上ドラッグでパンに移行し、
-         レンズ中心は画面座標に固定（下をポスターが流れる） */
-      if(drag.mode==='lens' && dist>7) drag.mode='pan';
-      if(drag.mode==='lens'){
+      if(dist>7){ drag.mode='drag'; drag.centerTap=false; drag.outside=false; }
+      if(drag.mode==='drag' || !drag.centerTap){
         const rm=cv.getBoundingClientRect();
         SPH.lens.tx=e.clientX-rm.left; SPH.lens.ty=e.clientY-rm.top;
-      } else {
-        const wpx=cv.clientWidth||390, hpx=cv.clientHeight||700;
-        SPH.rotY-=dx/wpx;
-        SPH.rotX-=dy/hpx;
-        const now=performance.now(), dtm=Math.max(8,now-drag.lt)/1000;
-        drag.lt=now;
-        SPH.velY=0.7*SPH.velY+0.3*(-dx/wpx/dtm);
-        SPH.velX=0.7*SPH.velX+0.3*(-dy/hpx/dtm);
+        SPH.lens.open=true; SPH.lens.target=1;
       }
       sphereDrawSoon();
     });
     const end=e=>{
       if(!drag || e.pointerId!==drag.id) return;
-      const quick=performance.now()-drag.t<350;
+      const quick=performance.now()-drag.t<500;
       const dist=Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0);
       const tap=dist<8 && quick;
-      const rect=cv.getBoundingClientRect();
-      drag=null; SPH.dragging=false; SPH.lens.target=0;
-      if(tap){
-        SPH.velX=0; SPH.velY=0;
-        /* タップした点のポスターを開く */
-        const wpx=cv.clientWidth||390, hpx=cv.clientHeight||700;
-        const idx=sphereItemAt(sphereLayout(wpx,hpx),
-          e.clientX-rect.left, e.clientY-rect.top);
-        if(idx>=0){ SPH.center=idx; SPH.centerCand=-1; sphereUpdateHead(); }
+      const d=drag; drag=null; SPH.dragging=false;
+      SPH.velX=0; SPH.velY=0;
+      if(tap && d.centerTap){
+        /* 開いた膨らみの中心ポスター再タップだけ詳細を開く */
         sphereOpenCenter();
+      } else if(tap && d.outside){
+        SPH.lens.open=false; SPH.lens.target=0;
+        SPH.lens.tx=d.startLensX; SPH.lens.ty=d.startLensY;
+      } else {
+        /* 開いたまま維持（初回タップ・移動・ドラッグでは詳細を開かない） */
+        SPH.lens.open=true; SPH.lens.target=1;
       }
-      sphereStart(); /* 慣性 or 収縮 */
+      sphereStart();
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', e=>{
       if(!drag || e.pointerId!==drag.id) return;
-      drag=null; SPH.dragging=false; SPH.lens.target=0;
+      const d=drag; drag=null; SPH.dragging=false;
+      SPH.lens.open=d.wasOpen; SPH.lens.target=d.wasOpen?1:0;
       sphereStart();
     });
   }
@@ -2387,7 +2443,7 @@ function renderStats(){
   watched.forEach(f=>{
     const id=tmdbIdForFilm(f); if(!id) return;
     const e=cache['p'+id];
-    if(e && e.flatrate) e.flatrate.forEach(n=>{ svc[n]=(svc[n]||0)+1; });
+    if(e && e.flatrate) provNames(e.flatrate).forEach(n=>{ svc[n]=(svc[n]||0)+1; });
   });
   const svcKeys=Object.keys(svc).sort((a,b)=>svc[b]-svc[a]).slice(0,8);
   if(svcKeys.length){
@@ -2928,17 +2984,27 @@ function provLoad(){
 function provSave(){ try{ storeSet(LS_PROVIDERS, JSON.stringify(provCache)); }catch(e){} }
 function provBaseNames(list){
   /* API display order, deduped by base name; an ads-only variant is
-     shown as 「（広告付き）」, a plain variant wins over the ads one. */
-  const order=[], plain={}, ads={};
+     shown as 「（広告付き）」, a plain variant wins over the ads one.
+     v3.6.8: ロゴ表示のため {name, logo} で返す（logo は TMDb logo_path）。 */
+  const order=[], plain={}, ads={}, logos={};
   for(const p of (list||[])){
     let n=(p && p.provider_name) || '';
     if(!n) continue;
     let isAds=false;
     if(/ with Ads$/i.test(n)){ isAds=true; n=n.replace(/ with Ads$/i,''); }
     if(order.indexOf(n)<0) order.push(n);
-    if(isAds){ if(!plain[n]) ads[n]=true; } else { plain[n]=true; delete ads[n]; }
+    if(isAds){ if(!plain[n]) ads[n]=true; }
+    else { plain[n]=true; delete ads[n]; if(p.logo_path) logos[n]=p.logo_path; }
+    if(!logos[n] && p.logo_path) logos[n]=p.logo_path;
   }
-  return order.map(n=> ads[n] ? n+'（広告付き）' : n);
+  return order.map(n=>({ name: ads[n] ? n+'（広告付き）' : n, logo: logos[n]||null }));
+}
+function provNames(list){
+  return (list||[]).map(x=> typeof x==='string' ? x : (x && x.name) || '').filter(Boolean);
+}
+function provItems(list){
+  return (list||[]).map(x=> typeof x==='string' ? { name:x, logo:null } : x)
+    .filter(x=>x && x.name);
 }
 async function fetchProviders(tmdbId){
   const c=provLoad();
@@ -2950,7 +3016,7 @@ async function fetchProviders(tmdbId){
     try{
       const j=await tmdbFetch('/movie/'+tmdbId+'/watch/providers');
       const jp=(j && j.results && j.results.JP) || null;
-      const e={ at:Date.now(), hasJP:!!jp,
+      const e={ at:Date.now(), hasJP:!!jp, link: jp ? (jp.link||null) : null,
         flatrate: jp ? provBaseNames(jp.flatrate) : [],
         rent: jp ? provBaseNames(jp.rent) : [],
         buy: jp ? provBaseNames(jp.buy) : [] };
@@ -2963,15 +3029,15 @@ async function fetchProviders(tmdbId){
   return pr;
 }
 function provLineText(e){
-  if(e.flatrate && e.flatrate.length) return '配信：'+e.flatrate.join('／');
+  if(e.flatrate && e.flatrate.length) return '配信：'+provNames(e.flatrate).join('／');
   if((e.rent && e.rent.length) || (e.buy && e.buy.length)) return 'サブスクなし（レンタルあり）';
   return '配信なし（日本）';
 }
 function provDetailText(e){
   const lines=[];
-  if(e.flatrate && e.flatrate.length) lines.push('サブスク：'+e.flatrate.join('／'));
-  if(e.rent && e.rent.length) lines.push('レンタル：'+e.rent.join('／'));
-  if(e.buy && e.buy.length) lines.push('購入：'+e.buy.join('／'));
+  if(e.flatrate && e.flatrate.length) lines.push('サブスク：'+provNames(e.flatrate).join('／'));
+  if(e.rent && e.rent.length) lines.push('レンタル：'+provNames(e.rent).join('／'));
+  if(e.buy && e.buy.length) lines.push('購入：'+provNames(e.buy).join('／'));
   if(!lines.length) lines.push('日本での配信・レンタル・購入情報なし');
   const d=new Date(e.at);
   lines.push('日本・TMDb（JustWatch）調べ／'+(d.getMonth()+1)+'/'+d.getDate()+'取得');
@@ -2985,14 +3051,36 @@ async function fillLbProv(tmdbId){
   const lb=$('lightbox');
   if(!lb || !lb.classList.contains('open') || !$('lbprov')) return;
   if(!e){ if(wrap) wrap.style.display='none'; return; }
-  const row=(label,list)=> (list&&list.length)
-    ? '<div class="provrow"><span class="pl">'+label+'</span><span>'+esc(list.join('／'))+'</span></div>' : '';
-  let h=row('見放題',e.flatrate)+row('レンタル',e.rent)+row('購入',e.buy);
-  if(!h) h='<div class="provrow"><span>日本での配信・レンタル・購入情報なし</span></div>';
+  /* v3.6.8 Filmarks形式: 見放題 (n)／レンタル (n)／購入 (n) タブ＋ロゴ。
+     件数は実データ。無い区分も0表示でタブを出す（Filmarks準拠）。 */
+  const cats=[['見放題',provItems(e.flatrate)],['レンタル',provItems(e.rent)],['購入',provItems(e.buy)]];
+  const first=cats.findIndex(c=>c[1].length>0);
+  let h='<div class="provtabs">'+cats.map((c,i)=>
+    '<button type="button" class="provtab'+(i===(first<0?0:first)?' on':'')
+    +'" onclick="provTab(this,'+i+')">'+c[0]+' ('+c[1].length+')</button>').join('')+'</div>';
+  h+=cats.map((c,i)=>'<div class="provpanel'+(i===(first<0?0:first)?' on':'')+'">'
+    +(c[1].length
+      ? '<div class="provlogos">'+c[1].map(pv=>{
+          /* ロゴを押したらそのサービスの作品ページへ。TMDb watch/providers の
+             link（JustWatchの作品ページ）を使う。個別直リンクが取れない場合は
+             JustWatchリンクで着地（捏造URLは作らない）。 */
+          const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'')
+            +'<div class="pvn">'+esc(pv.name)+'</div>';
+          return e.link
+            ? '<a class="provlogo" href="'+escA(e.link)+'" target="_blank" rel="noopener" aria-label="'+escA(pv.name)+'で観る">'+inner+'</a>'
+            : '<div class="provlogo">'+inner+'</div>';
+        }).join('')+'</div>'
+      : '<div class="provnone">なし</div>')
+    +'</div>').join('');
   const d=new Date(e.at);
   h+='<div class="provsrc">日本・TMDb（JustWatch）調べ／'+(d.getMonth()+1)+'/'+d.getDate()+'取得</div>';
   $('lbprov').innerHTML=h;
   if(wrap) wrap.style.display='';
+}
+function provTab(el,idx){
+  const wrap=el.closest('#lbprov'); if(!wrap) return;
+  wrap.querySelectorAll('.provtab').forEach((t,i)=>t.classList.toggle('on',i===idx));
+  wrap.querySelectorAll('.provpanel').forEach((t,i)=>t.classList.toggle('on',i===idx));
 }
 async function resolveProvId(title, origTitle, year){
   /* free-text films: one title(+year) search resolve, cached either way */
@@ -3541,6 +3629,11 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.8', d:'2026年12月23日', notes:[
+    '壁の操作を直した。押すと膨らんだままになり、押しっぱなしにしなくてよくなった。別の場所を押すと膨らみが移動し、中心のポスターをもう一度押した時だけ詳細が開く。膨らみの外側を押すと閉じる',
+    '壁を球体として作り直した。暗い点群の壁の手前にポスターの球体が浮かび、指を動かすとついてきて表面のポスターが入れ替わる。中心は歪まず読め、縁は奥へ回り込んで細く圧縮される',
+    '詳細ページをFilmarks形式にした。大きなポスター、監督・脚本・キャストの角丸行、観た／観たいトグル、予告編を検索。「観る」は見放題／レンタル／購入タブとサービスロゴになり、ロゴを押すと作品ページへ飛ぶ',
+    '似ている作品カードの壊れ（ポスターが縮んで内枠が見える）を直し、映画カードのタイトル文字を全画面で消し、サイズ切替を左寄せにした']},
   { v:'3.6.7', d:'2026年12月23日', notes:[
     'アプリ名をCinelaboからPopcornに変えた',
     '壁ビューを作り直した。普段は黒地に微小なポスターの点群で、押したところから一枚一枚ポスターが発見されるように膨らみ、周りは細長く圧縮される。指を少し動かすと膨らみが追いかけ、大きくドラッグすると膨らみはその場に止まって下をポスターが流れる。離すと滑らかに戻る']},
@@ -4157,7 +4250,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.6.7';
+const APP_VERSION='3.6.8';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
