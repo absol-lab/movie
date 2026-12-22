@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.5.1">
+<meta name="app-version" content="3.6.0">
 <title>Cinelabo</title>
 <link rel="icon" type="image/png" href="IMG_2555.png">
 <link rel="apple-touch-icon" href="IMG_2555.png">
@@ -181,23 +181,27 @@ figure.work select.selin{ max-width:100%; }
 .recsegrow{ display:flex; align-items:center; gap:8px; margin-top:2px; }
 .recsegrow .chiprow{ margin:0; }
 .recsegrow .moderow{ margin-left:auto; margin-top:0; }
-.spherewrap{ margin-top:10px; background:radial-gradient(120% 90% at 50% 42%, #221c15 0%, var(--bg) 72%); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
-.spherehead{ display:flex; align-items:flex-start; gap:10px; padding:14px 14px 4px; min-height:74px; }
+.spherewrap{ position:relative; margin:8px -14px 0; background:#000; overflow:hidden;
+  height:calc(100dvh - 202px - env(safe-area-inset-bottom, 0px)); min-height:440px; }
+.spherehead{ position:absolute; top:0; left:0; right:0; z-index:5; display:flex; align-items:flex-start; gap:10px; padding:14px 16px 4px; pointer-events:none; }
+.spherehead .spheretitle{ pointer-events:auto; }
 .sphereheadmain{ flex:1; min-width:0; }
-.spheretitle{ display:block; text-align:left; font-size:1.28em; font-weight:800; line-height:1.3; letter-spacing:.01em; padding:0; max-width:100%; }
-.spheretitle .syr{ color:var(--sub); font-weight:600; font-size:.78em; margin-left:7px; white-space:nowrap; }
+.spheretitle{ display:block; text-align:left; font-size:1.28em; font-weight:800; line-height:1.3; letter-spacing:.01em; padding:0; max-width:100%; color:#fff; background:none; border:none; text-shadow:0 1px 8px rgba(0,0,0,.8); }
+.spheretitle .syr{ color:rgba(255,255,255,.55); font-weight:600; font-size:.78em; margin-left:7px; white-space:nowrap; }
 .spheregenres{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-.spheregenres span{ background:var(--tx); color:#1c1508; border-radius:999px; padding:3px 12px; font-size:.74em; font-weight:700; line-height:1.5; }
+.spheregenres span{ background:#fff; color:#111; border-radius:999px; padding:3px 12px; font-size:.74em; font-weight:700; line-height:1.5; }
 .spherering{ position:relative; flex:none; width:58px; height:58px; }
 .spherering svg{ width:58px; height:58px; transform:rotate(-90deg); }
-.spherering .ringbg{ fill:none; stroke:var(--line); stroke-width:4; }
-.spherering .ringfg{ fill:none; stroke:var(--acc); stroke-width:4; stroke-linecap:round; }
-.spherering .ringtx{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.92em; color:var(--tx); }
+.spherering .ringbg{ fill:none; stroke:rgba(255,255,255,.25); stroke-width:4; }
+.spherering .ringfg{ fill:none; stroke:#fff; stroke-width:4; stroke-linecap:round; }
+.spherering .ringtx{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.92em; color:#fff; }
 .spherering.off{ visibility:hidden; }
-#spherecv{ display:block; width:100%; height:min(60dvh,540px); min-height:380px; touch-action:none; cursor:grab;
+#spherecv{ position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab;
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 #spherecv:active{ cursor:grabbing; }
-.sphereactions{ display:flex; gap:8px; padding:2px 14px 14px; }
+.sphereactions{ position:absolute; left:0; right:0; bottom:0; z-index:5; display:flex; gap:8px; padding:10px 14px 14px; }
+.sphereactions .btn{ background:rgba(20,20,20,.72); color:#fff; border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(6px); }
+.sphereactions .btn.primary{ background:rgba(255,255,255,.92); color:#111; border-color:transparent; }
 .sphereactions .btn{ flex:1; }
 /* ---------- stars (display) ---------- */
 .stars{ display:flex; gap:4px; margin-top:4px; align-items:center; }
@@ -302,7 +306,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #nav button{ flex:1; position:relative; z-index:1; background:none; border:none; color:var(--sub); height:100%; cursor:pointer; letter-spacing:.02em; font-size:10px; white-space:nowrap; padding:0 1px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
 #nav button svg{ width:21px; height:21px; flex:none; }
 #nav button.on{ color:var(--tx); font-weight:700; }
-#verBadge{ position:fixed; top:calc(env(safe-area-inset-top, 0px) + 2px); left:50%; transform:translateX(-50%); z-index:39; font-size:11px; letter-spacing:.03em; color:rgba(236,229,216,.85); pointer-events:none; white-space:nowrap; }
+#verBadge{ position:fixed; top:calc(env(safe-area-inset-top, 0px) + 2px); left:0; right:0; text-align:center; z-index:39; font-size:11px; font-weight:700; letter-spacing:.03em; color:#ece5d8; opacity:1; pointer-events:none; white-space:nowrap; }
 /* ---------- lightbox ---------- */
 #lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.78); display:none; align-items:center; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 20px) 18px calc(env(safe-area-inset-bottom, 0px) + 20px); }
 #lightbox.open{ display:flex; animation:fadein .25s ease; }
@@ -344,6 +348,40 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .grid.mini .statband{ margin:4px -4px 0; }
 .grid.micro figure.work figcaption{ padding:3px 3px 0; }
 .grid.micro .statband{ margin:3px -3px 0; }
+
+/* ---------- Filmarks帯（v3.6.0）: 目=観た／クリップ=観たい／星=評価 ----------
+   Filmarks スクショ準拠: 灰色帯を3等分、アイコン上・文字下。
+   ON は黄色い面（Filmarks のクリップ済みセルと同じ目立ち方）。 */
+.fmband{ display:flex; margin:-5px -6px 0; background:rgba(128,128,128,.16); }
+.grid.mini .fmband{ margin:-4px -4px 0; } .grid.micro .fmband{ margin:-3px -3px 0; }
+.fmband .fm{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:4px 1px 5px; background:none; border:none; color:var(--sub); font:inherit; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.fmband .fm svg{ width:19px; height:19px; display:block; }
+.fmband .fml{ font-size:10px; font-weight:700; line-height:1.2; white-space:nowrap; }
+.fmband .fm.on{ background:#ffe600; color:#190A05; }
+.fmband .fm-rate{ cursor:default; color:#e8a020; }
+.fmband .fm-rate.dim{ color:var(--sub); }
+.grid.mini .fmband .fm svg{ width:16px; height:16px; } .grid.mini .fmband .fml{ font-size:9px; }
+.grid.micro .fmband .fm svg{ width:14px; height:14px; } .grid.micro .fmband .fml{ font-size:8.5px; }
+.grid.micro .fmband .fml.lbl{ display:none; }
+.matchchip{ position:absolute; right:4px; top:4px; z-index:3; background:rgba(0,0,0,.62); color:#ffd76a; font-size:10px; font-weight:800; padding:2px 6px; border-radius:999px; pointer-events:none; line-height:1.3; }
+/* ---------- 記録マイページ（v3.6.0、Filmarks構造） ---------- */
+.profilerow{ display:flex; align-items:center; gap:14px; padding:6px 2px 14px; }
+.profavatar{ width:64px; height:64px; flex:none; border-radius:50%; background:rgba(128,128,128,.35); color:var(--sub); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.profavatar svg{ width:44px; height:44px; }
+.profname{ font-size:1.25em; font-weight:800; letter-spacing:.02em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.profstats{ margin-left:auto; flex:none; width:40px; height:40px; background:none; border:none; color:var(--sub); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none; }
+.profstats svg{ width:24px; height:24px; }
+.mytabs{ display:flex; margin:0 -14px 14px; }
+.mytab{ flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:9px 2px 10px; border:none; font:inherit; cursor:pointer; color:#8a6d00; background:#fff3b0; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.mytab svg{ width:24px; height:24px; display:block; }
+.mytab .myn{ font-size:15px; font-weight:800; line-height:1.2; }
+.mytab.on{ background:#ffe600; color:#190A05; }
+.mytab.fan{ background:#ffe3d3; color:#c65a1e; }
+.mytab.fan.on{ background:#ff7a1a; color:#fff; }
+.fanbtn{ display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex:none; padding:7px 14px; border-radius:6px; border:1px solid #ff7a1a; background:none; color:#ff7a1a; font:inherit; font-weight:800; font-size:13px; cursor:pointer; -webkit-touch-callout:none; user-select:none; }
+.fanbtn svg{ width:17px; height:17px; display:block; }
+.fanbtn.on{ background:#ff7a1a; color:#fff; }
+.panelnav{ display:flex; align-items:center; gap:10px; }
 /* カード/球体切替と大きさセグメントをコンパクトに */
 .recsegrow .tagchip{ min-height:34px; padding:5px 16px; font-size:12.5px; }
 .modebar{ border-radius:8px; }
@@ -352,7 +390,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .moderow .modebar button{ flex:0 0 34px; width:34px; }
 /* コンテンツ末尾がタブバー（下15px＋56px＋safe-area）に隠れない余白 */
 body{ padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
-#spherecv{ height:min(52dvh,480px); min-height:340px; }
+/* 球体は全画面没入型（v3.6.0）: canvas は .spherewrap 全面 */
 /* 上映中／上映予定の旗（Filmarks形。判定は TMDb 日本公開日基準） */
 figure.work .ph{ position:relative; }
 .pflag{ position:absolute; left:0; top:0; z-index:3; padding:6px 3px; font-size:10px; font-weight:800; writing-mode:vertical-rl; letter-spacing:.22em; line-height:1; pointer-events:none; }
@@ -453,7 +491,7 @@ body.win95 header{
 }
 body.win95 h1 .en{ color:#631319; }
 body.win95 #savetime{ color:#4a3517; }
-body.win95 #verBadge{ color:#190A05; opacity:.85; font-family:var(--wfont); }
+body.win95 #verBadge{ color:#190A05; opacity:1; font-family:var(--wfont); }
 body.win95 #bellbtn, body.win95 #gearbtn{
   background:var(--panel); color:var(--wfacetx); border-radius:0;
   border:1px solid; border-color:var(--whi) var(--wdark) var(--wdark) var(--whi);
@@ -570,15 +608,13 @@ body.win95 .calwd{ border-color:var(--line); color:var(--wfacesub); }
 body.win95 .calcell{ border-color:var(--line); }
 body.win95 .calcount{ background:var(--wface2); color:var(--wbtntx); border-radius:0;
   border:1px solid; border-color:var(--whi) var(--wdark) var(--wdark) var(--whi); }
-body.win95 .spherewrap{
-  background:var(--panel); border-radius:0; border:1px solid var(--wdark);
-  box-shadow:inset 1px 1px 0 var(--wlight);
-}
-body.win95 .spheretitle{ color:var(--wfacetx); }
-body.win95 .spheregenres span{ background:var(--wchip); color:var(--wchiptx); border-radius:0; }
-body.win95 .spherering .ringbg{ stroke:var(--line); }
-body.win95 .spherering .ringfg{ stroke:var(--wchip); }
-body.win95 .spherering .ringtx{ color:var(--wfacetx); }
+body.win95 .spherewrap{ background:#000; border:none; box-shadow:none; }
+body.win95 .spheretitle{ color:#fff; }
+body.win95 .spheregenres span{ background:#fff; color:#111; border-radius:999px; }
+body.win95 .spherering .ringbg{ stroke:rgba(255,255,255,.25); }
+body.win95 .spherering .ringfg{ stroke:#fff; }
+body.win95 .spherering .ringtx{ color:#fff; }
+body.win95 .sphereactions .btn{ border-radius:8px; }
 /* 詳細シート＝不透明ウィンドウ */
 body.win95 .lbcard{
   background:var(--panel); color:var(--wfacetx); border-radius:0;
@@ -734,7 +770,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
   <!-- ======= header (Musilabo top bar) ======= -->
   <header>
     <div class="hrow">
-      <h1>Cinelabo<span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span><span class="en">MOVIE ATLAS</span></h1>
+      <span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span>
       <span id="savetime"></span>
       <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span id="bellbadge"></span></button>
       <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -905,6 +941,8 @@ function seedData(){
     version: DATA_VERSION,
     updatedAt: 0, /* 0 so real data adopted from Drive always wins on first sync */
     films: [],
+    profileName: '',
+    fans: [],
     criteria: JSON.parse(JSON.stringify(DEFAULT_CRITERIA))
   };
 }
@@ -920,11 +958,17 @@ function normalizeFilm(f){
     director: f.director || '',
     runtime: (typeof f.runtime==='number') ? f.runtime : null,
     poster: f.poster || null,
-    status: f.status==='want' ? 'want' : 'watched',
+    status: (f.status==='want' || f.status==='none') ? f.status : 'watched',
     rating: (typeof f.rating==='number') ? f.rating : null,
     memo: (typeof f.memo==='string') ? f.memo : null,
     watchedDate: f.watchedDate || null
   };
+}
+function normalizeFan(f){
+  if(!f || typeof f!=='object' || !f.name) return null;
+  return { name:String(f.name), kind:(f.kind==='directors'?'directors':'cast'),
+    tmdbId:(typeof f.tmdbId==='number')?f.tmdbId:null,
+    profile:(typeof f.profile==='string'&&f.profile)?f.profile:null };
 }
 function normalizeData(d){
   if(!d || typeof d!=='object') return null;
@@ -936,6 +980,8 @@ function normalizeData(d){
     version: DATA_VERSION,
     updatedAt: (typeof d.updatedAt==='number') ? d.updatedAt : 0,
     films: Array.isArray(d.films) ? d.films.map(normalizeFilm).filter(Boolean) : [],
+    profileName: (typeof d.profileName==='string') ? d.profileName : '',
+    fans: Array.isArray(d.fans) ? d.fans.map(normalizeFan).filter(Boolean) : [],
     criteria: {
       targets: targets,
       maxGore: (typeof c.maxGore==='number') ? c.maxGore : DEFAULT_CRITERIA.maxGore,
@@ -988,7 +1034,7 @@ function computeRecommendations(){
   AXIS_KEYS.forEach(k=>{ targets[k]= tp ? (DB.criteria.targets[k]+tp.profile[k])/2 : DB.criteria.targets[k]; });
   const picks=[];
   for(const film of CATALOG){
-    if(filmByCatalogKey(film.key)) continue; /* already in library (watched or want) */
+    const _ex=filmByCatalogKey(film.key); if(_ex && _ex.status!=='none') continue; /* watched/want は除外、帯で外した分は候補に戻る */
     if(DB.criteria.maxRuntime>0 && film.runtime>DB.criteria.maxRuntime) continue;
     if(film.axes.gore>DB.criteria.maxGore) continue;
     const detail=AXES.map(a=>{
@@ -1216,8 +1262,9 @@ async function detailFetch(ctx){
       poster:m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:null,
       title:m.title||m.original_title||'',
       onclick:'openSimilarDetail('+i+')', tmdbId:m.id,
-      band:[['★', (typeof m.vote_average==='number'&&m.vote_average>0)?fmt1(m.vote_average/2):null,'gold'],
-            ['', m.release_date?m.release_date.slice(0,4):null]]
+      movie:{ tmdbId:m.id, title:m.title||m.original_title||'', titleOrig:m.original_title||'',
+        year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+        poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average }
     })).join('');
     wireCardMarqueesIn($('dsimrow'));
   }
@@ -1350,10 +1397,85 @@ function statBandHTML(items){
     +(x[0]?'<span class="sbi">'+esc(x[0])+'</span>':'')
     +'<span class="sbv">'+esc(x[1])+'</span></span>').join('')+'</div>';
 }
+
+/* Filmarks帯（v3.6.0）: 左=目（観た）／真ん中=クリップ（観たい）／右=星（評価）。
+   本人訂正 2026-12-22「filmarksは数値じゃないよ。一番左が見た、真ん中が
+   見たいリスト、右が評価」「アイコンはfilmarksと同じにしてね」。
+   左・真ん中はタップで切替（詳細は開かない）。外すと status='none' で
+   記録（評価・メモ・鑑賞日）は残る。右は自分の評価、無ければ TMDb÷2 を
+   薄く、どちらも無ければ「—」。 */
+const FM_EYE='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1.7 12C4.5 7.8 8 5 12 5s7.5 2.8 10.3 7C19.5 16.2 16 19 12 19S4.5 16.2 1.7 12Zm14.5 0a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 0 1 8.4 0Z"/><circle cx="12" cy="12" r="2"/></svg>';
+const FM_CLIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 21.5 12 12 19.5 2.5 12Z"/><path d="M12 9v6M9 12h6" stroke-linecap="round"/></svg>';
+const FM_STAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.4l-5.8 3-1.1-6.4L.4 9.4l6.5-.9Z"/></svg>';
+const FM_FAN='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c.7-3.6 3.3-5.4 6.5-5.4s5.8 1.8 6.5 5.4Z"/><path d="M18.6 6.2c.5-.9 1.6-1.3 2.5-.8.9.5 1.2 1.6.7 2.5-.6 1.1-2 2.2-3.2 3-1.2-.8-2.6-1.9-3.2-3-.5-.9-.2-2 .7-2.5.9-.5 2-.1 2.5.8Z"/></svg>';
+let BANDREG={}, bandSeq=0;
+function bandLibOf(m){
+  if(!m) return null;
+  if(m.libId) return filmById(m.libId);
+  if(m.catalogKey) return filmByCatalogKey(m.catalogKey);
+  if(m.tmdbId) return DB.films.find(f=>f.tmdbId===m.tmdbId) || null;
+  return null;
+}
+function movieBandHTML(m){
+  const lib=bandLibOf(m);
+  const watched=!!lib && lib.status==='watched';
+  const want=!!lib && lib.status==='want';
+  const own=(lib && typeof lib.rating==='number') ? lib.rating : null;
+  const vote=(typeof m.vote==='number' && m.vote>0) ? m.vote/2 : null;
+  const rate=(own!=null) ? fmt1(own) : ((vote!=null) ? fmt1(vote) : '—');
+  const id='b'+(++bandSeq); BANDREG[id]=m;
+  return '<div class="fmband">'
+    +'<button type="button" class="fm'+(watched?' on':'')+'" aria-label="観た" aria-pressed="'+watched+'" onclick="bandToggle(event,\'watched\',\''+id+'\')">'+FM_EYE+'<span class="fml lbl">観た</span></button>'
+    +'<button type="button" class="fm'+(want?' on':'')+'" aria-label="観たい" aria-pressed="'+want+'" onclick="bandToggle(event,\'want\',\''+id+'\')">'+FM_CLIP+'<span class="fml lbl">観たい</span></button>'
+    +'<span class="fm fm-rate'+(own!=null?'':' dim')+'" aria-label="評価">'+FM_STAR+'<span class="fml">'+rate+'</span></span>'
+    +'</div>';
+}
+function bandToggle(ev, kind, id){
+  if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+  const m=BANDREG[id]; if(!m) return;
+  const lib=bandLibOf(m);
+  if(lib){
+    lib.status = (lib.status===kind) ? 'none' : kind;
+    touch(); renderAll(); if(LB) renderDetail();
+    return;
+  }
+  if(m.catalogKey){ addCatalogFilm(m.catalogKey, kind, null); return; }
+  if(m.tmdbId){
+    addTmdbFilmById({ tmdbId:m.tmdbId, title:m.title||'', titleOrig:m.titleOrig||'',
+      year:m.year||null, poster:m.poster||null, director:m.director||'', runtime:m.runtime||null }, kind, null);
+  }
+}
+/* Fan（お気に入りの監督・キャスト、v3.6.0）: movie.json の fans に保存・同期 */
+let FANREG={}, fanSeq=0, FANLIST=[];
+function fanKeyOf(f){ return f.tmdbId ? 'p'+f.tmdbId : 'n'+f.kind+':'+f.name; }
+function isFan(f){ const k=fanKeyOf(f); return (DB.fans||[]).some(x=>fanKeyOf(x)===k); }
+function fanBtnHTML(f){
+  const id='f'+(++fanSeq); FANREG[id]=f;
+  const on=isFan(f);
+  return '<button type="button" class="fanbtn'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleFan(\''+id+'\')">'+FM_FAN+'<span>Fan!</span></button>';
+}
+function toggleFan(id){
+  const f=FANREG[id]; if(!f) return;
+  if(!Array.isArray(DB.fans)) DB.fans=[];
+  const k=fanKeyOf(f);
+  const i=DB.fans.findIndex(x=>fanKeyOf(x)===k);
+  if(i>=0) DB.fans.splice(i,1);
+  else DB.fans.push({ name:f.name, kind:f.kind, tmdbId:f.tmdbId||null,
+    profile:f.profile ? (f.profile.charAt(0)==='/' ? 'https://image.tmdb.org/t/p/w185'+f.profile : f.profile) : null });
+  touch(); renderAll();
+}
+function openFan(i){
+  const f=FANLIST[i]; if(!f) return;
+  if(f.tmdbId){ showView(f.kind==='directors'?'directors':'cast'); openPersonDetail(f.kind, f.tmdbId, f.name, f.profile||''); }
+  else if(f.kind==='directors'){ showView('directors'); openDirector(f.name); }
+}
 function slimCardHTML(o){
+  const overlay=(o.tmdbId?flagHTML(o.tmdbId):'')
+    +(o.match!=null?'<span class="matchchip">マッチ '+o.match+'</span>':'');
   return '<figure class="work" onclick="'+o.onclick+'" role="button" aria-label="'+escA(o.title||'')+'">'
-    + cardPosterHTML(o.poster, o.title, '', null, o.tmdbId?flagHTML(o.tmdbId):'')
-    + '<figcaption>'+(o.showTitle?cardTitleHTML(o.title):'')+statBandHTML(o.band)+'</figcaption></figure>';
+    + cardPosterHTML(o.poster, o.title, '', null, overlay)
+    + '<figcaption>'+(o.showTitle?cardTitleHTML(o.title):'')
+    +(o.movie?movieBandHTML(o.movie):statBandHTML(o.band))+'</figcaption></figure>';
 }
 /* 上映中／上映予定の旗: TMDb now_playing/upcoming（JP）を端末キャッシュし、
    日本公開日が未来=上映予定＋日付、公開から約2か月以内=上映中。
@@ -1545,9 +1667,9 @@ function watchedSorted(){
 function recentCardHTML(f){ return libCardHTML(f); }
 function recCardHTML(pick, rank){
   const f=pick.film;
-  return slimCardHTML({ poster:f.poster, title:f.title, tmdbId:f.tmdbId,
+  return slimCardHTML({ poster:f.poster, title:f.title, tmdbId:f.tmdbId, match:pick.score,
     onclick:"openCatalogDetail('"+f.key+"')",
-    band:[['', rank+'位'], ['マッチ', pick.score, 'gold'], ['', f.year||null]] });
+    movie:{ catalogKey:f.key, tmdbId:f.tmdbId, title:f.title } });
 }
 
 function renderRec(){
@@ -1767,11 +1889,13 @@ function sphereDraw(){
   }
   const ctx=cv.getContext('2d'); if(!ctx) return;
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
   /* 密度: 本数が多いほど円盤を大きく・勾配を急に。少ない時（カタログのみ）は
      円盤を締めてポスター同士を重ね、空白だらけにしない。 */
   const n=SPH.items.length, mn=Math.min(w,h);
-  const R=mn*(n<150?0.64:0.56), base=mn*(n<150?0.30:0.28), kPow=n<150?1.9:2.5;
+  /* 全画面没入（参照録画）: 歪んだ格子が四隅まで届き、中心1枚が大きく
+     読め、周縁は点になる。R は対角基準で画面いっぱいに広げる。 */
+  const R=Math.hypot(w,h)*(n<150?0.50:0.58), base=mn*(n<150?0.24:0.30), kPow=n<150?2.6:2.9;
   const cxp=w/2, cyp=h/2;
   const proj=SPH.pts.map((p,i)=>{
     const q=sphereProject(p, SPH.rotX, SPH.rotY);
@@ -1787,7 +1911,7 @@ function sphereDraw(){
   proj.forEach(d=>{ if(d.z>bz){ bz=d.z; centerI=d.i; } });
   for(const d of proj){
     const item=SPH.items[d.i];
-    const alpha=0.55+0.45*Math.pow((d.z+1)/2, 1.5);
+    const alpha=0.25+0.75*Math.pow((d.z+1)/2, 1.6);
     ctx.globalAlpha=alpha;
     if(d.pw<14){
       /* 周縁は平均色の点で軽量描画（画像未読込でも円盤が埋まる） */
@@ -1800,7 +1924,7 @@ function sphereDraw(){
     const ph=d.pw*1.5, x=d.x-d.pw/2, y=d.y-ph/2;
     const img=(d.z>0.1) ? sphereImg(item) : (item._img && item._img.complete && item._img.naturalWidth>0 ? item._img : null);
     ctx.save();
-    const rad=Math.min(8, d.pw*0.09);
+    const rad=Math.min(14, d.pw*0.16);
     ctx.beginPath();
     if(ctx.roundRect) ctx.roundRect(x,y,d.pw,ph,rad); else ctx.rect(x,y,d.pw,ph);
     ctx.clip();
@@ -1824,7 +1948,7 @@ function sphereDraw(){
     ctx.stroke();
     if(d.i===centerI){
       ctx.globalAlpha=1;
-      ctx.strokeStyle='#d8a24a'; ctx.lineWidth=2;
+      ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=2;
       ctx.beginPath();
       if(ctx.roundRect) ctx.roundRect(x-1,y-1,d.pw+2,ph+2,rad+1); else ctx.rect(x-1,y-1,d.pw+2,ph+2);
       ctx.stroke();
@@ -1927,44 +2051,60 @@ function sphereResume(){
   sphereUpdateHead();
 }
 
+/* 記録タブ = Filmarks マイページ構造（v3.6.0）: プロフィール行＋
+   大きな3タブ（目=観た／クリップ=観たい／Fan）＋ポスターグリッド。
+   カレンダー／統計は右上の小さいアイコンから開く。 */
+let myTab='watched';
+function setMyTab(t){ if(['watched','want','fan'].indexOf(t)<0) return; myTab=t; delete renderedRev.recordsHead; renderRecordsHead(); }
+const FM_AVATAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.2" r="4"/><path d="M3.5 21c1-4.4 4.4-6.6 8.5-6.6s7.5 2.2 8.5 6.6Z"/></svg>';
+const FM_STATS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>';
 function renderRecordsHead(){
   const wrap=$('recordshead'); if(!wrap) return;
   if(renderedRev.recordsHead===dataRev) return;
   renderedRev.recordsHead=dataRev;
-  const watched=DB.films.filter(f=>f.status==='watched');
+  const watched=watchedSorted();
   const want=DB.films.filter(f=>f.status==='want');
-  const now=new Date(), Y=now.getFullYear(), ym=Y+'-'+pad2(now.getMonth()+1);
-  const dated=watched.filter(f=>f.watchedDate);
-  const thisYear=dated.filter(f=>f.watchedDate.indexOf(Y+'-')===0).length;
-  const thisMonth=dated.filter(f=>f.watchedDate.indexOf(ym)===0).length;
-  let n1, l1, n2, l2;
-  if(dated.length){ n1=thisYear; l1='今年の鑑賞'; n2=thisMonth; l2='今月の鑑賞'; }
-  else { n1=watched.length; l1='観た映画（通算）'; n2=want.length; l2='観たい映画'; }
-  let h='<div class="card hero">'
-    + '<div class="bignums">'
-    + '<div class="bignum"><div class="bn">'+n1+'<span class="unit">本</span></div><div class="bl">'+l1+'</div></div>'
-    + '<div class="bignum"><div class="bn">'+n2+'<span class="unit">本</span></div><div class="bl">'+l2+'</div></div>'
-    + '</div></div>';
+  const fans=Array.isArray(DB.fans)?DB.fans:[];
+  const name=(DB.profileName||'').trim();
+  let h='<div class="profilerow"><div class="profavatar">'+FM_AVATAR+'</div>'
+    +'<div class="profname">'+esc(name||'名前未設定')+'</div>'
+    +'<button type="button" class="profstats" aria-label="カレンダー・統計" onclick="setRecordsSeg(\'cal\')">'+FM_STATS+'</button></div>';
+  h+='<div class="mytabs">'
+    +'<button type="button" class="mytab'+(myTab==='watched'?' on':'')+'" onclick="setMyTab(\'watched\')">'+FM_EYE+'<span class="myn">'+watched.length+'</span></button>'
+    +'<button type="button" class="mytab'+(myTab==='want'?' on':'')+'" onclick="setMyTab(\'want\')">'+FM_CLIP+'<span class="myn">'+want.length+'</span></button>'
+    +'<button type="button" class="mytab fan'+(myTab==='fan'?' on':'')+'" onclick="setMyTab(\'fan\')">'+FM_FAN+'<span class="myn">'+fans.length+'</span></button>'
+    +'</div>';
   h+=modeBarHTML();
-  h+='<div class="secttl">最近観た</div>';
-  const rec=watchedSorted().slice(0,5);
-  h+= rec.length ? gridHTML(rec.map(recentCardHTML).join('')) : '<div class="empty">まだ記録がありません</div>';
+  if(myTab==='fan'){
+    FANLIST=fans;
+    h+= fans.length ? gridHTML(fans.map((f,i)=>slimCardHTML({ poster:f.profile, title:f.name, showTitle:true,
+        onclick:'openFan('+i+')', band:[['', f.kind==='directors'?'監督':'キャスト']] })).join(''))
+      : '<div class="empty">まだFanがいません。監督・キャストのページで Fan! を押すとここに並びます</div>';
+  } else {
+    const list = myTab==='watched' ? watched : want;
+    h+= list.length ? gridHTML(list.map(libCardHTML).join(''))
+      : '<div class="empty">'+(myTab==='watched'?'まだ観た映画がありません':'観たい映画がまだありません')+'</div>';
+  }
   wrap.innerHTML=h;
   scanProviders();
   wireCardMarqueesIn(wrap);
 }
-let recordsSeg='cal';
+let recordsSeg='main';
 function setRecordsSeg(seg){
-  if(['cal','stats'].indexOf(seg)<0) return;
+  if(['main','cal','stats'].indexOf(seg)<0) return;
   recordsSeg=seg;
   renderRecords();
 }
 function renderRecords(){
-  renderRecordsHead();
-  if(['cal','stats'].indexOf(recordsSeg)<0) recordsSeg='cal';
+  if(['main','cal','stats'].indexOf(recordsSeg)<0) recordsSeg='main';
+  const head=$('recordshead');
+  if(head) head.style.display = recordsSeg==='main' ? '' : 'none';
+  if(recordsSeg==='main') renderRecordsHead();
   const seg=$('recordsseg');
   if(seg){
-    seg.innerHTML='<div class="chiprow">'
+    seg.innerHTML = recordsSeg==='main' ? '' :
+      '<div class="panelnav"><button class="backbtn" onclick="setRecordsSeg(\'main\')">‹ 記録</button></div>'
+      + '<div class="chiprow">'
       + '<button class="tagchip'+(recordsSeg==='cal'?' on':'')+'" onclick="setRecordsSeg(\'cal\')">カレンダー</button>'
       + '<button class="tagchip'+(recordsSeg==='stats'?' on':'')+'" onclick="setRecordsSeg(\'stats\')">統計</button>'
       + '</div>';
@@ -1973,7 +2113,7 @@ function renderRecords(){
   if(cw) cw.style.display = recordsSeg==='cal' ? '' : 'none';
   if(tw) tw.style.display = recordsSeg==='stats' ? '' : 'none';
   if(recordsSeg==='cal') renderCalendar();
-  else renderStats();
+  else if(recordsSeg==='stats') renderStats();
 }
 
 /* ================= view: カレンダー ================= */
@@ -2220,8 +2360,9 @@ function tmdbRowHTML(m, i){
   const already=DB.films.some(f=>f.tmdbId===m.id);
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openTmdbDetail('+i+')',
-    band:[['★', (typeof m.vote_average==='number'&&m.vote_average>0)?fmt1(m.vote_average/2):null, 'gold'],
-          ['', year], ['', already?'登録済み':null]] });
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
+      year:year?parseInt(year,10):null,
+      poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
 function tmdbResultsHTML(){
   let h='';
@@ -2256,8 +2397,7 @@ function catalogCardHTML(f){
   const rt=runtimeFor(f);
   return slimCardHTML({ poster:f.poster, title:f.title, tmdbId:f.tmdbId,
     onclick:"openCatalogDetail('"+f.key+"')",
-    band:[['', f.year||null], ['', rt?rt+'分':null],
-          ['', ex?(ex.status==='watched'?'観た':'観たい'):null]] });
+    movie:{ catalogKey:f.key, tmdbId:f.tmdbId, title:f.title } });
 }
 function onCatalogQuery(v){
   catalogQuery=v;
@@ -2754,9 +2894,7 @@ function setWorksFilter(f){ worksFilter=f; delete renderedRev.library; renderLib
 function libCardHTML(f){
   return slimCardHTML({ poster:posterFor(f), title:f.title, tmdbId:tmdbIdForFilm(f),
     onclick:"openLibDetail('"+f.id+"')",
-    band:[['★', (typeof f.rating==='number')?fmt1(f.rating):'—', 'gold'],
-          ['', f.status==='watched'?'観た':'観たい'],
-          ['', f.watchedDate?f.watchedDate.slice(0,4)+'年':(f.year||null)]] });
+    movie:{ libId:f.id, catalogKey:f.catalogKey, tmdbId:tmdbIdForFilm(f), title:f.title } });
 }
 function renderLibrary(){
   const wrap=$('librarywrap'); if(!wrap) return;
@@ -2766,7 +2904,7 @@ function renderLibrary(){
   const want=DB.films.filter(f=>f.status==='want');
   let h='<div class="secttl">登録した映画</div>';
   h+='<div class="chiprow">'
-    + '<button class="tagchip'+(worksFilter==='all'?' on':'')+'" onclick="setWorksFilter(\'all\')">すべて '+DB.films.length+'</button>'
+    + '<button class="tagchip'+(worksFilter==='all'?' on':'')+'" onclick="setWorksFilter(\'all\')">すべて '+(watched.length+want.length)+'</button>'
     + '<button class="tagchip'+(worksFilter==='want'?' on':'')+'" onclick="setWorksFilter(\'want\')">観たい '+want.length+'</button>'
     + '<button class="tagchip'+(worksFilter==='watched'?' on':'')+'" onclick="setWorksFilter(\'watched\')">観た '+watched.length+'</button>'
     + '</div>';
@@ -2881,11 +3019,11 @@ function personCardHTML(kind, p){
   const img=p.profile_path ? 'https://image.tmdb.org/t/p/w185'+p.profile_path : null;
   const known=(p.known_for||[]).filter(m=>m && (m.title||m.name)).length;
   return slimCardHTML({ poster:img, title:p.name||'', showTitle:true,
-    onclick:"openPersonDetail('"+kind+"',"+p.id+",this.getAttribute('data-name'))\" data-name=\""+escA(p.name||''),
+    onclick:"openPersonDetail('"+kind+"',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'))\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
     band:[['代表作', known?known+'本':null]] });
 }
-async function openPersonDetail(kind, id, name){
-  personDetail={ kind:kind, id:id, name:name||'', works:[], loading:true };
+async function openPersonDetail(kind, id, name, profile){
+  personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true };
   renderPersonBody(kind);
   try{ window.scrollTo(0,0); }catch(e){}
   try{
@@ -2916,12 +3054,14 @@ function personWorkCardHTML(m, i){
   const registered=DB.films.some(f=>f.tmdbId===m.id);
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openPersonWorkDetail('+i+')',
-    band:[['★', (typeof m.vote_average==='number'&&m.vote_average>0)?fmt1(m.vote_average/2):null, 'gold'],
-          ['', year], ['', registered?'登録済み':(m.character||null)]] });
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
+      year:year?parseInt(year,10):null,
+      poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
 function personDetailHTML(kind){
   const backLabel = kind==='directors' ? '‹ 監督一覧' : '‹ キャスト一覧';
-  let h='<div class="panelnav"><button class="backbtn" onclick="closePersonDetail()">'+backLabel+'</button><div class="panelttl">'+esc(personDetail.name)+'</div></div>';
+  let h='<div class="panelnav"><button class="backbtn" onclick="closePersonDetail()">'+backLabel+'</button><div class="panelttl">'+esc(personDetail.name)+'</div>'
+    +fanBtnHTML({ name:personDetail.name, kind:kind, tmdbId:personDetail.id, profile:personDetail.profile })+'</div>';
   if(personDetail.loading) h+='<div class="note">読み込み中…</div>';
   else if(personDetail.works.length){ h+=modeBarHTML(); h+=gridHTML(personDetail.works.map(personWorkCardHTML).join('')); }
   else h+='<div class="empty">見つかりませんでした</div>';
@@ -2968,11 +3108,11 @@ function directorStats(){
   };
   DB.films.forEach(f=>{
     const d=ensure(f.director); if(!d) return;
-    if(f.status==='watched') d.watched.push(f); else d.want.push(f);
+    if(f.status==='watched') d.watched.push(f); else if(f.status==='want') d.want.push(f);
   });
   CATALOG.forEach(c=>{
     const d=ensure(c.director); if(!d) return;
-    if(!filmByCatalogKey(c.key)) d.catalog.push(c);
+    const _e=filmByCatalogKey(c.key); if(!_e || _e.status==='none') d.catalog.push(c);
   });
   Object.keys(map).forEach(name=>{
     const d=map[name];
@@ -3005,7 +3145,8 @@ function renderDirectors(){
     h+=personDetailHTML('directors');
   } else if(dirDetail){
     const d=stats.find(x=>x.name===dirDetail);
-    h+='<div class="panelnav"><button class="backbtn" onclick="closeDirector()">‹ 監督一覧</button><div class="panelttl">'+esc(dirDetail)+'</div></div>';
+    h+='<div class="panelnav"><button class="backbtn" onclick="closeDirector()">‹ 監督一覧</button><div class="panelttl">'+esc(dirDetail)+'</div>'
+      +fanBtnHTML({ name:dirDetail, kind:'directors', tmdbId:null, profile:d?d.poster:null })+'</div>';
     if(!d){ h+='<div class="empty">この監督の映画が見つかりません</div>'; }
     else {
       h+='<div class="note">観た '+d.watched.length+'本／観たい '+d.want.length+'本／未登録 '+d.catalog.length+'本</div>';
@@ -3142,8 +3283,9 @@ function castWorkCardHTML(m, i){
   const year=m.release_date ? m.release_date.slice(0,4) : null;
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openCastWorkDetail('+i+')',
-    band:[['★', (typeof m.vote_average==='number'&&m.vote_average>0)?fmt1(m.vote_average/2):null, 'gold'],
-          ['', year], ['', m.character||null]] });
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
+      year:year?parseInt(year,10):null,
+      poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
 function renderCast(){
   const wrap=$('castwrap'); if(!wrap) return;
@@ -3160,7 +3302,8 @@ function renderCast(){
     h+=personDetailHTML('cast');
   } else if(castDetail){
     const p=stats.find(x=>x.id===castDetail);
-    h+='<div class="panelnav"><button class="backbtn" onclick="closeCast()">‹ キャスト一覧</button><div class="panelttl">'+esc(p?p.name:'キャスト')+'</div></div>';
+    h+='<div class="panelnav"><button class="backbtn" onclick="closeCast()">‹ キャスト一覧</button><div class="panelttl">'+esc(p?p.name:'キャスト')+'</div>'
+      +(p?fanBtnHTML({ name:p.name, kind:'cast', tmdbId:p.id, profile:p.profile||null }):'')+'</div>';
     if(!p){ h+='<div class="empty">この人物の記録が見つかりません</div>'; }
     else {
       h+='<div class="note">出演 '+p.films.length+'本（観た '+p.watched+'本）</div>';
@@ -3226,6 +3369,11 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.6.0', d:'2026年12月22日', notes:[
+    'カード下の帯をFilmarksと同じにした。左が目（観た）、真ん中がクリップ（観たい）、右が星（評価）。目とクリップは押すとその場で切り替わり、付いている方は黄色くなる。評価は自分の評価、無ければTMDbの評価を薄く表示',
+    '記録タブをマイページの形にした。プロフィールと、観た／観たい／Fanの大きな3タブ。監督・キャストのページでFan!を押すとFanタブに並ぶ。名前は設定「プロフィール」で変えられる。カレンダーと統計は右上のアイコンから',
+    '球体ビューを全画面の没入型にした。黒地にポスターの歪んだ格子が画面いっぱいに広がり、中心の1枚が大きく読める。左上に題名とジャンル、右上にマッチ度のリング',
+    '画面上部のCinelaboの文字を消した。上の版数表示のぼけも直した']},
   { v:'3.5.1', d:'2026年12月22日', notes:[ '映画カードから題名を消した。ポスターと数値の帯だけのカードになり、題名は押して開く詳細画面で見える。監督・キャストの人物カードは名前のまま' ]},
   { v:'3.5.0', d:'2026年12月22日', notes:[
     '映画カードを作り直した。ポスターと数値の帯だけのカードが3列に並ぶ形（おすすめは1位も同じカードで候補と一本化）。カードを押すと詳細が開く（前はポスター画像だけが押せた）',
@@ -3297,6 +3445,7 @@ function renderSettings(){
   const el=$('settingswrap'); if(!el) return;
   let h='<div class="secttl">設定</div><div id="settingsmain">';
   h+='<div class="groupcard">'+setRow(SR_ICONS.drive,'Google Drive 同期','<span id="syncrowval"></span>',"openPanel('sync')")+'</div>';
+  h+='<div class="groupcard">'+setRow(SR_ICONS.about,'プロフィール', esc((DB.profileName||'').trim()||'名前未設定'), "openPanel('profile')")+'</div>';
   h+='<div class="groupcard">'
     + setRow(SR_ICONS.font,'文字設定', FS_LABEL[UI.fs]||'標準', "openPanel('font')")
     + setRow(SR_ICONS.lh,'行間', LH_LABEL[UI.lh]||'標準', "openPanel('lh')")
@@ -3311,7 +3460,7 @@ function renderSettings(){
   el.innerHTML=h;
   renderSyncStatus();
 }
-const PANEL_TITLES={ sync:'Google Drive 同期', tmdb:'TMDb連携', font:'文字設定', lh:'行間', display:'画面の質感', sound:'サウンド', data:'データ', about:'このアプリについて' };
+const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'TMDb連携', font:'文字設定', lh:'行間', display:'画面の質感', sound:'サウンド', data:'データ', about:'このアプリについて' };
 let panelKey=null;
 function openPanel(key){
   panelKey=key;
@@ -3388,6 +3537,11 @@ function renderPanel(){
       +'<button class="btn" onclick="document.getElementById(\'importfile\').click()">インポート</button>'
       +'</div><div class="note" style="margin-top:6px">インポートは movie.json と同じ形式の JSON を読み込み、今のデータを置き換えます。</div></div>';
   }
+  else if(key==='profile'){
+    h='<div class="card"><div style="font-weight:700">名前</div>'
+      +'<div style="margin-top:8px"><input class="textin" id="profile-name-in" type="text" autocomplete="off" placeholder="名前" value="'+escA(DB.profileName||'')+'"></div>'
+      +'<div class="btnrow"><button class="btn primary" onclick="saveProfileName()">保存</button></div></div>';
+  }
   else if(key==='about'){
     h='<div class="card"><div style="font-weight:700">このアプリについて</div>'
       +'<div class="note" style="margin-top:4px">Cinelabo v'+APP_VERSION+'</div>'
@@ -3395,6 +3549,10 @@ function renderPanel(){
   }
   el.innerHTML=h;
   renderSyncStatus();
+}
+function saveProfileName(){
+  const v=($('profile-name-in').value||'').trim();
+  DB.profileName=v; touch(); renderAll(); refreshSettings();
 }
 function setFs(v){ UI.fs=v; saveUI(); applyUI(); renderPanel(); }
 function setLh(v){ UI.lh=v; saveUI(); applyUI(); renderPanel(); }
@@ -3795,7 +3953,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.5.1';
+const APP_VERSION='3.6.0';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
