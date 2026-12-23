@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.46">
+<meta name="app-version" content="3.9.47">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -627,6 +627,55 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .histrow .hq{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .histrow .hk{ color:var(--sub); font-size:11px; flex:none; }
 .histdel{ color:inherit; font-size:11.5px; background:none; border:none; font:inherit; cursor:pointer; padding:2px 0 2px 8px; opacity:.85; }
+/* v3.9.47 本人Filmarksスクショ「filmarksはこの画面がトップで」「検索押したら
+   こうなる」「サブスクで検索できるボタンもつけて。アイコンで」:
+   形はFilmarks（検索トップ=検索欄＋カテゴリ＋動画配信サービス、
+   検索欄を押すとキャンセル付き入力画面＋種類タブ＋検索履歴）、色はPopcorn。
+   ユーザー検索は入れない。 */
+.searchttl{ text-align:center; font-size:17px; font-weight:800; letter-spacing:.08em; padding:4px 0 10px; }
+.searchfake{ display:flex; align-items:center; gap:8px; width:100%; text-align:left;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px; color:var(--sub);
+  padding:10px 12px; font:inherit; font-size:15px; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.searchfake svg{ width:19px; height:19px; flex:none; }
+.searchcancel{ flex:none; background:none; border:none; color:var(--tx); font:inherit;
+  font-size:14.5px; font-weight:700; cursor:pointer; padding:4px 2px;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.catrow{ display:flex; align-items:center; gap:14px; width:100%; text-align:left;
+  background:none; border:none; border-bottom:1px solid var(--line2); color:var(--tx);
+  font:inherit; font-size:16px; font-weight:700; padding:15px 6px; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.catrow svg{ width:26px; height:26px; flex:none; }
+.catrow .catgo{ margin-left:auto; color:var(--sub); font-size:20px; font-weight:400; }
+.svctabs{ display:flex; border-bottom:1px solid var(--line); margin-top:2px; }
+.svctab{ flex:1; background:none; border:none; font:inherit; font-size:14.5px; font-weight:700;
+  color:var(--sub); padding:9px 2px 10px; cursor:pointer; border-bottom:2px solid transparent;
+  margin-bottom:-1px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.svctab.on{ color:var(--tx); border-bottom-color:var(--acc); }
+.svcgrid{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px 10px; padding:14px 2px 4px; }
+.svcbtn{ background:none; border:none; padding:0; cursor:pointer; color:var(--tx); font:inherit;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.svcbtn img{ width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:22%; display:block;
+  border:1px solid var(--line); background:var(--panel); }
+.svcbtn .svcn{ display:block; font-size:9px; line-height:1.25; margin-top:3px; color:var(--sub);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.searchkinds.kindtabs{ gap:18px; margin:10px 0 0; border-bottom:1px solid var(--line); }
+.searchkinds.kindtabs .tagchip{ background:none; border:none; border-radius:0; box-shadow:none;
+  min-height:0; padding:5px 1px 8px; font-size:14.5px; font-weight:700; color:var(--sub);
+  border-bottom:2px solid transparent; margin-bottom:-1px; letter-spacing:.04em; }
+.searchkinds.kindtabs .tagchip.on{ color:var(--tx); border-bottom-color:var(--acc); background:none; }
+#searchhist.histinline{ position:static; background:none; border:none; border-radius:0;
+  box-shadow:none; padding:0; max-height:none; overflow:visible; margin-top:10px; }
+#searchhist.histinline .histhead{ display:flex; align-items:center; padding:2px 2px 6px; }
+#searchhist.histinline .histhead .ht{ font-size:14.5px; font-weight:700; }
+#searchhist.histinline .histdel{ margin-left:auto; background:var(--panel); border:1px solid var(--line);
+  border-radius:8px; padding:5px 12px; font-size:12.5px; opacity:1; }
+#searchhist.histinline .histrow{ padding:12px 6px; font-size:14.5px; }
+#searchhist.histinline .histrow .hgo{ color:var(--sub); font-size:17px; flex:none; }
+.provchiprow{ display:flex; align-items:center; gap:8px; margin:8px 0 2px; }
+.provchiprow img{ width:30px; height:30px; border-radius:8px; object-fit:cover; border:1px solid var(--line); }
+.provchiprow .pcn{ font-size:14px; font-weight:800; }
+.provchiprow .pcm{ font-size:12px; color:var(--sub); }
 #v-search .searchbodyhide .searchrow{ display:none; }
 .dsimrow{ display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:6px; max-width:100%; touch-action:pan-x pan-y; overscroll-behavior-x:contain; } /* v3.9.40 横スクロールは行自身が受ける */ /* v3.9.17 本人「似ている作品は横スクロールだったはず。横スクロールの1列に戻す」 */
 .dsimrow::-webkit-scrollbar{ display:none; }
@@ -4342,6 +4391,13 @@ let tmdbPage=0, tmdbTotalPages=0, tmdbTotalResults=0, tmdbSearching=false, tmdbS
    映画／ドラマ／アニメ共通。題名検索中は結果をその場で絞り
    （国は原語で判定）、題名が空なら discover で実条件取得する。 */
 let tmdbMode='initial', tmdbInitialSplit=0, tmdbInitialLoading=false;
+/* v3.9.47 Filmarks形: 検索は home（トップ）/ input（検索欄を押した入力画面）/
+   browse（カテゴリ・配信サービスから入った一覧）の3状態。 */
+let searchMode='home';
+let searchProvider=null; /* {id,name,logo,mon:'flatrate'|'rentbuy'} */
+let searchSvcTab='flatrate';
+let searchProviders=[], searchProvidersLoading=false;
+const LS_SEARCH_PROVIDERS='movie.searchproviders.v1';
 const LS_NOWUP='movie.nowup.v1';
 const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','アメリカ','en'],
   ['GB','イギリス','en'],['FR','フランス','fr'],['IT','イタリア','it'],
@@ -4467,12 +4523,12 @@ function applySearchFilterState(){
   if(searchKind==='movie'){
     const q=tmdbQuery.trim();
     if(q) runTmdbSearch(q,1,false);
-    else if(searchFilterActive()) runTmdbDiscover();
+    else if(searchFilterActive() || searchProvider) runTmdbDiscover();
     else loadTmdbInitial();
   } else if(searchKind==='drama' || searchKind==='anime'){
     const q=tvQuery.trim();
     if(q) runTvSearch(q);
-    else if(searchFilterActive()) runTvDiscover();
+    else if(searchFilterActive() || searchProvider) runTvDiscover();
     else { tvResults=[]; tvMsg=''; renderTvBody(); }
   }
 }
@@ -4539,28 +4595,42 @@ function searchDiscoverParams(kind){
     p.push(f+'.lte='+r[1]);
   }
   if(searchFilter.country!=='all') p.push('with_origin_country='+searchFilter.country);
+  /* v3.9.47 配信サービスアイコン検索: そのサブスクで観られる作品だけ */
+  if(searchProvider){
+    p.push('with_watch_providers='+searchProvider.id);
+    p.push('watch_region=JP');
+    p.push('with_watch_monetization_types='+(searchProvider.mon==='flatrate'?'flatrate':'rent%7Cbuy'));
+  }
   return p.join('&');
 }
-async function runTmdbDiscover(){
+async function runTmdbDiscover(page, append){
   const seq=++tmdbSeq;
-  tmdbMode='discover'; tmdbSearching=true; tmdbMsg='検索中…';
+  tmdbMode='discover'; tmdbSearching=true;
+  if(!append) tmdbMsg='検索中…';
   updateTmdbResults();
   try{
     const base='/discover/movie?'+searchDiscoverParams('movie');
-    const settled=await Promise.allSettled([1,2].map(pg=>tmdbFetch(base+'&page='+pg)));
+    const pages=append ? [page] : [1,2];
+    const settled=await Promise.allSettled(pages.map(pg=>tmdbFetch(base+'&page='+pg)));
     if(seq!==tmdbSeq) return;
     const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
     if(!ok.length) throw settled[0].reason;
-    const byId={}, out=[];
+    const byId={}, out=append ? tmdbResults.slice() : [];
+    out.forEach(m=>{ byId[m.id]=1; });
     ok.forEach(j=>{ (j.results||[]).forEach(m=>{
       if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
     });});
-    tmdbResults=out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
-    tmdbPage=0; tmdbTotalPages=0;
-    tmdbMsg=tmdbResults.length ? tmdbResults.length+'件を表示中' : '見つかりませんでした';
+    tmdbResults=append ? out : out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+    tmdbPage=append ? page : 2;
+    tmdbTotalPages=Math.max.apply(null, ok.map(j=>j.total_pages||0).concat([0]));
+    tmdbTotalResults=Math.max.apply(null, ok.map(j=>j.total_results||0).concat([0]));
+    tmdbMsg=tmdbResults.length
+      ? (searchProvider ? searchProvider.name+'で観られる作品 ' : '')+tmdbResults.length+'件を表示中'
+      : '見つかりませんでした';
   }catch(e){
     if(seq!==tmdbSeq) return;
-    tmdbResults=[]; tmdbMsg=(e && e.message) ? e.message : String(e);
+    if(!append) tmdbResults=[];
+    tmdbMsg=(e && e.message) ? e.message : String(e);
   }
   tmdbSearching=false;
   updateTmdbResults();
@@ -4581,9 +4651,9 @@ function renderInput(){
     h+=searchBarHTML('tmdbq','映画のタイトルで検索',tmdbQuery,'onTmdbQueryInput','doTmdbSearch');
     h+='<div id="tmdbresults">'+tmdbResultsHTML()+'</div>';
     /* v3.9.37: 題名が空なら初期表示（公開中・公開予定）か絞り込み結果 */
-    if(!tmdbQuery.trim() && !tmdbResults.length && !tmdbInitialLoading && !tmdbSearching){
+    if(searchMode!=='input' && !tmdbQuery.trim() && !tmdbResults.length && !tmdbInitialLoading && !tmdbSearching){
       setTimeout(()=>{ if(!tmdbQuery.trim()){
-        if(searchFilterActive()) runTmdbDiscover(); else loadTmdbInitial();
+        if(searchFilterActive() || searchProvider) runTmdbDiscover(); else loadTmdbInitial();
       }},0);
     }
   }
@@ -4608,7 +4678,7 @@ function tmdbRowHTML(m, i){
 function tmdbResultsHTML(){
   let h='';
   if(tmdbMsg) h+='<div class="note">'+esc(tmdbMsg)+'</div>';
-  if(tmdbMode==='initial' && !tmdbQuery.trim() && !searchFilterActive() && tmdbResults.length){
+  if(tmdbMode==='initial' && !tmdbQuery.trim() && !searchFilterActive() && !searchProvider && tmdbResults.length){
     /* v3.9.37 本人「最初から表示されてるのは今公開中と公開予定作に」 */
     const now=tmdbResults.slice(0,tmdbInitialSplit), soon=tmdbResults.slice(tmdbInitialSplit);
     if(now.length) h+='<div class="secttl">今公開中</div>'
@@ -4617,11 +4687,13 @@ function tmdbResultsHTML(){
       +gridHTML(soon.map((m,i)=>tmdbRowHTML(m,tmdbInitialSplit+i)).join(''));
     return h;
   }
+  if(searchProvider && tmdbMode==='discover' && tmdbResults.length)
+    h+='<div class="secttl">'+esc(searchProvider.name)+'（'+(searchProvider.mon==='flatrate'?'見放題':'レンタル・購入')+'）</div>';
   if(tmdbResults.length) h+=gridHTML(tmdbResults.map((m,i)=>tmdbRowHTML(m,i)).join(''));
   /* v3.9.39 本人「もっと見るボタンいらない。なしでずっと下まで表示する。
      最初から全部表示すると重くなるから、スクロールしたところを表示する」:
      ボタンは無し。末尾の見張りが画面に近づいたら次のページを読み足す。 */
-  if(tmdbMode==='search' && !searchFilterActive() && tmdbPage>0 && tmdbPage<tmdbTotalPages){
+  if(((tmdbMode==='search' && !searchFilterActive()) || tmdbMode==='discover') && tmdbPage>0 && tmdbPage<tmdbTotalPages){
     h+='<div id="tmdbmore" style="height:1px"></div>'
       +(tmdbSearching?'<div class="note">読み込み中…</div>':'');
   }
@@ -5045,18 +5117,20 @@ function doTmdbSearch(){
   const q=((inp && inp.value) || '').trim();
   tmdbQuery=q;
   if(tmdbDebounce){ clearTimeout(tmdbDebounce); tmdbDebounce=null; }
-  if(!q){ tmdbSeq++; tmdbResults=[]; tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0; updateTmdbResults(); if(searchFilterActive()) runTmdbDiscover(); else loadTmdbInitial(); return; }
+  if(!q){ tmdbSeq++; tmdbResults=[]; tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0; updateTmdbResults(); if(searchFilterActive() || searchProvider) runTmdbDiscover(); else loadTmdbInitial(); return; }
   runTmdbSearch(q, 1, false);
 }
 function onTmdbQueryInput(v){
   tmdbQuery=v;
   if(tmdbDebounce) clearTimeout(tmdbDebounce);
   const q=(v||'').trim();
-  if(!q){ tmdbSeq++; tmdbResults=[]; tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0; updateTmdbResults(); if(searchFilterActive()) runTmdbDiscover(); else loadTmdbInitial(); return; }
+  if(!q){ tmdbSeq++; tmdbResults=[]; tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0; updateTmdbResults(); if(searchFilterActive() || searchProvider) runTmdbDiscover(); else loadTmdbInitial(); return; }
   tmdbDebounce=setTimeout(()=>{ tmdbDebounce=null; runTmdbSearch(q, 1, false); }, 450);
 }
 function loadMoreTmdb(){
-  if(tmdbSearching || tmdbMode!=='search' || searchFilterActive() || !tmdbQuery.trim() || tmdbPage>=tmdbTotalPages) return;
+  if(tmdbSearching || tmdbPage>=tmdbTotalPages) return;
+  if(tmdbMode==='discover'){ runTmdbDiscover(tmdbPage+1, true); return; }
+  if(tmdbMode!=='search' || searchFilterActive() || !tmdbQuery.trim()) return;
   runTmdbSearch(tmdbQuery.trim(), tmdbPage+1, true);
 }
 
@@ -5589,7 +5663,8 @@ async function openPersonDetail(kind, id, name, profile){
 function closePersonDetail(){
   const k=personDetail && personDetail.kind;
   personDetail=null; personSortOpen=false; personWheelSel=null;
-  if(k) renderPersonBody(k);
+  searchMode='browse';
+  if(k){ searchKind=k; renderSearch(); }
 }
 function personWorkCardHTML(m, i){
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
@@ -5747,7 +5822,7 @@ function directorCardHTML(d){
     band:[['観た', d.watched.length+'本'], ['全', d.total+'本']] });
 }
 function openDirector(name){ dirDetail=name; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){} }
-function closeDirector(){ dirDetail=null; renderDirectors(); }
+function closeDirector(){ dirDetail=null; searchMode='browse'; renderSearch(); }
 function renderDirectors(){
   syncSearchHead();
   const wrap=$('directorswrap'); if(!wrap) return;
@@ -5877,7 +5952,7 @@ function openCast(id){
   try{ window.scrollTo(0,0); }catch(e){}
   loadCastWorks(id);
 }
-function closeCast(){ castDetail=null; castWorks=[]; renderCast(); }
+function closeCast(){ castDetail=null; castWorks=[]; searchMode='browse'; renderSearch(); }
 async function loadCastWorks(personId){
   if(!getTmdbToken()) return;
   try{
@@ -6007,6 +6082,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.47', d:'2026年12月23日', notes:[
+    '検索画面をFilmarksの形にした。トップは検索欄・カテゴリ（映画／ドラマ／アニメ）・動画配信サービスで、検索欄を押すとキャンセル付きの入力画面になって種類タブと検索履歴が出る。履歴は入力画面で題名が空の時だけ出て、トップや結果表示中には出ない',
+    '動画配信サービスのアイコンで検索できるようにした。見放題／レンタル・購入を切り替えてアイコンを押すと、そのサブスクで観られる作品が出る（下までスクロールで続きも出る）',
+  ]},
   { v:'3.9.46', d:'2026年12月23日', notes:[
     'アプリを開いた時の最初の画面を検索にした。検索履歴は開いた時には出ず、検索タブを押した時だけ出る形のまま',
   ]},
@@ -6484,37 +6563,32 @@ const SEARCH_KINDS=[['movie','映画'],['drama','ドラマ'],['anime','アニメ
 let searchKind='movie';
 let tvQuery='', tvResults=[], tvMsg='', tvSeq=0, tvTimer=null;
 const LS_SEARCH_HIST='movie.searchhistory.v1';
-/* v3.9.44 本人「検索履歴は検索タブを押した時だけ表示する」
-   「でてるけど。意味わかってる？」:
-   旧方式は表示した履歴のDOMが画面の流れの中に残り続け、消す操作が
-   無かったため出っぱなしになった。今は表示状態を searchHistVisible
-   一つで持ち、検索タブ押下の時だけ true になる。スクロール・入力・
-   検索実行・履歴タップ・種類/絞り込み操作・外側タップ・他画面移動・
-   詳細表示で hideSearchHist() が状態とDOMの両方を消す。開いた時・
-   戻った時・結果表示中は出ない。入力を消しても再表示しない。 */
-let searchHistVisible=false;
-let searchHistShownAt=0;
+/* v3.9.47 本人Filmarksスクショ2枚「filmarksはこの画面がトップで」
+   「検索押したらこうなる」＋「サブスクで検索できるボタンもつけて。アイコンで」:
+   検索トップ（home）は検索欄＋カテゴリ（映画/ドラマ/アニメ）＋動画配信
+   サービス（見放題/レンタル・購入タブ＋アイコン）。検索欄を押すと
+   キャンセル付き入力画面（input）になり、種類タブと検索履歴が出る。
+   履歴は入力画面で題名が空の時だけ、画面の流れの中で出す（常駐しない。
+   トップ・結果表示中・人物詳細中は出ない）。カテゴリ/配信アイコンからは
+   一覧（browse）へ。色はPopcorn、ユーザー検索は入れない。 */
 function hideSearchHist(){
-  if(!searchHistVisible) return;
-  searchHistVisible=false;
-  const el=$('searchhist'); if(el) el.remove();
+  const w=$('searchhistwrap'); if(w) w.innerHTML='';
 }
-/* 他の操作で消す: 履歴の外側（検索タブ自体を除く）を押したら消える。
-   検索タブは showView 側で表示/非表示を切り替える。 */
-document.addEventListener('pointerdown', function(e){
-  if(!searchHistVisible) return;
-  const t=e.target;
-  if(t && t.closest && (t.closest('#searchhist') || t.closest('#nav button[data-v="search"]'))) return;
-  hideSearchHist();
-}, true);
-/* スクロールしたら消える。タブ押下直後の scrollTo(0,0) や画面遷移で
-   即消えないよう、表示直後400msと先頭付近は除く。履歴自体の
-   スクロールは window まで伝わらないので消えない。 */
-window.addEventListener('scroll', function(){
-  if(!searchHistVisible) return;
-  if(Date.now()-searchHistShownAt<400) return;
-  if(Math.abs(window.scrollY||0)>4) hideSearchHist();
-}, { passive:true });
+function searchHistHTML(){
+  if(searchMode!=='input' || String(searchQueryOf()||'').trim()) return '';
+  const hist=searchHistLoad();
+  if(!hist.length) return '';
+  return '<div id="searchhist" class="histinline">'
+    +'<div class="histhead"><span class="ht">検索履歴</span>'
+    +'<button type="button" class="histdel" onclick="searchHistClear()">履歴削除</button></div>'
+    +hist.map((x,i)=>'<button type="button" class="histrow" onclick="searchHistTap('+i+')">'
+      +'<span class="hq">'+esc(x.q)+'</span><span class="hk">'+esc(searchKindLabel(x.kind))+'</span>'
+      +'<span class="hgo">›</span></button>').join('')
+    +'</div>';
+}
+function syncSearchHistInline(){
+  const w=$('searchhistwrap'); if(w) w.innerHTML=searchHistHTML();
+}
 function searchHistLoad(){
   try{ const a=JSON.parse(storeGet(LS_SEARCH_HIST)||'[]'); return Array.isArray(a)?a:[]; }
   catch(e){ return []; }
@@ -6525,10 +6599,10 @@ function searchHistSave(q){
   a.unshift({ q:q, kind:searchKind, at:Date.now() });
   storeSet(LS_SEARCH_HIST, JSON.stringify(a.slice(0,20)));
 }
-function searchHistClear(){ hideSearchHist(); storeDel(LS_SEARCH_HIST); renderSearchHead(); }
+function searchHistClear(){ storeDel(LS_SEARCH_HIST); hideSearchHist(); }
 function searchHistTap(i){
   const h=searchHistLoad()[i]; if(!h) return;
-  hideSearchHist();
+  searchMode='input';
   searchKind=h.kind; renderSearch();
   const inp=$('searchq'); if(inp) inp.value=h.q;
   onSearchQueryInput(h.q); doSearchSubmit();
@@ -6545,6 +6619,132 @@ function searchQueryOf(){
   if(searchKind==='drama'||searchKind==='anime') return tvQuery;
   return personSearch[searchKind].q;
 }
+function clearSearchQueries(){
+  tmdbQuery=''; catalogQuery=''; tvQuery='';
+  personSearch.directors.q=''; personSearch.cast.q='';
+  tvResults=[]; tvMsg='';
+  personSearch.directors.results=[]; personSearch.cast.results=[];
+}
+function enterSearchInput(){
+  /* 配信条件は題名検索には効かないので、入力画面では外す */
+  searchProvider=null;
+  searchMode='input';
+  renderSearch();
+  const inp=$('searchq');
+  if(inp){ try{ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
+}
+function cancelSearchInput(){
+  clearSearchQueries();
+  searchProvider=null; searchFilterOpen=null;
+  searchKind='movie'; searchMode='home';
+  renderSearch();
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function openSearchCategory(kind){
+  if(['movie','drama','anime'].indexOf(kind)<0) return;
+  searchKind=kind; searchProvider=null; searchFilterOpen=null;
+  searchMode='browse';
+  renderSearch();
+  try{ window.scrollTo(0,0); }catch(e){}
+  if(kind==='drama' || kind==='anime'){
+    if(!tvQuery.trim()) runTvDiscover();
+  } else if(!tmdbQuery.trim() && !searchFilterActive()){
+    loadTmdbInitial();
+  }
+}
+function setSearchSvcTab(t){
+  if(t!=='flatrate' && t!=='rentbuy') return;
+  searchSvcTab=t;
+  if(searchMode==='home') renderSearchHead();
+}
+function openSearchProvider(id){
+  const pr=searchProviders.find(x=>x.id===id); if(!pr) return;
+  searchProvider={ id:pr.id, name:pr.name, logo:pr.logo, mon:searchSvcTab };
+  searchKind='movie'; searchMode='browse'; searchFilterOpen=null;
+  tmdbQuery=''; catalogQuery='';
+  renderSearch();
+  try{ window.scrollTo(0,0); }catch(e){}
+  runTmdbDiscover();
+}
+function clearSearchProvider(){
+  searchProvider=null;
+  renderSearch();
+  applySearchFilterState();
+}
+async function loadSearchProviders(){
+  if(searchProvidersLoading || searchProviders.length || !getTmdbToken()) return;
+  try{
+    const c=JSON.parse(storeGet(LS_SEARCH_PROVIDERS)||'null');
+    if(c && (Date.now()-c.at)<7*24*3600*1000 && Array.isArray(c.list) && c.list.length){
+      searchProviders=c.list;
+      if(searchMode==='home' && currentView==='search') renderSearchHead();
+      return;
+    }
+  }catch(e){}
+  searchProvidersLoading=true;
+  try{
+    const settled=await Promise.allSettled([
+      tmdbFetch('/watch/providers/movie?language=ja-JP&watch_region=JP'),
+      tmdbFetch('/watch/providers/tv?language=ja-JP&watch_region=JP')]);
+    const byId={};
+    settled.forEach(r=>{
+      if(r.status!=='fulfilled') return;
+      (r.value.results||[]).forEach(pr=>{
+        if(!pr || !pr.provider_id || !pr.logo_path) return;
+        const pri=(pr.display_priorities && typeof pr.display_priorities.JP==='number')
+          ? pr.display_priorities.JP
+          : (typeof pr.display_priority==='number' ? pr.display_priority : 999);
+        const cur=byId[pr.provider_id];
+        if(!cur || pri<cur.pri)
+          byId[pr.provider_id]={ id:pr.provider_id, name:pr.provider_name||'', logo:pr.logo_path, pri:pri };
+      });
+    });
+    const list=Object.keys(byId).map(k=>byId[k])
+      .sort((a,b)=>a.pri-b.pri || a.name.localeCompare(b.name)).slice(0,24);
+    if(list.length){
+      searchProviders=list;
+      try{ storeSet(LS_SEARCH_PROVIDERS, JSON.stringify({ at:Date.now(), list:list })); }catch(e){}
+    }
+  }catch(e){}
+  searchProvidersLoading=false;
+  if(searchMode==='home' && currentView==='search') renderSearchHead();
+}
+function searchFakeHTML(){
+  return '<button type="button" class="searchfake" onclick="enterSearchInput()">'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>'
+    +'<span>作品名・人物名</span></button>';
+}
+function searchKindTabsHTML(){
+  return '<div class="searchkinds kindtabs">'+SEARCH_KINDS.map(k=>
+    '<button type="button" class="tagchip'+(searchKind===k[0]?' on':'')
+    +'" onclick="setSearchKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>';
+}
+function searchHomeHTML(){
+  const cat=(kind,label,icon)=>'<button type="button" class="catrow" onclick="openSearchCategory(\''+kind+'\')">'
+    +icon+'<span>'+label+'</span><span class="catgo">›</span></button>';
+  let h='<div class="searchttl">検索</div>'+searchFakeHTML();
+  h+='<div class="secttl">カテゴリ</div>'
+    +cat('movie','映画','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 5l2.5 4M12 5l2.5 4M17 5l2.5 4"/></svg>')
+    +cat('drama','ドラマ','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5l5 2.5-5 2.5z" fill="currentColor" stroke="none"/></svg>')
+    +cat('anime','アニメ','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>');
+  h+='<div class="secttl">動画配信サービス</div>'
+    +'<div class="svctabs">'
+    +'<button type="button" class="svctab'+(searchSvcTab==='flatrate'?' on':'')+'" onclick="setSearchSvcTab(\'flatrate\')">見放題</button>'
+    +'<button type="button" class="svctab'+(searchSvcTab==='rentbuy'?' on':'')+'" onclick="setSearchSvcTab(\'rentbuy\')">レンタル・購入</button>'
+    +'</div>';
+  if(!getTmdbToken()){
+    h+='<div class="note">TMDb連携で配信サービスのアイコンが出ます</div>';
+  } else if(searchProviders.length){
+    h+='<div class="svcgrid">'+searchProviders.map(pr=>
+      '<button type="button" class="svcbtn" aria-label="'+escA(pr.name)+'で検索" onclick="openSearchProvider('+pr.id+')">'
+      +'<img src="https://image.tmdb.org/t/p/w92'+escA(pr.logo)+'" alt="" loading="lazy">'
+      +'<span class="svcn">'+esc(pr.name)+'</span></button>').join('')+'</div>';
+  } else {
+    h+='<div class="note">読み込み中…</div>';
+    setTimeout(loadSearchProviders, 0);
+  }
+  return h;
+}
 /* v3.9.43 本人「キャストのカード押したらなんか戻ったんだけど」:
    人物詳細を開いても検索欄・種類ボタン・履歴が上に残り、先頭へ
    戻ると一覧に戻ったように見えていた。詳細中は検索ヘッドごと隠し、
@@ -6557,47 +6757,57 @@ function syncSearchHead(){
 }
 function renderSearchHead(){
   const wrap=$('searchhead'); if(!wrap) return;
+  if(searchMode==='home'){ wrap.innerHTML=searchHomeHTML(); return; }
   const q=searchQueryOf();
-  let h='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="'
-    +escA(searchPlaceholder())+'" value="'+escA(q||'')+'" oninput="onSearchQueryInput(this.value)"'
-    +' oncompositionstart="searchComposing=true"'
-    +' oncompositionend="searchComposing=false;renderSearchHeadKeepFocus(this.value)"'
-    +' onkeydown="if(event.key===\'Enter\'&&!searchComposing)doSearchSubmit()">'
-    +'</div>'; /* v3.9.36 本人「検索ボタンいらなくね？」: ボタン撤去、入力で自動検索（Enter・履歴タップの確定は残す） */
-  h+='<div class="searchkinds">'+SEARCH_KINDS.map(k=>
-    '<button type="button" class="tagchip'+(searchKind===k[0]?' on':'')
-    +'" onclick="setSearchKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>';
-  h+=searchFilterBarHTML(); /* v3.9.37 ジャンル・年・国の絞り込み */
-  /* v3.9.29: 履歴は入力欄と分離した入れ物に入れ、表示/非表示はその場で
-     切り替える。入力中に検索欄ごと差し替えるとIME合成（濁点等）が壊れる。 */
-  /* v3.9.44: 履歴は searchHistVisible の時だけ。題名が入っている
-     （結果が出ている）時は出さない。描き直しで勝手に復活はしない
-     （表示状態は検索タブ押下でだけ立つ）。履歴が空なら状態も落とす。 */
-  const hist=(searchHistVisible && !String(q||'').trim()) ? searchHistLoad() : [];
-  if(!hist.length) searchHistVisible=false;
-  if(hist.length){
-    h+='<div id="searchhist">'
-      +'<div class="secttl" style="display:flex;align-items:center">検索履歴'
-      +'<button type="button" class="histdel" style="margin-left:auto" onclick="searchHistClear()">履歴を削除</button></div>'
-      +hist.map((x,i)=>'<button type="button" class="histrow" onclick="searchHistTap('+i+')">'
-        +'<span class="hq">'+esc(x.q)+'</span><span class="hk">'+esc(searchKindLabel(x.kind))+'</span></button>').join('')
-      +'</div>';
+  let h='';
+  if(searchMode==='input'){
+    h+='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="作品名・人物名" value="'
+      +escA(q||'')+'" oninput="onSearchQueryInput(this.value)"'
+      +' oncompositionstart="searchComposing=true"'
+      +' oncompositionend="searchComposing=false;renderSearchHeadKeepFocus(this.value)"'
+      +' onkeydown="if(event.key===\'Enter\'&&!searchComposing)doSearchSubmit()">'
+      +'<button type="button" class="searchcancel" onclick="cancelSearchInput()">キャンセル</button></div>';
+  } else {
+    h+=searchFakeHTML();
   }
+  h+=searchKindTabsHTML();
+  h+=searchFilterBarHTML(); /* v3.9.37 ジャンル・年・国の絞り込み */
+  if(searchProvider && (searchKind==='movie'||searchKind==='drama'||searchKind==='anime')){
+    h+='<div class="provchiprow">'
+      +(searchProvider.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(searchProvider.logo)+'" alt="">':'')
+      +'<span class="pcn">'+esc(searchProvider.name)+'</span>'
+      +'<span class="pcm">'+(searchProvider.mon==='flatrate'?'見放題':'レンタル・購入')+'</span>'
+      +'<button type="button" class="tagchip" onclick="clearSearchProvider()">外す</button></div>';
+  }
+  /* 履歴は入力画面で題名が空の時だけ（入れ物の中身だけ切り替え、
+     入力欄には触れないのでIME合成は壊れない v3.9.29） */
+  h+='<div id="searchhistwrap">'+searchHistHTML()+'</div>';
   wrap.innerHTML=h;
 }
 function setSearchKind(k){
   if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
-  hideSearchHist(); /* v3.9.44 種類を切り替えたら履歴は消す */
-  searchKind=k; searchFilterOpen=null; renderSearch();
-  if((k==='drama'||k==='anime') && !tvQuery.trim() && searchFilterActive()) runTvDiscover();
+  searchKind=k; searchFilterOpen=null;
+  if(k==='directors' || k==='cast') searchProvider=null;
+  renderSearch();
+  if(searchMode==='input'){
+    const inp=$('searchq');
+    if(inp){ try{ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
+  }
+  if((k==='drama'||k==='anime') && !tvQuery.trim() && (searchFilterActive() || searchProvider)) runTvDiscover();
+  if(k==='movie' && !tmdbQuery.trim() && searchProvider) runTmdbDiscover();
 }
 function renderSearch(){
   renderSearchHead();
   syncSearchHead();
   const bodies={ movie:'searchbody-movie', drama:'searchbody-tv', anime:'searchbody-tv',
     directors:'searchbody-directors', cast:'searchbody-cast' };
+  const inDetail=!!(personDetail || castDetail || dirDetail);
+  /* 入力画面で題名が空の間は履歴だけ（映画/ドラマ/アニメ）。
+     監督/キャストは登録一覧も下に出す。 */
+  const hideBody=!inDetail && searchMode==='input' && !String(searchQueryOf()||'').trim()
+    && (searchKind==='movie'||searchKind==='drama'||searchKind==='anime');
   Object.keys(bodies).forEach(k=>{
-    const el=$(bodies[k]); if(el) el.style.display = (k===searchKind)?'':'none';
+    const el=$(bodies[k]); if(el) el.style.display = (k===searchKind && !hideBody)?'':'none';
   });
   /* 本体側の旧検索欄は隠す（上の検索欄が全部を駆動する） */
   ['searchbody-movie','searchbody-directors','searchbody-cast'].forEach(id=>{
@@ -6615,7 +6825,7 @@ function renderSearch(){
 }
 let searchHistTimer=null;
 function onSearchQueryInput(v){
-  hideSearchHist();
+  if(v.trim()) hideSearchHist();
   if(searchKind==='movie'){ onTmdbQueryInput(v); onCatalogQuery(v); }
   else if(searchKind==='drama'||searchKind==='anime') onTvQueryInput(v);
   else onPersonQueryInput(searchKind, v);
@@ -6625,15 +6835,19 @@ function onSearchQueryInput(v){
 }
 let searchComposing=false;
 function renderSearchHeadKeepFocus(v){
-  /* v3.9.29 本人「入力欄で『ば』が打てない」: 旧実装は1文字目で履歴を
-     消すため検索欄ごと innerHTML 差し替え＋再フォーカスしており、IME合成
-     中の入力欄が消えて濁点（は＋゛→ば）の合成が壊れていた。履歴の
-     入れ物の表示だけをその場で切り替え、入力欄には触れない。
-     合成中は切り替え自体も compositionend まで遅らせる。 */
-  /* 入力したら履歴は消す（入力欄自体には触れないのでIME合成は
-     壊れない）。入力を消して空に戻しても履歴は再表示しない。
-     再表示は検索タブを押した時だけ（v3.9.44）。 */
-  if(v.trim()) hideSearchHist();
+  /* v3.9.29 本人「入力欄で『ば』が打てない」: 入力中に検索欄ごと
+     差し替えるとIME合成が壊れる。履歴の入れ物の中身だけをその場で
+     切り替え、入力欄には触れない。題名が入れば履歴は消え、消して
+     空に戻れば入力画面の履歴が戻る（Filmarks形 v3.9.47）。 */
+  if(searchComposing) return;
+  syncSearchHistInline();
+  /* 入力画面で題名の有無が変わったら本体の表示/非表示も合わせる */
+  if(searchMode==='input' && (searchKind==='movie'||searchKind==='drama'||searchKind==='anime')){
+    const bodies={ movie:'searchbody-movie', drama:'searchbody-tv', anime:'searchbody-tv' };
+    const el=$(bodies[searchKind]);
+    if(el) el.style.display = String(v||'').trim() ? '' : 'none';
+    if(searchKind==='movie' && String(v||'').trim()) renderLibrary();
+  }
 }
 function doSearchSubmit(){
   hideSearchHist();
@@ -6729,7 +6943,7 @@ async function runTvDiscover(){
       if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
     });});
     tvResults=out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
-    tvMsg=tvResults.length ? tvResults.length+'件を表示中' : '見つかりませんでした';
+    tvMsg=tvResults.length ? (searchProvider ? searchProvider.name+'で観られる作品 ' : '')+tvResults.length+'件を表示中' : '見つかりませんでした';
   }catch(e){
     if(seq!==tvSeq) return;
     tvResults=[]; tvMsg=(e && e.message) ? e.message : String(e);
@@ -6742,7 +6956,7 @@ function renderTvBody(){
   let h='';
   if(!getTmdbToken()){
     h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
-  } else if(tvQuery.trim() || searchFilterActive()){
+  } else if(tvQuery.trim() || searchFilterActive() || searchProvider || searchMode==='browse'){
     if(tvMsg) h+='<div class="note">'+esc(tvMsg)+'</div>';
     if(tvResults.length) h+=modeBarHTML()+gridHTML(tvResults.map(tvCardHTML).join(''));
   } else {
@@ -6770,8 +6984,8 @@ function openTvDetail(i){
 /* ================= navigation (pill nav + slide views) ================= */
 const NAV_VIEWS=['rec','search','records'];
 /* v3.9.46 本人「デフォルトトップは検索にして」: 開いた時の最初の画面は
-   検索。履歴は初期状態では出ない（searchHistVisible=false、検索タブを
-   押した時だけ出す v3.9.44 の形のまま）。 */
+   検索。トップはFilmarks形の検索画面で、履歴は検索欄を押した
+   入力画面でだけ出る（v3.9.47）。 */
 let currentView='search';
 let viewAnimTimer=null;
 const reducedMotion=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -6795,15 +7009,13 @@ function showView(name, fromTab){
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
-  /* v3.9.44 履歴は検索タブを押した時だけ出す。開いた時・他の画面から
-     戻った時（fromTabでない遷移）・題名が入って結果が出ている時・
-     人物詳細中は出さない。検索画面で履歴が出ている時に検索タブを
-     もう一度押したら消す。 */
-  const wantHist=(name==='search' && fromTab===true
-    && !String(searchQueryOf()||'').trim()
-    && !(personDetail || castDetail || dirDetail));
-  searchHistVisible = wantHist && !(prev==='search' && searchHistVisible);
-  if(searchHistVisible) searchHistShownAt=Date.now();
+  /* v3.9.47 Filmarks形: 検索タブを押したら検索トップ（home）に戻る。
+     履歴はトップには出ず、検索欄を押した入力画面でだけ出る。 */
+  if(name==='search' && fromTab===true){
+    searchMode='home'; searchProvider=null; searchFilterOpen=null;
+    searchKind='movie';
+    personDetail=null; castDetail=null; dirDetail=null; personSortOpen=false;
+  }
   if(name!=='rec') sphereStop();
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
@@ -7154,7 +7366,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.46';
+const APP_VERSION='3.9.47';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
