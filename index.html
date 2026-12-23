@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.51">
+<meta name="app-version" content="3.9.52">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -702,6 +702,46 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .dsimrow figure.work figcaption{ padding:0; } /* v3.9.17 帯はカード幅いっぱい（他のカードと同じ面） */
 .dsimrow .fmband{ margin:0; width:100%; }
 .daxis{ margin-top:12px; }
+/* v3.9.52 本人「TikTokみたいな予告編を見れるピルタブ作って、
+   おすすめと検索の間に」: 縦スライドで1本ずつ予告編が自動再生される
+   フィード。動画は切らず16:9全体を中央に置き、背景はポスター。
+   最初は無音（他アプリの音楽を止めない）、音ボタンで音を出す。 */
+body:has(#v-trailer.on){ display:flex; flex-direction:column; height:calc(var(--wallh,100dvh) + 1px); padding-bottom:0; overscroll-behavior:none; }
+body:has(#v-trailer.on) header{ flex:none; }
+body:has(#v-trailer.on) main{ flex:1 1 auto; min-height:0; width:100%; max-width:none; display:flex; flex-direction:column; padding:0; }
+body:has(#v-trailer.on) #v-trailer{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+.trailerfeed{ flex:1 1 auto; min-height:300px; overflow-y:auto; overflow-x:hidden;
+  scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  background:#000; margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior:contain; }
+.trailerfeed::-webkit-scrollbar{ display:none; }
+.trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
+  overflow:hidden; background:#000; color:#fff; }
+.trailerslide .trbg{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  opacity:.32; filter:blur(2px) brightness(.7); }
+.trailerslide .trvideo{ position:absolute; left:0; right:0; top:42%; transform:translateY(-50%);
+  width:100%; aspect-ratio:16/9; background:#000; }
+.trailerslide .trvideo iframe{ width:100%; height:100%; border:0; display:block; background:#000; }
+.trailerslide .trposter{ position:absolute; left:50%; top:42%; transform:translate(-50%,-50%);
+  height:min(52%,420px); aspect-ratio:2/3; object-fit:cover; }
+.trmeta{ position:absolute; left:14px; right:76px; bottom:16px; z-index:3; text-shadow:0 1px 8px rgba(0,0,0,.9); }
+.trmeta .trttl{ font-size:1.25em; font-weight:800; line-height:1.3; }
+.trmeta .trsub{ font-size:12.5px; opacity:.85; margin-top:3px; }
+.trmeta .trov{ font-size:13px; line-height:1.55; margin-top:7px; display:-webkit-box;
+  -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.trrail{ position:absolute; right:10px; bottom:16px; z-index:3; display:flex; flex-direction:column; gap:14px; }
+.trrail button{ width:52px; min-height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
+  background:rgba(20,20,20,.62); color:#fff; font:inherit; font-size:10.5px; font-weight:700;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.trrail button svg{ width:21px; height:21px; }
+.trrail button.on{ background:#D99A16; color:#190A05; border-color:#D99A16; }
+.trsound{ position:absolute; top:12px; right:12px; z-index:3; min-height:34px; padding:4px 12px;
+  border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(20,20,20,.62);
+  color:#fff; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.trailerempty{ padding:28px 18px; color:var(--tx); }
 /* ================================================================
    win95 層（33RPM v3.364 body.win95 の移植。セレクタは Cinelabo の
    部品名に差し替え、寸法・色・ベベルは正本通り）
@@ -1052,6 +1092,8 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
     <section class="view" id="v-rec"><div id="recwrap"></div></section>
 
     <!-- 検索（映画／ドラマ／アニメ／監督／キャスト統合） -->
+    <section class="view" id="v-trailer"><div id="trailerwrap"></div></section>
+
     <section class="view on" id="v-search">
       <div id="searchhead"></div>
       <div id="searchbody-movie"><div id="inputwrap"></div><div id="librarywrap"></div></div>
@@ -1069,6 +1111,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
 
   <nav id="nav"><div id="navind"></div>
     <button data-v="rec" onclick="showView('rec')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>おすすめ</span></button>
+    <button data-v="trailer" onclick="showView('trailer')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/></svg><span>予告</span></button>
     <button data-v="search" class="on" onclick="showView('search',true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
     <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
@@ -1422,7 +1465,7 @@ function posterTap(el){
     tmdbId: tid ? parseInt(tid,10) : null, meta:el.getAttribute('data-meta')||'' });
 }
 function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/') : url; }
-function closeLightbox(){ const lb=$('lightbox'); if(lb) lb.classList.remove('open'); LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} }
+function closeLightbox(){ const lb=$('lightbox'); if(lb) lb.classList.remove('open'); LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent(); }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・キャスト／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
@@ -3668,18 +3711,32 @@ function sphereDraw(){
   }
   const q=lens.q;
   if(!sphereDrawGL(cv,w,h,L,lens,q)) sphereDrawFallback(cv,w,h,L,lens,q);
-  /* タイトル追従: 中心ポスター（参照座標のセル、50ms安定判定、収縮中は維持） */
+  /* タイトル追従: 中心ポスター（参照座標のセル、収縮中は維持）。
+     本人2026-12-23 22:11「転がってる時映画の名前が出ないけど、
+     いつでも映画表示するようにして、どんなに速くても」: 以前は
+     50ms安定判定があり、速く転がると候補が次々に変わって名前が
+     一度も更新されなかった。判定を廃止し、中心が変わった瞬間に
+     その映画の名前を出す。重い付随処理（高解像度・画像優先）だけ
+     間引き、止まった時に最終中心へ必ず効かせる。 */
   let cand;
   if(lens.target===0 && q>0.02 && SPH.center>=0) cand=SPH.center;
   else{ const src=sphereSrcCenter(w,h); cand=sphereItemAt(L,src.x,src.y); }
+  const rollingNow=!!(SPH.vel && SPH.vel.active);
   if(cand>=0 && cand!==SPH.center){
+    SPH.center=cand; SPH.centerCand=-1; sphereUpdateHead();
     const now=Date.now();
-    if(SPH.centerCand!==cand){ SPH.centerCand=cand; SPH.centerSince=now; }
-    else if(SPH.center<0 || now-SPH.centerSince>=50){
-      SPH.center=cand; SPH.centerCand=-1; sphereUpdateHead();
+    if(!rollingNow || now-(SPH.centerFxAt||0)>=150){
+      SPH.centerFxAt=now; SPH.centerFx=cand;
       sphereLoadHi(cand); spherePrioritizeImgs(); sphereBumpPosters();
     }
-  } else SPH.centerCand=-1;
+  } else {
+    SPH.centerCand=-1;
+    if(cand>=0 && cand===SPH.center && SPH.centerFx!==cand && !rollingNow){
+      SPH.centerFx=cand; SPH.centerFxAt=Date.now();
+      sphereUpdateHead();
+      sphereLoadHi(cand); spherePrioritizeImgs(); sphereBumpPosters();
+    }
+  }
 }
 /* v3.9.34 本人「こういうの邦題ないの？」: 壁の題名が原題のまま（読めない
    文字のこともある）出ていた。中心に来た作品だけ、TMDb alternative_titles の
@@ -3714,7 +3771,9 @@ function sphereUpdateHead(){
   const t=$('spheretitle'), g=$('spheregenres'), ring=$('spherering');
   if(!t) return;
   if(!it){ t.textContent=''; if(g) g.innerHTML=''; if(ring) ring.classList.add('off'); return; }
-  sphereFixTitle(it);
+  /* 速く転がっている間は邦題の取り直し（通信）をしない。名前自体は
+     その場で出し、止まった時の再表示で邦題に直す */
+  if(!(SPH.vel && SPH.vel.active && Math.hypot(SPH.vel.x,SPH.vel.y)>400)) sphereFixTitle(it);
   t.innerHTML=esc(it.title)+(it.year?'<span class="syr">('+it.year+')</span>':'');
   if(g) g.innerHTML=(it.genres||[]).slice(0,3).map(x=>'<span>'+esc(x)+'</span>').join('');
   if(ring){
@@ -6039,6 +6098,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.52', d:'2026年12月23日', notes:[
+    'おすすめと検索の間に「予告」タブを作った。TikTokみたいに縦にスライドすると、今公開中・公開予定・人気・高評価の映画の予告編が1本ずつ自動で流れる。最初は無音で、音ボタンで音が出る。右のボタンで観たい・観た・詳細へ行ける。下へ行くほど続きを読み足す',
+    '壁で転がっている間も、どんなに速くても中心の映画の名前を常に出すようにした',
+  ]},
   { v:'3.9.51', d:'2026年12月23日', notes:[
     '検索トップの公開予定を、今公開中の下に積む形から、横にスライドしたら出る形にした。上の「今公開中／公開予定」の見出しが今いるページを示し、見出しを押してもスライドする',
     '壁の慣性を長くした。ビリヤードみたいに最初は強めに走り出して、だんだん遅くなりながら長く転がる。壁の端で跳ね返っても速度はあまり落ちない。転がっている間は球を今の半分くらいに小さくし、止まったら大きくせり出す',
@@ -6946,8 +7009,218 @@ function openTvDetail(i){
     overview:m.overview||'', vote:m.vote_average });
 }
 
+
+/* ================= 予告フィード（TikTok形、v3.9.52） =================
+   本人「TikTokみたいな予告編を見れるピルタブ作って、おすすめと
+   検索の間に」。縦スライドで1本ずつ、今いる1本だけ自動再生する
+   （最初は無音で他アプリの音楽を止めない。音ボタンで音を出す）。
+   候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
+   除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
+const TR={ items:[], queue:[], idx:0, loading:false, started:false,
+  muted:true, observer:null, seq:0, msg:'' };
+function trailerPickKey(vids){
+  const list=(vids||[]).filter(v=>v.site==='YouTube' && v.key);
+  const tr=list.filter(v=>v.type==='Trailer').sort((a,b)=>(b.official?1:0)-(a.official?1:0))[0]
+    || list.filter(v=>v.type==='Teaser')[0] || list[0];
+  return tr?tr.key:null;
+}
+async function trailerFetchKey(id){
+  try{
+    const j=await tmdbFetch('/movie/'+id+'/videos?language=ja-JP');
+    const k=trailerPickKey(j&&j.results);
+    if(k) return k;
+  }catch(e){}
+  try{
+    const j=await tmdbFetch('/movie/'+id+'/videos?language=en-US');
+    return trailerPickKey(j&&j.results);
+  }catch(e){ return null; }
+}
+function renderTrailer(){
+  const wrap=$('trailerwrap'); if(!wrap) return;
+  if(!getTmdbToken()){
+    wrap.innerHTML='<div class="trailerempty"><div class="note">予告編を見るにはTMDb連携がいるよ。</div>'
+      +'<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div></div>';
+    return;
+  }
+  if(TR.items.length && wrap.querySelector('.trailerfeed')){ trailerSyncCurrent(); return; }
+  if(!TR.items.length){
+    wrap.innerHTML='<div class="trailerempty"><div class="note">'+esc(TR.msg||'予告編を読み込み中…')+'</div></div>';
+    if(!TR.started){ TR.started=true; loadTrailerFeed(); }
+    return;
+  }
+  wrap.innerHTML='<div class="trailerfeed" id="trailerfeed" onscroll="onTrailerScroll(this)">'
+    +TR.items.map((m,i)=>trailerSlideHTML(m,i)).join('')+'</div>';
+  trailerWireObserver();
+  const feed=$('trailerfeed');
+  if(feed && TR.idx>0) feed.scrollTop=TR.idx*feed.clientHeight;
+  trailerSyncCurrent();
+}
+function trailerSlideHTML(m,i){
+  const title=m.title||m.original_title||'';
+  const year=m.release_date?m.release_date.slice(0,4):'';
+  const genres=(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean).slice(0,3).join('・');
+  const lib=filmByTmdbId(m.id);
+  const watched=lib&&lib.status==='watched', want=lib&&lib.status==='want';
+  const poster=m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null;
+  return '<section class="trailerslide" data-tri="'+i+'">'
+    +(poster?'<img class="trbg" src="'+poster+'" alt="">':'')
+    +'<div class="trvideo" id="trvideo-'+i+'">'
+    +(poster?'<img class="trposter" src="'+poster+'" alt="">':'')+'</div>'
+    +'<button type="button" class="trsound" onclick="toggleTrailerSound()">'+(TR.muted?'音を出す':'音を消す')+'</button>'
+    +'<div class="trmeta"><div class="trttl">'+esc(title)+'</div>'
+    +'<div class="trsub">'+esc([year,genres,(typeof m.vote_average==='number'&&m.vote_average>0)?'★'+(m.vote_average/2).toFixed(1):''].filter(Boolean).join('　'))+'</div>'
+    +(m.overview?'<div class="trov">'+esc(m.overview)+'</div>':'')+'</div>'
+    +'<div class="trrail">'
+    +'<button type="button" class="'+(want?'on':'')+'" onclick="trailerToggle('+i+',\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
+    +'<button type="button" class="'+(watched?'on':'')+'" onclick="trailerToggle('+i+',\'watched\')">'+FM_EYE+'<span>観た</span></button>'
+    +'<button type="button" onclick="trailerOpenDetail('+i+')"><span style="font-size:17px;line-height:1">›</span><span>詳細</span></button>'
+    +'</div></section>';
+}
+async function loadTrailerFeed(){
+  if(TR.loading) return;
+  TR.loading=true;
+  const seq=++TR.seq;
+  try{
+    const paths=['/movie/now_playing?language=ja-JP&region=JP&page=1',
+      '/movie/upcoming?language=ja-JP&region=JP&page=1',
+      '/movie/popular?language=ja-JP&region=JP&page=1',
+      '/movie/top_rated?language=ja-JP&region=JP&page=1',
+      '/movie/popular?language=ja-JP&region=JP&page=2',
+      '/movie/top_rated?language=ja-JP&region=JP&page=2'];
+    const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p)));
+    if(seq!==TR.seq) return;
+    const lists=settled.filter(r=>r.status==='fulfilled').map(r=>r.value.results||[]);
+    const seen={}, queue=[];
+    /* 源を順に混ぜて、公開中ばかり・名作ばかりにならないようにする */
+    for(let i=0;i<20;i++) for(const list of lists){
+      const m=list[i];
+      if(!m || !m.id || seen[m.id]) continue;
+      seen[m.id]=1;
+      const lib=filmByTmdbId(m.id);
+      if(lib && lib.status==='watched') continue;
+      queue.push(m);
+    }
+    TR.queue=queue;
+    await loadTrailerBatch(10);
+    if(!TR.items.length) TR.msg='予告編が見つかりませんでした';
+  }catch(e){
+    TR.msg=(e&&e.message)?e.message:String(e);
+  }
+  TR.loading=false;
+  if(currentView==='trailer') renderTrailer();
+}
+async function loadTrailerBatch(n){
+  if(!TR.queue.length) return;
+  const batch=TR.queue.splice(0,n);
+  const keys=await Promise.all(batch.map(m=>trailerFetchKey(m.id)));
+  const feed=$('trailerfeed');
+  batch.forEach((m,j)=>{
+    if(!keys[j]) return;
+    m._trailerKey=keys[j];
+    const i=TR.items.length;
+    TR.items.push(m);
+    if(feed) feed.insertAdjacentHTML('beforeend', trailerSlideHTML(m,i));
+  });
+  if(feed) trailerWireObserver();
+}
+function trailerWireObserver(){
+  const feed=$('trailerfeed'); if(!feed) return;
+  if(TR.observer) TR.observer.disconnect();
+  if(typeof IntersectionObserver!=='function') return;
+  TR.observer=new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting && en.intersectionRatio>=0.6)
+        setTrailerCurrent(Number(en.target.dataset.tri)||0);
+    });
+  },{ root:feed, threshold:[0.6] });
+  feed.querySelectorAll('.trailerslide').forEach(el=>TR.observer.observe(el));
+}
+function onTrailerScroll(el){
+  if(!el || !el.clientHeight) return;
+  const i=Math.max(0,Math.min(TR.items.length-1,Math.round(el.scrollTop/el.clientHeight)));
+  if(i!==TR.idx) setTrailerCurrent(i);
+}
+function setTrailerCurrent(i){
+  if(i<0 || i>=TR.items.length) return;
+  TR.idx=i;
+  trailerSyncCurrent();
+  if(i>=TR.items.length-3 && TR.queue.length && !TR.loading){
+    TR.loading=true;
+    loadTrailerBatch(10).then(()=>{ TR.loading=false; });
+  }
+}
+function trailerSyncCurrent(){
+  TR.items.forEach((m,i)=>{
+    const slot=$('trvideo-'+i); if(!slot) return;
+    if(i===TR.idx && currentView==='trailer'){
+      if(!slot.querySelector('iframe')) slot.innerHTML=trailerIframeHTML(m);
+    } else if(slot.querySelector('iframe')){
+      slot.innerHTML=m.poster_path
+        ? '<img class="trposter" src="https://image.tmdb.org/t/p/w342'+m.poster_path+'" alt="">' : '';
+    }
+  });
+  document.querySelectorAll('.trsound').forEach(b=>{ b.textContent=TR.muted?'音を出す':'音を消す'; });
+}
+function trailerIframeHTML(m){
+  return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
+    +'?autoplay=1&mute='+(TR.muted?1:0)+'&playsinline=1&rel=0&controls=0&loop=1&playlist='
+    +encodeURIComponent(m._trailerKey)+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+}
+function toggleTrailerSound(){
+  TR.muted=!TR.muted;
+  try{ if(navigator.audioSession) navigator.audioSession.type=TR.muted?'ambient':'playback'; }catch(e){}
+  const slot=$('trvideo-'+TR.idx), m=TR.items[TR.idx];
+  if(slot && m) slot.innerHTML=trailerIframeHTML(m);
+  document.querySelectorAll('.trsound').forEach(b=>{ b.textContent=TR.muted?'音を出す':'音を消す'; });
+}
+function trailerStop(){
+  TR.items.forEach((m,i)=>{
+    const slot=$('trvideo-'+i);
+    if(slot && slot.querySelector('iframe'))
+      slot.innerHTML=m.poster_path
+        ? '<img class="trposter" src="https://image.tmdb.org/t/p/w342'+m.poster_path+'" alt="">' : '';
+  });
+  try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) trailerStop();
+  else if(currentView==='trailer') trailerSyncCurrent();
+});
+function trailerToggle(i,status){
+  const m=TR.items[i]; if(!m) return;
+  let lib=filmByTmdbId(m.id);
+  if(lib){
+    lib.status=(lib.status===status)?'none':status;
+  } else {
+    lib={ id:genId(), catalogKey:null, tmdbId:m.id, title:m.title||'',
+      titleOrig:m.original_title||'',
+      year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+      director:'', runtime:null,
+      poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
+      mediaType:'movie', status:status, rating:null, memo:null, watchedDate:null };
+    DB.films.push(lib);
+  }
+  touch();
+  const slide=document.querySelector('.trailerslide[data-tri="'+i+'"]');
+  if(slide){
+    const btns=slide.querySelectorAll('.trrail button');
+    if(btns[0]) btns[0].classList.toggle('on',lib.status==='want');
+    if(btns[1]) btns[1].classList.toggle('on',lib.status==='watched');
+  }
+}
+function trailerOpenDetail(i){
+  const m=TR.items[i]; if(!m) return;
+  trailerStop(); /* 詳細の裏で予告が鳴り続けない。閉じたら再開 */
+  openFilmDetail({ kind:'trailer', tmdbId:m.id, title:m.title||'',
+    titleOrig:m.original_title||'',
+    year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+    genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
+    poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
+    overview:m.overview||'', vote:m.vote_average });
+}
+
 /* ================= navigation (pill nav + slide views) ================= */
-const NAV_VIEWS=['rec','search','records'];
+const NAV_VIEWS=['rec','trailer','search','records'];
 /* v3.9.46 本人「デフォルトトップは検索にして」: 開いた時の最初の画面は
    検索。トップはFilmarks形の検索画面で、履歴は検索欄を押した
    入力画面でだけ出る（v3.9.47）。 */
@@ -6956,6 +7229,7 @@ let viewAnimTimer=null;
 const reducedMotion=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function renderView(name){
   if(name==='rec'){ renderRec(); }
+  if(name==='trailer') renderTrailer();
   if(name==='search') renderSearch();
   if(name==='records') renderRecords();
   if(name==='set') renderSettings();
@@ -6983,6 +7257,7 @@ function showView(name, fromTab){
     personDetail=null; castDetail=null; dirDetail=null; personSortOpen=false;
   }
   if(name!=='rec') sphereStop();
+  if(name!=='trailer') trailerStop();
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===name));
@@ -7334,7 +7609,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.51';
+const APP_VERSION='3.9.52';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
