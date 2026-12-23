@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.31">
+<meta name="app-version" content="3.9.32">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1126,7 +1126,8 @@ function normalizeFilm(f){
   return {
     id: f.id || genId(),
     catalogKey: f.catalogKey || null,
-    tmdbId: (typeof f.tmdbId==='number') ? f.tmdbId : null,
+    tmdbId: (typeof f.tmdbId==='number') ? f.tmdbId
+      : ((f.catalogKey && CATALOG_BY_KEY[f.catalogKey]) ? (CATALOG_BY_KEY[f.catalogKey].tmdbId||null) : null),
     title: f.title || '',
     titleOrig: f.titleOrig || '',
     year: (typeof f.year==='number') ? f.year : null,
@@ -1146,7 +1147,82 @@ function normalizeFan(f){
     tmdbId:(typeof f.tmdbId==='number')?f.tmdbId:null,
     profile:(typeof f.profile==='string'&&f.profile)?f.profile:null };
 }
+
+/* v3.9.32 本人「記録に同じ作品が二つある。Blue VelvetとCUREが重複。
+   他の映画もそうして。全作品の重複を統合する」「見たに入れたのに、
+   なにもチェック入ってない同じ映画が出てきた」:
+   根本原因はカタログ登録分が catalogKey だけで tmdbId=null だったこと。
+   TMDb側の照合（帯のチェック・登録済み判定・追加）が tmdbId しか見ず、
+   登録済みが未登録として再び出て、二重登録されていた。
+   対策: (1) normalizeFilm で catalogKey から tmdbId を補う。
+   (2) 全作品を同一性（TMDb番号＋媒体／カタログキー／題名＋年）で統合。
+   (3) 照合は全部 filmByTmdbId（実効TMDb番号）経由にする。 */
+let dedupeRemoved=0;
+function effectiveTmdbId(f){
+  if(!f) return null;
+  if(typeof f.tmdbId==='number') return f.tmdbId;
+  if(f.catalogKey && CATALOG_BY_KEY[f.catalogKey]) return CATALOG_BY_KEY[f.catalogKey].tmdbId || null;
+  return null;
+}
+function filmByTmdbId(id){
+  if(typeof id!=='number') return null;
+  return DB.films.find(f=>effectiveTmdbId(f)===id) || null;
+}
+function dedupeKeyOf(f){
+  const id=effectiveTmdbId(f);
+  if(id) return ((f.mediaType==='tv'||f.mediaType==='anime')?'tv:':'movie:')+id;
+  if(f.catalogKey) return 'cat:'+f.catalogKey;
+  const t=String(f.titleOrig||f.title||'').toLowerCase().replace(/[\s　・:：\-—_.,'’"「」『』]/g,'');
+  if(t && f.year) return 'ty:'+t+':'+f.year;
+  return null;
+}
+function mergeFilmInto(a,b){
+  const rank={watched:2,want:1,none:0};
+  if((rank[b.status]||0)>(rank[a.status]||0)) a.status=b.status;
+  if(!a.catalogKey && b.catalogKey) a.catalogKey=b.catalogKey;
+  if(typeof a.tmdbId!=='number' && typeof b.tmdbId==='number') a.tmdbId=b.tmdbId;
+  if(!a.title && b.title) a.title=b.title;
+  if(!a.titleOrig && b.titleOrig) a.titleOrig=b.titleOrig;
+  if(!a.year && b.year) a.year=b.year;
+  if(!a.director && b.director) a.director=b.director;
+  if(typeof a.runtime!=='number' && typeof b.runtime==='number') a.runtime=b.runtime;
+  if(!a.poster && b.poster) a.poster=b.poster;
+  if(typeof a.rating!=='number' && typeof b.rating==='number') a.rating=b.rating;
+  if(b.memo && b.memo!==a.memo) a.memo=a.memo ? (a.memo+'\n'+b.memo) : b.memo;
+  if(!a.watchedDate && b.watchedDate) a.watchedDate=b.watchedDate;
+  if((!a.mediaType||a.mediaType==='movie') && b.mediaType && b.mediaType!=='movie'
+     && !a.catalogKey) a.mediaType=b.mediaType;
+  return a;
+}
+function dedupeKeysOf(f){
+  const keys=[];
+  const id=effectiveTmdbId(f);
+  if(id) keys.push(((f.mediaType==='tv'||f.mediaType==='anime')?'tv:':'movie:')+id);
+  if(f.catalogKey) keys.push('cat:'+f.catalogKey);
+  const t=String(f.titleOrig||f.title||'').toLowerCase().replace(/[\s　・:：\-—_.,'’"「」『』]/g,'');
+  if(t && f.year) keys.push('ty:'+t+':'+f.year);
+  const t2=String(f.title||'').toLowerCase().replace(/[\s　・:：\-—_.,'’"「」『』]/g,'');
+  if(t2 && f.year && t2!==t) keys.push('ty:'+t2+':'+f.year);
+  return keys;
+}
+function dedupeFilms(films){
+  const byKey={}, out=[];
+  films.forEach(f=>{
+    const keys=dedupeKeysOf(f);
+    let hit=null;
+    for(const k of keys){ if(byKey[k]){ hit=byKey[k]; break; } }
+    if(hit){
+      mergeFilmInto(hit, f); dedupeRemoved++;
+      dedupeKeysOf(hit).concat(keys).forEach(k=>{ if(!byKey[k]) byKey[k]=hit; });
+      return;
+    }
+    out.push(f);
+    keys.forEach(k=>{ byKey[k]=f; });
+  });
+  return out;
+}
 function normalizeData(d){
+  dedupeRemoved=0;
   if(!d || typeof d!=='object') return null;
   const c=(d.criteria && typeof d.criteria==='object') ? d.criteria : {};
   const t=(c.targets && typeof c.targets==='object') ? c.targets : {};
@@ -1155,7 +1231,7 @@ function normalizeData(d){
   return {
     version: DATA_VERSION,
     updatedAt: (typeof d.updatedAt==='number') ? d.updatedAt : 0,
-    films: Array.isArray(d.films) ? d.films.map(normalizeFilm).filter(Boolean) : [],
+    films: Array.isArray(d.films) ? dedupeFilms(d.films.map(normalizeFilm).filter(Boolean)) : [],
     profileName: (typeof d.profileName==='string') ? d.profileName : '',
     tmdbToken: (typeof d.tmdbToken==='string') ? d.tmdbToken.trim() : '',
     fans: Array.isArray(d.fans) ? d.fans.map(normalizeFan).filter(Boolean) : [],
@@ -1170,7 +1246,7 @@ let DB=null;
 let dataRev=0;
 const renderedRev={};
 function loadLocal(){
-  try{ const raw=storeGet(LS_DATA); if(raw){ const d=normalizeData(JSON.parse(raw)); if(d){ DB=d; return; } } }catch(e){}
+  try{ const raw=storeGet(LS_DATA); if(raw){ const d=normalizeData(JSON.parse(raw)); if(d){ DB=d; if(dedupeRemoved>0){ DB.updatedAt=Date.now(); saveLocal(); scheduleSync(); } return; } } }catch(e){}
   DB=seedData(); saveLocal();
 }
 let lastSaveAt=0; try{ lastSaveAt=parseInt(storeGet('movie.lastSaveAt')||'0',10)||0; }catch(e){}
@@ -1328,7 +1404,7 @@ function detailToggleHTML(ctx){
      v3.9.2 本人「見たとかみたいの位置違くね？」で左ポスター下から移動。 */
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
-    : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
+    : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null));
   const watched=lib && lib.status==='watched', want=lib && lib.status==='want';
   return '<div class="dtoggle">'
     +'<button type="button" class="'+(watched?'on':'')+'" onclick="lbToggleStatus(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
@@ -1340,7 +1416,7 @@ function lbToggleStatus(status){
   const ctx=LB;
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
-    : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
+    : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null));
   if(lib){
     if(lib.status===status){ /* 同じ状態をもう一度押したら解除 */
       lib.status='none'; touch(); renderAll(); renderDetail(); return;
@@ -1382,7 +1458,7 @@ function detailStarsHTML(rating){
 function detailActionsHTML(ctx){
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
-    : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
+    : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null));
   if(lib){
     ctx.libId=lib.id; ctx._rating=(typeof lib.rating==='number')?lib.rating:null;
     return '<div class="dactgrid"><label>自分の評価'+detailStarsHTML(lib.rating)+'</label>'
@@ -1412,7 +1488,7 @@ function lbAdd(status){
   else if(ctx.tmdbId) addTmdbFilmById(ctx, status, rating);
 }
 async function addTvFilm(ctx, status, rating){
-  if(DB.films.some(f=>f.tmdbId===ctx.tmdbId && (f.mediaType||'movie')!=='movie')) return;
+  if(DB.films.some(f=>effectiveTmdbId(f)===ctx.tmdbId && (f.mediaType||'movie')!=='movie')) return;
   DB.films.push({ id:genId(), catalogKey:null, tmdbId:ctx.tmdbId,
     mediaType:ctx.mediaType||'tv', title:ctx.title||'', titleOrig:ctx.titleOrig||'',
     year:ctx.year||null, director:'', runtime:null, poster:ctx.poster||null,
@@ -1420,7 +1496,7 @@ async function addTvFilm(ctx, status, rating){
   touch(); renderAll();
 }
 async function addTmdbFilmById(ctx, status, rating, quiet){
-  if(DB.films.some(f=>f.tmdbId===ctx.tmdbId)) return;
+  if(filmByTmdbId(ctx.tmdbId)) return;
   /* v3.9.28: 監督/上映時間の取得を待たず先に登録する（帯ボタンの反応）。
      取得できたら裏で補うだけ。quiet時は全画面描き直しを遅らせる。 */
   const film={ id:genId(), catalogKey:null, tmdbId:ctx.tmdbId,
@@ -1966,7 +2042,7 @@ function bandLibOf(m){
   if(!m) return null;
   if(m.libId) return filmById(m.libId);
   if(m.catalogKey) return filmByCatalogKey(m.catalogKey);
-  if(m.tmdbId) return DB.films.find(f=>f.tmdbId===m.tmdbId) || null;
+  if(m.tmdbId) return filmByTmdbId(m.tmdbId);
   return null;
 }
 function movieBandHTML(m){
@@ -2219,7 +2295,7 @@ function addCatalogFilm(key, status, rating, quiet){
   const c=CATALOG_BY_KEY[key]; if(!c) return;
   const ex=filmByCatalogKey(key);
   if(ex){ ex.status=status; if(typeof rating==='number') ex.rating=rating; touch(); if(quiet) scheduleRenderAll(); else renderAll(); return; }
-  DB.films.push({ id:genId(), catalogKey:key, tmdbId:null, title:c.title, titleOrig:c.titleOrig, year:c.year, director:c.director, runtime:null, poster:null, status:status, rating:(typeof rating==='number')?rating:null, memo:null, watchedDate:null });
+  DB.films.push({ id:genId(), catalogKey:key, tmdbId:c.tmdbId||null, title:c.title, titleOrig:c.titleOrig, year:c.year, director:c.director, runtime:null, poster:null, status:status, rating:(typeof rating==='number')?rating:null, memo:null, watchedDate:null });
   touch(); if(quiet) scheduleRenderAll(); else renderAll();
 }
 
@@ -2663,6 +2739,7 @@ function sphereApplyGenre(){
   const key=SPH.genre||'all';
   const filtered=(SPH.allItems||[]).filter(it=>sphereItemInGenre(it,key));
   SPH.items=filtered.length ? filtered : (SPH.allItems||[]).slice();
+  SPH.items.forEach((it,i)=>{ it._idx=i; });
   sphereBuildPoints();
   sphereConfirmPosters(SPH.items);
   SPH.items.forEach(it=>sphereImg(it));
@@ -3021,11 +3098,11 @@ function sphereImg(item){
   return null;
 }
 function sphereMarkAtlasDirty(item){
-  const i=SPH.items.indexOf(item);
+  const i=(typeof item._idx==='number' && SPH.items[item._idx]===item) ? item._idx : SPH.items.indexOf(item);
   if(i>=0 && SPH.atlasDirtyQ.indexOf(i)<0) SPH.atlasDirtyQ.push(i);
 }
 function spherePumpImgs(){
-  while(SPH.imgInflight<8 && SPH.imgQueue.length){
+  while(SPH.imgInflight<5 && SPH.imgQueue.length){
     const item=SPH.imgQueue.shift();
     if(item._imgState!=='queued') continue;
     item._imgState='loading'; SPH.imgInflight++;
@@ -3061,7 +3138,7 @@ function spherePrioritizeImgs(){
     near.add(sphereCellItemIndex(L,i,j));
   const front=[], rest=[];
   SPH.imgQueue.forEach(it=>{
-    (near.has(SPH.items.indexOf(it))?front:rest).push(it);
+    (near.has(it._idx)?front:rest).push(it);
   });
   SPH.imgQueue=front.concat(rest);
 }
@@ -3092,8 +3169,11 @@ function sphereFrame(ts){
   const dt=SPH.lastTs ? Math.min(0.05,(ts-SPH.lastTs)/1000) : 0.016;
   SPH.lastTs=ts;
   const anim=sphereLensStep(dt);
+  const wasMoving=!!SPH.moving;
+  SPH.moving=!!(anim || SPH.dragging || SPH.centerCand>=0 || (SPH.roulette && SPH.roulette.active));
   sphereDraw();
-  if(anim || SPH.dragging || SPH.centerCand>=0) SPH.raf=requestAnimationFrame(sphereFrame);
+  if(SPH.moving) SPH.raf=requestAnimationFrame(sphereFrame);
+  else if(wasMoving) SPH.raf=requestAnimationFrame(sphereFrame); /* 止まったら高解像度で1回描き直す */
 }
 function sphereLensStep(dt){
   const L=SPH.lens; if(!L) return false;
@@ -3231,7 +3311,8 @@ function sphereGL(cv){
     '    vec2 pr=prof(t);',
     '    float pq=t+q*(pr.x-t);',
     '    float dq=1.0+q*(pr.y-1.0);',
-    '    t=max(0.0,t-(pq-R)/max(dq,0.05));',
+    '    float err=pq-R; if(abs(err)<0.001) break;',
+    '    t=max(0.0,t-err/max(dq,0.05));',
     '  }',
     '  vec2 prf=prof(t);',
     '  float deriv=1.0+q*(prf.y-1.0);',
@@ -3329,17 +3410,18 @@ function sphereLoadHi(idx){
   img.onerror=()=>{ if(SPH.hiLoading===idx) SPH.hiLoading=-1; };
   img.src=it.poster.replace('/t/p/w185/','/t/p/w342/').replace('/t/p/w92/','/t/p/w342/');
 }
+function sphereDpr(){ return Math.min(SPH.moving?1.25:1.5,window.devicePixelRatio||1); } /* v3.9.32 軽量化: 動いている間だけ画素を落とし、止まったら従来の1.5で描き直す。見た目・動きは同じ */
 function sphereDrawGL(cv,w,h,L,lens,q){
   const st=sphereGL(cv);
   if(!st || st.fail) return false;
   const gl=st.gl;
-  const dpr=Math.min(1.5,window.devicePixelRatio||1); /* 画素数を約44%削減（中心は高解像度タイルで補う） */
+  const dpr=sphereDpr();
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
     cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
   }
   gl.viewport(0,0,cv.width,cv.height);
   /* アトラス更新: 全面再アップロードは初回だけ。以後は変わった
-     スロットだけ、1フレーム最大24枚まで部分更新する */
+     スロットだけ、1フレーム最大10枚まで部分更新する（v3.9.32 軽量化） */
   if(SPH.atlasReset){
     SPH.items.forEach((it,i)=>{
       if(it._atlasDrawnIdx!==i) sphereMarkAtlasDirty(it);
@@ -3362,7 +3444,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
     }
     const tctx=SPH.atlasTmp.getContext('2d');
     let n=0;
-    while(SPH.atlasDirtyQ.length && n<24){
+    while(SPH.atlasDirtyQ.length && n<10){
       const i=SPH.atlasDirtyQ.shift(); n++;
       const it=SPH.items[i]; if(!it) continue;
       sphereAtlasSlot(it,i);
@@ -3407,7 +3489,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
 }
 function sphereDrawFallback(cv,w,h,L,lens,q){
   const ctx=cv.getContext('2d'); if(!ctx) return;
-  const dpr=Math.min(1.5,window.devicePixelRatio||1);
+  const dpr=sphereDpr();
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
     cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
   }
@@ -3500,7 +3582,7 @@ async function sphereAdd(status){
   const it=sphereCenterItem(); if(!it || SPH.adding) return;
   if(it.key){ addCatalogFilm(it.key, status, null); return; }
   if(!it.tmdbId) return;
-  if(DB.films.some(f=>f.tmdbId===it.tmdbId)) return;
+  if(filmByTmdbId(it.tmdbId)) return;
   SPH.adding=true;
   let director='', runtime=null;
   try{
@@ -4003,7 +4085,7 @@ function tmdbRowHTML(m, i){
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : null;
-  const already=DB.films.some(f=>f.tmdbId===m.id);
+  const already=!!filmByTmdbId(m.id);
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openTmdbDetail('+i+')',
     movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
@@ -4378,7 +4460,7 @@ function loadMoreTmdb(){
 
 async function registerTmdb(i, status, ratingArg){
   const m=tmdbResults[i]; if(!m) return;
-  if(DB.films.some(f=>f.tmdbId===m.id)){ alert('すでに登録されています。'); return; }
+  if(filmByTmdbId(m.id)){ alert('すでに登録されています。'); return; }
   const rating=(typeof ratingArg==='number') ? ratingArg : null;
   let director='', runtime=null;
   try{
@@ -4438,7 +4520,7 @@ function provItems(list){
     .filter(x=>x && x.name);
 }
 function provMediaType(tmdbId){
-  const f=DB.films.find(x=>x.tmdbId===tmdbId);
+  const f=filmByTmdbId(tmdbId);
   if(f && (f.mediaType==='tv'||f.mediaType==='anime')) return 'tv';
   if(LB && LB.tmdbId===tmdbId && (LB.mediaType==='tv'||LB.mediaType==='anime')) return 'tv';
   return 'movie';
@@ -4872,7 +4954,7 @@ function personWorkCardHTML(m, i){
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : null;
-  const registered=DB.films.some(f=>f.tmdbId===m.id);
+  const registered=!!filmByTmdbId(m.id);
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openPersonWorkDetail('+i+')',
     movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
@@ -4891,7 +4973,7 @@ function personDetailHTML(kind){
 async function addPersonWork(i, status, rating){
   if(!personDetail) return;
   const m=personDetail.works[i]; if(!m) return;
-  if(DB.films.some(f=>f.tmdbId===m.id)) return;
+  if(filmByTmdbId(m.id)) return;
   let director='', runtime=null;
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
@@ -5091,7 +5173,7 @@ async function loadCastWorks(personId){
 }
 async function addCastWork(i, status, rating){
   const m=castWorks[i]; if(!m) return;
-  if(DB.films.some(f=>f.tmdbId===m.id)) return;
+  if(filmByTmdbId(m.id)) return;
   let director='', runtime=null;
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
@@ -5202,6 +5284,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.32', d:'2026年12月23日', notes:[
+    '記録に同じ作品が二つ出ていたのを直した。全作品の重複を統合し、評価・メモ・鑑賞日は残す形にした。観たに入れた作品が未登録として再び出てくる経路も塞いだ',
+    'アプリを軽くした。特に壁（動いている間の画素・アトラス更新・画像読み込み）と、見えていない画面の描き直し。見た目と動きは変えていない',
+  ]},
   { v:'3.9.31', d:'2026年12月23日', notes:[
     '検索履歴の見出し帯と行をコンパクトにした。全体の寸法感に合わせた',
   ]},
@@ -5866,9 +5952,11 @@ function moveInd(){
   else ind.style.opacity='0'; /* 設定（歯車）表示中はどのタブも選択されていない */
 }
 function renderAll(){
+  /* v3.9.32 軽量化: 見えていない画面まで全部描き直していたのをやめる。
+     他画面は無効化だけして、開いた時に renderView で描く。見た目は同じ。 */
   for(const k in renderedRev) delete renderedRev[k];
-  renderRec(); renderDirectors(); renderCast(); renderLibrary(); renderRecords(); renderTvBody();
-  renderInput(); renderSettings();
+  renderView(currentView);
+  renderRecFloat();
 }
 
 /* ================= pill nav pinning (keeps the floating bar flush on short pages) ================= */
@@ -6149,7 +6237,7 @@ async function syncNow(reason){
         /* 旧方式トークンの移行待ちがあれば、リモート採用で消さない */
         const pending=(!remote.tmdbToken && DB.tmdbToken && getTmdbToken()===DB.tmdbToken
           && !storeGet(LS_TMDB_SYNCED)) ? DB.tmdbToken : '';
-        DB=remote; saveLocal(); reconcileTmdbToken();
+        DB=remote; saveLocal(); reconcileTmdbToken(); if(dedupeRemoved>0) touch();
         if(pending && !DB.tmdbToken){ DB.tmdbToken=pending; touch(); }
         renderAll();
       } else if(DB.updatedAt>(remote?remote.updatedAt:0)){
@@ -6169,7 +6257,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.31';
+const APP_VERSION='3.9.32';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
