@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.33">
+<meta name="app-version" content="3.9.34">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -13,6 +16,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#D99A16">
+<script>/* v3.9.34 本人「すぐにアプデされるようにして欲しい」: 本体が読み終わる前に
+   最新版の確認を始める。先頭4KBだけ取り、版数が新しければ本体側が即取り直す。 */
+window.__updProbe=(function(){try{return fetch(location.pathname+"?cv="+Date.now(),{cache:"no-store",headers:{"Range":"bytes=0-4095"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/name="app-version" content="([0-9.]+)"/);return m?m[1]:null;}).catch(function(){return null;});}catch(e){return Promise.resolve(null);}})();</script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"></noscript>
 <style>
@@ -204,7 +210,7 @@ figure.work select.selin{ max-width:100%; }
    height:calc(100dvh + 1px) から導くので文書は1pxだけスクロール可能に残り、
    固定枠は縮まない。壁上のタッチは canvas の touch-action:none でスクロールに
    ならない（本人の「スクロール不可」はこの形で満たす）。 */
-body:has(#v-rec.on .spherewrap){ display:flex; flex-direction:column; height:calc(100dvh + 1px); padding-bottom:0; overscroll-behavior:none; }
+body:has(#v-rec.on .spherewrap){ display:flex; flex-direction:column; height:calc(var(--wallh,100dvh) + 1px); padding-bottom:0; overscroll-behavior:none; }
 body:has(#v-rec.on .spherewrap) header{ flex:none; }
 /* 高さの受け渡しは%連鎖にしない（v3.9.20 本人「壁画面が真っ白で何も出ない」
    実機v3.9.18: ジャンルバーだけ見えて壁枠が高さ0に潰れた）。mainはflex項目で
@@ -243,7 +249,7 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .sphereactions .btn:disabled{ opacity:.55; }
 /* v3.9.33 本人「ジャンル選択はまとめて欲しい。横スクロールのチップ列ではなく、
    押したらポップアップが出る感じで」: 1個のボタン＋下から出るポップアップに集約 */
-.spheregenrebar{ flex:none; display:flex; align-items:center; gap:6px; padding:6px 2px 4px; }
+.spheregenrebar{ flex:none; display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 2px 4px; }
 .spheregenrebtn{ min-height:34px; padding:5px 12px; font-size:12.5px; }
 .spheregenrebtn .gcount{ opacity:.65; font-size:.85em; margin-left:4px; }
 .spheregenrebtn .gcaret{ margin-left:6px; opacity:.7; }
@@ -454,6 +460,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .recpick .rpwheel::-webkit-scrollbar{ display:none; }
 .recpick .rpwitem{ height:36px; scroll-snap-align:center; display:flex; align-items:center; justify-content:center; font-size:14px; color:rgba(38,50,78,.55); cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recpick .rpwitem.on{ font-size:15px; font-weight:800; color:#8A5E00; }
+.recpick .rpwitem .gcount{ opacity:.55; font-size:.82em; margin-left:6px; font-weight:400; }
 .reclist{ display:flex; flex-direction:column; }
 .rlrow{ display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; border-bottom:1px solid rgba(128,128,128,.25); font:inherit; color:inherit; text-align:left; padding:8px 2px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .rlrow .rlposter{ width:46px; height:69px; aspect-ratio:2/3; flex:none; overflow:hidden; background:rgba(128,128,128,.3); display:flex; align-items:center; justify-content:center; font-size:10px; padding:0; text-align:center; } /* v3.9.12: padding:2pxだと内側42x65で比率がずれる */
@@ -2614,7 +2621,7 @@ function sphereRouletteStep(dt){
   }
   return true;
 }
-const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
+const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yearOpen:null, wantCache:{}, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
@@ -2631,8 +2638,10 @@ const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, fetching:false,
    製作会社・シリーズを作品詳細から取り、判定できないものは分類しない。
    予算・収入0は欠損。優先順位 P>Z>B。P級は露骨なポスターを出さず
    色の板で表示する。 */
+/* v3.9.34 本人「みたいリストもいれて」「名作と傑作も入れる」:
+   観たい=自分の観たいリスト、名作/傑作=TMDb実評価（平均・投票数）判定 */
 const SPH_GENRES=[
-  ['all','すべて'],
+  ['all','すべて'],['want','観たい'],['名作','名作'],['傑作','傑作'],
   ['アクション','アクション'],['アドベンチャー','アドベンチャー'],
   ['アニメーション','アニメーション'],['コメディ','コメディ'],
   ['犯罪','犯罪'],['ドキュメンタリー','ドキュメンタリー'],
@@ -2642,6 +2651,19 @@ const SPH_GENRES=[
   ['SF','SF'],['テレビ映画','テレビ映画'],['スリラー','スリラー'],
   ['戦争','戦争'],['西部劇','西部劇'],
   ['B級','B級'],['Z級','Z級'],['P級','P級']];
+/* v3.9.34 本人「90年代みたいな年代と、1984年みたいな細かい年の両方が
+   欲しい」「年代と細かい年は分けた方がいい」: 年代と年は別ボタン・別ホイール */
+const SPH_DECADES=[['all','すべて'],['d2020','2020年代'],['d2010','2010年代'],
+  ['d2000','2000年代'],['d1990','1990年代'],['d1980','1980年代'],['d1970','1970年代'],
+  ['d1960','1960年代'],['d1950','1950年代'],['d1940','1940年代'],['d1930','1930年代'],
+  ['pre','1920年代以前']];
+const SPH_YEARS=(function(){
+  const out=[['all','すべて']];
+  const nowY=new Date().getFullYear();
+  for(let y=nowY;y>=1900;y--) out.push(['y'+y,y+'年']);
+  return out;
+})();
+const SPH_YEAR_ALL=SPH_DECADES.concat(SPH_YEARS.slice(1));
 const SPH_GENRE_ALIAS={ 'アニメーション':['アニメーション','アニメ'], '恋愛':['恋愛','ロマンス'] };
 const SPH_CLS_EXCLUDE={1218925:1,12493:1,1170608:1}; /* チェンソーマン/天国と地獄/デューンPART3 */
 function sphereClassify(it,d){
@@ -2728,22 +2750,61 @@ function sphereClassify(it,d){
 }
 function sphereItemInGenre(it,key){
   if(!key || key==='all') return true;
+  if(key==='want') return !!it.want;
+  /* 名作・傑作は実データ判定: TMDb平均評価と投票数（傑作は名作の上位） */
+  if(key==='名作') return (it.va||0)>=8.0 && (it.vc||0)>=1000;
+  if(key==='傑作') return (it.va||0)>=8.4 && (it.vc||0)>=3000;
   if(key==='B級'||key==='Z級'||key==='P級') return it.cls===key;
   const names=SPH_GENRE_ALIAS[key]||[key];
   return (it.genres||[]).some(g=>names.indexOf(g)>=0);
 }
+function sphereItemInYear(it,key){
+  if(!key || key==='all') return true;
+  if(!it.year) return false;
+  if(key==='pre') return it.year<1930;
+  if(key[0]==='y') return it.year===parseInt(key.slice(1),10);
+  const d=parseInt(key.slice(1),10);
+  return it.year>=d && it.year<d+10;
+}
+function sphereWantItems(){
+  /* 観たいリスト（自分の記録）だけの壁用。ポスター確定状態はキャッシュで保つ */
+  return DB.films.filter(f=>f.status==='want' && (f.mediaType||'movie')==='movie').map(f=>{
+    const tid=effectiveTmdbId(f);
+    const ck=tid?('t'+tid):('k'+(f.catalogKey||f.id));
+    let it=SPH.wantCache[ck];
+    if(!it){
+      const cat=f.catalogKey?CATALOG_BY_KEY[f.catalogKey]:null;
+      it={ key:f.catalogKey||null, tmdbId:tid, title:f.title||'', titleOrig:f.titleOrig||'',
+        year:f.year||null, director:f.director||'', genres:cat?(cat.genres||[]):[],
+        poster:f.poster||null, score:null, want:true };
+      SPH.wantCache[ck]=it;
+    }
+    return it;
+  });
+}
+function sphereSourceFor(key){ return key==='want' ? sphereWantItems() : (SPH.allItems||[]); }
 function sphereGenreCounts(){
   const counts={};
-  SPH_GENRES.forEach(g=>{ counts[g[0]]=0; });
-  (SPH.allItems||[]).forEach(it=>{
-    SPH_GENRES.forEach(g=>{ if(sphereItemInGenre(it,g[0])) counts[g[0]]++; });
+  SPH_GENRES.forEach(g=>{
+    counts[g[0]]=sphereSourceFor(g[0]).filter(it=>
+      sphereItemInGenre(it,g[0]) && sphereItemInYear(it,SPH.year)).length;
+  });
+  return counts;
+}
+function sphereYearCounts(list){
+  const counts={};
+  const src=sphereSourceFor(SPH.genre||'all');
+  (list||SPH_DECADES).forEach(y=>{
+    counts[y[0]]=src.filter(it=>
+      sphereItemInGenre(it,SPH.genre||'all') && sphereItemInYear(it,y[0])).length;
   });
   return counts;
 }
 function sphereApplyGenre(){
   const key=SPH.genre||'all';
-  const filtered=(SPH.allItems||[]).filter(it=>sphereItemInGenre(it,key));
-  SPH.items=filtered.length ? filtered : (SPH.allItems||[]).slice();
+  const src=sphereSourceFor(key);
+  const filtered=src.filter(it=>sphereItemInGenre(it,key) && sphereItemInYear(it,SPH.year));
+  SPH.items=filtered.length ? filtered : (src.length ? src.slice() : (SPH.allItems||[]).slice());
   SPH.items.forEach((it,i)=>{ it._idx=i; });
   sphereBuildPoints();
   sphereConfirmPosters(SPH.items);
@@ -2753,11 +2814,17 @@ function sphereGenreBar(){
   const bar=$('spheregenrebar'); if(!bar) return;
   const counts=sphereGenreCounts();
   const cur=SPH_GENRES.find(g=>g[0]===(SPH.genre||'all'))||SPH_GENRES[0];
+  const curD=SPH_DECADES.find(y=>y[0]===(SPH.year||'all'));
+  const curY=SPH_YEARS.find(y=>y[0]===(SPH.year||'all'));
   const loading=SPH.fetching && (SPH.allItems||[]).length<50;
   let h='<button type="button" class="tagchip spheregenrebtn" onclick="openWallGenre()">ジャンル：'
     +esc(cur[1])+'<span class="gcount">'+(counts[cur[0]]||0)+'</span>'
     +(loading?'<span class="gcount">読み込み中…</span>':'')
-    +'<span class="gcaret">▾</span></button>';
+    +'<span class="gcaret">▾</span></button>'
+    +'<button type="button" class="tagchip spheregenrebtn" onclick="openWallYear(\'decade\')">年代：'
+    +esc(curD?curD[1]:'すべて')+'<span class="gcaret">▾</span></button>'
+    +'<button type="button" class="tagchip spheregenrebtn" onclick="openWallYear(\'year\')">年：'
+    +esc(curY?curY[1]:'すべて')+'<span class="gcaret">▾</span></button>';
   if(SPH.genreOpen){
     h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallGenre()">'
       +'<div class="recpick"><div class="rpgrab"></div>'
@@ -2768,15 +2835,61 @@ function sphereGenreBar(){
         +'<span class="gcount">'+(counts[g[0]]||0)+'</span></button>').join('')
       +'</div></div></div>';
   }
+  if(SPH.yearOpen){
+    /* v3.9.34 本人「ジャンルの隣に年を変えられるやつも」「これと同じスタイルで」:
+       並び替えと同じホイールピッカー（回転ドラム・中央選択・右上完了） */
+    const ylist=SPH.yearOpen==='year' ? SPH_YEARS : SPH_DECADES;
+    const ycounts=sphereYearCounts(ylist);
+    const sel=yearWheelSel||'all';
+    h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallYear()">'
+      +'<div class="recpick"><div class="rpgrab"></div>'
+      +'<div class="rphead"><h3>'+(SPH.yearOpen==='year'?'年':'年代')+'</h3><button type="button" class="rpdone" onclick="doneWallYear()">完了</button></div>'
+      +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="yearwheel">'
+      +ylist.map(y=>'<div class="rpwitem'+(sel===y[0]?' on':'')+'" data-k="'+y[0]+'" onclick="tapWallYear(\''+y[0]+'\')">'
+        +esc(y[1])+'<span class="gcount">'+(ycounts[y[0]]||0)+'</span></div>').join('')
+      +'</div></div></div></div>';
+  }
   bar.innerHTML=h;
+  if(SPH.yearOpen){
+    const w=$('yearwheel');
+    if(w){
+      const ylist2=SPH.yearOpen==='year' ? SPH_YEARS : SPH_DECADES;
+      const idx=Math.max(0,ylist2.findIndex(y=>y[0]===(yearWheelSel||'all')));
+      w.scrollTop=idx*36;
+      w.addEventListener('scroll',()=>{
+        const i2=Math.max(0,Math.min(ylist2.length-1,Math.round(w.scrollTop/36)));
+        yearWheelSel=ylist2[i2][0];
+        w.querySelectorAll('.rpwitem').forEach(el=>el.classList.toggle('on',el.dataset.k===yearWheelSel));
+      },{passive:true});
+    }
+  }
 }
-function openWallGenre(){ SPH.genreOpen=true; sphereGenreBar(); }
+function openWallGenre(){ SPH.genreOpen=true; SPH.yearOpen=null; sphereGenreBar(); }
 function closeWallGenre(){ SPH.genreOpen=false; sphereGenreBar(); }
 function setWallGenre(key){
   if(!SPH_GENRES.some(g=>g[0]===key)) return;
   sphereRouletteCancel();
   SPH.genre=key; SPH.genreOpen=false;
   if(typeof UI!=='undefined'){ UI.wallGenre=key; saveUI(); }
+  sphereApplyGenre();
+  SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
+  sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+}
+let yearWheelSel=null;
+function openWallYear(kind){
+  SPH.yearOpen=(kind==='year')?'year':'decade'; SPH.genreOpen=false;
+  const list=SPH.yearOpen==='year' ? SPH_YEARS : SPH_DECADES;
+  yearWheelSel=list.some(y=>y[0]===SPH.year) ? SPH.year : 'all';
+  sphereGenreBar();
+}
+function closeWallYear(){ SPH.yearOpen=null; yearWheelSel=null; sphereGenreBar(); }
+function tapWallYear(k){ const w=$('yearwheel'); const list=SPH.yearOpen==='year' ? SPH_YEARS : SPH_DECADES; const i=list.findIndex(y=>y[0]===k); if(w&&i>=0) w.scrollTo({top:i*36,behavior:'smooth'}); }
+function doneWallYear(){
+  const k=yearWheelSel||SPH.year||'all'; yearWheelSel=null;
+  if(!SPH_YEAR_ALL.some(y=>y[0]===k)){ SPH.yearOpen=null; sphereGenreBar(); return; }
+  sphereRouletteCancel();
+  SPH.year=k; SPH.yearOpen=null;
+  if(typeof UI!=='undefined'){ UI.wallYear=k; saveUI(); }
   sphereApplyGenre();
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
   sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
@@ -2991,8 +3104,9 @@ function sphereCellItemIndex(L,i,j){
 function sphereBuild(){
   SPH.allItems=sphereCatalogItems();
   SPH.genre=(typeof UI!=='undefined' && SPH_GENRES.some(g=>g[0]===UI.wallGenre)) ? UI.wallGenre : 'all';
+  SPH.year=(typeof UI!=='undefined' && SPH_YEAR_ALL.some(y=>y[0]===UI.wallYear)) ? UI.wallYear : 'all';
   SPH.builtRev=dataRev;
-  SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false;
+  SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false; SPH.yearOpen=null;
   sphereApplyGenre();
   SPH.items.forEach(it=>sphereImg(it)); /* 確定ポスターを順に読み込む（未確定はプレート） */
   sphereFetchTmdb();
@@ -3033,6 +3147,9 @@ async function sphereFetchTmdbInner(gen){
     reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=200&page='+pg});
   for(let pg=1;pg<=2;pg++)
     reqs.push({url:'/discover/movie?language=ja-JP&sort_by=vote_average.desc&vote_count.gte=1500&page='+pg});
+  /* 名作・傑作の母集団: TMDb高評価リスト（実データ） */
+  for(let pg=1;pg<=3;pg++)
+    reqs.push({url:'/movie/top_rated?language=ja-JP&page='+pg});
   /* ジャンル19種全部が壁で切り替えられるよう、各ジャンル分も取る */
   Object.keys(TMDB_GENRES).forEach(gid=>{
     reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=100&with_genres='+gid+'&page=1'});
@@ -3107,7 +3224,9 @@ async function sphereFetchTmdbInner(gen){
     }
   };
   take(cand.filter(it=>it.clsCand),330); /* B/Z/P候補枠を先に確保 */
-  SPH_GENRES.slice(1,20).forEach(g=>{
+  take(cand.filter(it=>sphereItemInGenre(it,'傑作')),60); /* 傑作枠 */
+  take(cand.filter(it=>sphereItemInGenre(it,'名作')),120); /* 名作枠 */
+  SPH_GENRES.slice(4,23).forEach(g=>{ /* 19ジャンル分（先頭4件はすべて/観たい/名作/傑作） */
     take(cand.filter(it=>sphereItemInGenre(it,g[0])),35);
   });
   take(cand,cap);
@@ -3640,11 +3759,40 @@ function sphereDraw(){
     }
   } else SPH.centerCand=-1;
 }
+/* v3.9.34 本人「こういうの邦題ないの？」: 壁の題名が原題のまま（読めない
+   文字のこともある）出ていた。中心に来た作品だけ、TMDb alternative_titles の
+   日本題→英語題の順で取り直して邦題で出す。結果は端末にキャッシュする。 */
+let sphereTitleCache=null;
+function sphereFixTitle(it){
+  if(!it || !it.tmdbId || it._titleFixed || it._titleFixing) return;
+  if(/[\u3040-\u30ff]/.test(it.title||'')){ it._titleFixed=true; return; } /* かな含み=邦題 */
+  if(!getTmdbToken()) return;
+  if(!sphereTitleCache){
+    try{ sphereTitleCache=JSON.parse(storeGet('movie.titles.v1')||'{}')||{}; }catch(e){ sphereTitleCache={}; }
+  }
+  const cached=sphereTitleCache[it.tmdbId];
+  if(cached){ it.title=cached; it._titleFixed=true; return; }
+  it._titleFixing=true;
+  tmdbFetch('/movie/'+it.tmdbId+'/alternative_titles').then(d=>{
+    const jp=((d&&d.titles)||[]).filter(x=>x.iso_3166_1==='JP' && x.title);
+    if(jp.length) return jp[0].title;
+    return tmdbFetch('/movie/'+it.tmdbId+'?language=en-US').then(e=>e&&e.title);
+  }).then(title=>{
+    it._titleFixing=false; it._titleFixed=true;
+    if(title && title!==it.title){
+      it.title=title;
+      sphereTitleCache[it.tmdbId]=title;
+      try{ storeSet('movie.titles.v1', JSON.stringify(sphereTitleCache)); }catch(e){}
+      if(sphereCenterItem()===it) sphereUpdateHead();
+    }
+  }).catch(()=>{ it._titleFixing=false; });
+}
 function sphereUpdateHead(){
   const it=SPH.center>=0 ? SPH.items[SPH.center] : null;
   const t=$('spheretitle'), g=$('spheregenres'), ring=$('spherering');
   if(!t) return;
   if(!it){ t.textContent=''; if(g) g.innerHTML=''; if(ring) ring.classList.add('off'); return; }
+  sphereFixTitle(it);
   t.innerHTML=esc(it.title)+(it.year?'<span class="syr">('+it.year+')</span>':'');
   if(g) g.innerHTML=(it.genres||[]).slice(0,3).map(x=>'<span>'+esc(x)+'</span>').join('');
   if(ring){
@@ -3684,9 +3832,29 @@ async function sphereAdd(status){
     status:(status==='want'?'want':'watched'), rating:null, memo:null, watchedDate:null });
   touch(); renderAll();
 }
+/* v3.9.34 本人「たまにこうなる」壁の下に大きな余白が出て壁が途中で切れる:
+   100dvh は復帰直後・キーボードを閉じた後などに一時的に小さい値を掴んだまま
+   戻らないことがあり、flex連鎖全体がその高さで固まって下が余白になる。
+   実測した画面高（innerHeight）を --wallh に渡し、復帰・回転・リサイズの
+   たびに取り直して壁を描き直す。 */
+function syncWallHeight(){
+  try{ document.documentElement.style.setProperty('--wallh', window.innerHeight+'px'); }catch(e){}
+  if(currentView==='rec' && recViewMode()==='sphere') sphereDrawSoon();
+}
+window.addEventListener('resize', syncWallHeight);
+window.addEventListener('orientationchange', ()=>setTimeout(syncWallHeight,60));
+if(window.visualViewport) window.visualViewport.addEventListener('resize', syncWallHeight);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(syncWallHeight,60); });
+window.addEventListener('pageshow', ()=>setTimeout(syncWallHeight,60));
 function sphereMount(){
   const cv=$('spherecv'); if(!cv) return;
+  syncWallHeight();
+  if(window.scrollY>1) window.scrollTo(0,0); /* 文書がずれたままだと壁の下が余白になる */
   if(SPH.builtRev!==dataRev) sphereBuild();
+  if(window.ResizeObserver && cv.parentElement && !cv.parentElement._wallRO){
+    cv.parentElement._wallRO=new ResizeObserver(()=>sphereDrawSoon());
+    cv.parentElement._wallRO.observe(cv.parentElement);
+  }
   if(!cv._sphereWired){
     cv._sphereWired=true;
     let drag=null;
@@ -5359,9 +5527,9 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1' };
+const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; if(['all','rated','unrated','memo','dated'].indexOf(UI.recFilter)<0) UI.recFilter='all'; if(typeof UI.recGenre!=='string') UI.recGenre=''; if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; if(['all','rated','unrated','memo','dated'].indexOf(UI.recFilter)<0) UI.recFilter='all'; if(typeof UI.recGenre!=='string') UI.recGenre=''; if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -5386,6 +5554,13 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.34', d:'2026年12月23日', notes:[
+    'すぐにアプデされる形にした。開き直した時・画面に戻った時に毎回最新版を確認し、新しければその場で取り直す。開いたままでも1分ごとに確認する',
+    '壁のジャンル選択に観たい・名作・傑作を入れた。観たいは自分の観たいリストだけの壁、名作はTMDb平均8.0以上・投票1000以上、傑作は平均8.4以上・投票3000以上の実データ判定',
+    'ジャンルボタンの隣に年代と年の選択を分けて置いた。どちらも並び替えと同じホイールピッカーで、90年代みたいな年代と1984年みたいな細かい年の両方で絞れる。ジャンルと組み合わせもできる',
+    '壁の下に大きな余白が出て途中で切れることがあったのを直した。画面の高さを実測して壁に渡し、戻ってきた時も取り直す形にした',
+    '壁で原題のまま出ていた作品は邦題で出すようにした。邦題が無い作品は英語題など読める形にする',
+  ]},
   { v:'3.9.33', d:'2026年12月23日', notes:[
     '壁が真っ黒で重かったのを直した。ポスター確定を中心付近から優先し、キャッシュ保存をまとめ、取得量を減らして、候補が出たらすぐ壁に表示する形にした',
     'ジャンル選択を横スクロールのチップ列から、押すとポップアップが出る形にまとめた',
@@ -6368,7 +6543,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.33';
+const APP_VERSION='3.9.34';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
@@ -6381,39 +6556,41 @@ function updEditing(){
   const sp=document.getElementById('settingspanel');
   return !!(sp && sp.classList.contains('open'));
 }
-function checkForUpdate(){
-  try{
-    fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
-      .then(r=>r.text())
-      .then(t=>{
-        const m=t.match(/name="app-version" content="([0-9.]+)"/);
-        if(!m){ splashGo(); return; }
-        const latest=m[1];
-        if(latest===APP_VERSION){
-          try{ sessionStorage.removeItem('movie.updTo'); sessionStorage.removeItem('movie.updTry'); }catch(e){}
-          splashGo(); return;
-        }
-        if(updEditing()){ splashGo(); return; } /* 入力中・設定パネル表示中は再読み込みしない（次の定期確認で拾う） */
-        /* v2.8: 旧来の「同じ版は1回だけ」ガードは、再読み込みがキャッシュの旧版を掴むと
-           アプデが飲み込まれて二度と入らなかった。目標版と試行回数を記録し、
-           キャッシュを避けるURLで最大3回まで取り直す（Musilabo v3.231 と同じ仕組み）。 */
-        let to=null, tries=0;
-        try{ to=sessionStorage.getItem('movie.updTo'); tries=parseInt(sessionStorage.getItem('movie.updTry')||'0',10)||0; }catch(e){}
-        if(to===latest && tries>=3){ splashGo(); return; }
-        try{ sessionStorage.setItem('movie.updTo', latest); sessionStorage.setItem('movie.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
-        if(to===latest) location.replace(location.pathname+'?uv='+latest+'&try='+(tries+1));
-        else location.replace(location.pathname+'?u='+Date.now());
-      })
-      .catch(()=>{ splashGo(); });
-  }catch(e){ splashGo(); }
+let updLastCheck=0, updProbeUsed=false;
+function checkForUpdate(force){
+  const now=Date.now();
+  if(!force && now-updLastCheck<15000) return; /* 戻り際の連打で確認が重ならないよう15秒に1回まで */
+  updLastCheck=now;
+  const probe=(!updProbeUsed && window.__updProbe) ? (updProbeUsed=true, window.__updProbe)
+    : fetch(location.pathname+'?cv='+now, { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
+        .then(r=>r.text())
+        .then(t=>{ const m=t.match(/name="app-version" content="([0-9.]+)"/); return m?m[1]:null; });
+  Promise.resolve(probe).then(latest=>{
+    if(!latest){ splashGo(); return; }
+    if(verCmp(latest,APP_VERSION)<=0){ /* 同じか古い版では取り直さない（古いキャッシュへ戻る往復防止） */
+      if(latest===APP_VERSION){ try{ sessionStorage.removeItem('movie.updTo'); sessionStorage.removeItem('movie.updTry'); sessionStorage.removeItem('movie.updAt'); }catch(e){} }
+      splashGo(); return;
+    }
+    if(updEditing()){ splashGo(); return; } /* 入力中・設定パネル表示中は再読み込みしない（次の確認で拾う） */
+    /* 目標版と試行回数を記録し、キャッシュを避けるURLで最大3回まで取り直す。
+       3回掴み損ねても5分経てば再挑戦する（開きっぱなしのセッションで
+       アプデが飲み込まれたままにならないように）。 */
+    let to=null, tries=0, at=0;
+    try{ to=sessionStorage.getItem('movie.updTo'); tries=parseInt(sessionStorage.getItem('movie.updTry')||'0',10)||0; at=parseInt(sessionStorage.getItem('movie.updAt')||'0',10)||0; }catch(e){}
+    if(to===latest && tries>=3 && now-at<5*60*1000){ splashGo(); return; }
+    if(to!==latest || now-at>=5*60*1000) tries=0;
+    try{ sessionStorage.setItem('movie.updTo', latest); sessionStorage.setItem('movie.updTry', String(tries+1)); sessionStorage.setItem('movie.updAt', String(now)); }catch(e){}
+    location.replace(location.pathname+'?uv='+latest+'&u='+now);
+  }).catch(()=>{ splashGo(); });
 }
-let hiddenAt=0;
+/* v3.9.34: 開き直すたび最新版。画面に戻ったら隠れていた時間によらず毎回確認する
+   （旧: 60秒以上隠れていた時だけ）。bfcache復帰（pageshow）でも確認する。 */
 document.addEventListener('visibilitychange', ()=>{
-  if(document.hidden){ hiddenAt=Date.now(); return; }
-  if(hiddenAt && Date.now()-hiddenAt>=60000) checkForUpdate();
+  if(!document.hidden) checkForUpdate();
 });
-/* v2.8: 開いたままの間も3分ごとに新版を確認する（Musilabo v3.231 と同じ仕組み） */
-setInterval(()=>{ if(!document.hidden && !updEditing()) checkForUpdate(); }, 3*60*1000);
+window.addEventListener('pageshow', e=>{ if(e.persisted) checkForUpdate(true); });
+/* 開いたままの間も1分ごとに新版を確認する（旧: 3分ごと） */
+setInterval(()=>{ if(!document.hidden && !updEditing()) checkForUpdate(); }, 60*1000);
 /* iOS :active support */
 document.addEventListener('touchstart', function(){}, { passive:true });
 
@@ -6437,7 +6614,7 @@ document.addEventListener('touchstart', function(){}, { passive:true });
     /* a configured relay needs no login — sync on open. */
     setTimeout(()=>syncNow('startup'), 300);
   }
-  checkForUpdate();
+  checkForUpdate(true);
 })();
 </script>
 </body>
