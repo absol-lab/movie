@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.29">
+<meta name="app-version" content="3.9.30">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -29,7 +29,12 @@ a{ color:var(--acc); }
 #splash{ position:fixed; inset:0; background:#000; z-index:200; transition:opacity .45s ease; }
 #splash.hide{ opacity:0; pointer-events:none; }
 /* ---------- header (Musilabo top bar) ---------- */
-header{ position:sticky; top:0; z-index:20; background:rgba(20,18,16,.92); backdrop-filter:blur(8px); padding:calc(env(safe-area-inset-top, 0px) + 16px) 14px 8px; border-bottom:1px solid var(--line); }
+/* v3.9.30 本人「ヘッダー・ベル・歯車等の上の部分の寸法をArcanumに合わせる。
+   ベルとかももっと小さいし、arcanumに合わせて」: Arcanum v5.82.367
+   （winテーマ、ヘッダー30-34px）の寸法を移植。ロゴは削除済みのまま復活させない。
+   Arcanum: .toprow padding-top safe+2/bottom2/左右7/gap4、
+   ベル・歯車ボタン32x28・svg20、件数表示11px、同期ドット8px。 */
+header{ position:sticky; top:0; z-index:20; background:rgba(20,18,16,.92); backdrop-filter:blur(8px); padding:calc(env(safe-area-inset-top, 0px) + 2px) 7px 2px; border-bottom:1px solid var(--line); }
 h1{ font-size:1.06em; margin:0; letter-spacing:.14em; font-weight:700; }
 h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px; }
 #syncbar{ display:flex; align-items:center; gap:7px; margin-top:7px; background:none; border:none; color:var(--sub); font-size:.8em; padding:4px 0; cursor:pointer; text-align:left; width:100%; }
@@ -37,11 +42,11 @@ h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px
 @keyframes syncpulse{0%,100%{opacity:1}50%{opacity:.3}}
 #syncdot.pulsing{ animation:syncpulse 2.2s ease-in-out infinite; }
 #syncbar .err{ color:var(--red); }
-.hrow{ display:flex; align-items:center; gap:10px; }
-#savetime{ margin-left:auto; color:var(--sub); font-size:.72em; white-space:nowrap; letter-spacing:.04em; }
-#bellbtn,#gearbtn{ position:relative; width:40px; height:40px; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx); }
+.hrow{ display:flex; align-items:center; gap:4px; }
+#savetime{ margin-left:auto; color:var(--sub); font-size:11px; white-space:nowrap; letter-spacing:.04em; }
+#bellbtn,#gearbtn{ position:relative; width:32px; height:28px; min-height:28px; padding:0; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx); }
 #bellbtn svg,#gearbtn svg{ width:20px; height:20px; }
-#bellbadge{ position:absolute; top:-4px; right:-4px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:var(--red); color:#fff; font-size:10px; font-weight:800; line-height:1; display:none; align-items:center; justify-content:center; }
+#bellbadge{ position:absolute; top:-5px; right:-5px; min-width:15px; height:15px; padding:0 3px; border-radius:999px; background:var(--red); color:#fff; font-size:9.5px; font-weight:800; line-height:1; display:none; align-items:center; justify-content:center; }
 #bellbadge.on{ display:flex; }
 .sbhint{ color:var(--acc); }
 /* ---------- views ---------- */
@@ -5195,6 +5200,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.30', d:'2026年12月23日', notes:[
+    'ヘッダー・ベル・歯車の寸法をArcanumに合わせた（小さく圧縮）',
+  ]},
   { v:'3.9.29', d:'2026年12月23日', notes:[
     '検索欄で濁点（ば等）が打てなかったのを修正（入力中に検索欄を差し替えていた）',
   ]},
@@ -6156,7 +6164,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.29';
+const APP_VERSION='3.9.30';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
