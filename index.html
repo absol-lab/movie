@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.58">
+<meta name="app-version" content="3.9.59">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -725,13 +725,13 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   overscroll-behavior:contain; }
 .trailerfeed::-webkit-scrollbar{ display:none; }
 .trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
-  overflow:hidden; background:#000; color:#fff; display:flex; flex-direction:column; }
+  overflow:hidden; background:#000; color:#fff; display:flex; flex-direction:column; justify-content:center; } /* v3.9.59 本人「動画は真ん中に戻して」: 動画＋題名・キャスト・紹介文の塊を画面中央に置く */
 /* v3.9.57 本人「映画のタイトルとなんとかジャンルのやつ予告動画の
    下に詰めて、それと紹介文の間にキャストのカード横並びで出せる？」
    「キャストカードは横スクロールで見れる感じで」: 動画→題名・
    ジャンル等→キャスト横スクロール→紹介文の順に詰める。 */
 .trailerslide .trvideo{ position:relative; flex:none; width:100%; aspect-ratio:16/9;
-  background:#000; margin-top:9vh; }
+  background:#000; }
 .trailerslide .trvideo iframe{ width:100%; height:100%; border:0; display:block; background:#000; }
 .trailerslide .trposter{ position:absolute; left:50%; top:0; transform:translateX(-50%);
   height:100%; aspect-ratio:2/3; object-fit:cover; }
@@ -763,6 +763,25 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trrail button svg{ width:21px; height:21px; }
 .trrail button.on{ background:#D99A16; color:#190A05; border-color:#D99A16; }
 .trailerempty{ padding:28px 18px; color:var(--tx); }
+/* v3.9.59 本人「予告の詳細もこういうポップアップがいい」（並び替え
+   シートのスクショ）: 予告詳細だけ下から出るシート（recpick と同じ
+   寸法・色・つまみ・完了）。中身は紹介文とキャストだけのまま。
+   通常詳細は従来のカードのまま。 */
+#lightbox.trsheet{ align-items:flex-end; padding:0; background:rgba(10,6,2,.48); }
+#lightbox.trsheet .lbcard{ width:100%; max-width:none; background:#ECE0CC; color:#26324E;
+  border:none; border-top:3px solid #D99A16; border-radius:18px 18px 0 0;
+  padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  max-height:78dvh; animation:recpickup .24s ease-out; }
+#lightbox.trsheet #lbclose{ display:none; }
+#lightbox.trsheet .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
+#lightbox.trsheet .rphead{ display:flex; align-items:center; justify-content:space-between; }
+#lightbox.trsheet .rphead h3{ margin:2px 0 4px; font-size:14px; }
+#lightbox.trsheet .rpdone{ background:none; border:none; font:inherit; font-size:14px; font-weight:800; color:#8A5E00; cursor:pointer; padding:4px 2px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+#lightbox.trsheet .dttl{ padding-right:0; }
+#lightbox.trsheet .dmeta1, #lightbox.trsheet .dphead{ color:rgba(38,50,78,.65); }
+#lightbox.trsheet .dprow{ background:rgba(38,50,78,.08); color:#26324E; }
+#lightbox.trsheet .dprow .dpc{ color:rgba(38,50,78,.65); }
+#lightbox.trsheet .dmore{ color:#8A5E00; }
 /* ================================================================
    win95 層（33RPM v3.364 body.win95 の移植。セレクタは Cinelabo の
    部品名に差し替え、寸法・色・ベベルは正本通り）
@@ -1486,7 +1505,7 @@ function posterTap(el){
     tmdbId: tid ? parseInt(tid,10) : null, meta:el.getAttribute('data-meta')||'' });
 }
 function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/') : url; }
-function closeLightbox(){ const lb=$('lightbox'); if(lb) lb.classList.remove('open'); LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent(); }
+function closeLightbox(){ const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent(); }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・キャスト／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
@@ -1495,7 +1514,7 @@ function closeLightbox(){ const lb=$('lightbox'); if(lb) lb.classList.remove('op
 let LB=null;
 const DCache={};
 let SIMITEMS=[];
-function openFilmDetail(ctx){ LB=ctx; renderDetail(); $('lightbox').classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
+function openFilmDetail(ctx){ LB=ctx; renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
 function detailMeta1(ctx, d){
   const parts=[];
   const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
@@ -1782,7 +1801,7 @@ function renderDetail(){
     const ovHtml=detailSynopsisHTML(ctx,null);
     const rd=String(ctx.releaseDate||'').split('-');
     const dateLine=(rd.length===3)?'<div class="dmeta1">'+rd[0]+'年'+parseInt(rd[1],10)+'月'+parseInt(rd[2],10)+'日公開</div>':'';
-    $('lbbody').innerHTML='<div class="dttl">'+esc(ctx.title||'')+'</div>'+dateLine
+    $('lbbody').innerHTML='<div class="rpgrab"></div><div class="rphead"><h3>詳細</h3><button type="button" class="rpdone" onclick="closeLightbox()">完了</button></div><div class="dttl">'+esc(ctx.title||'')+'</div>'+dateLine
       +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">紹介文</div><div class="doverview">'+ovHtml+'</div></div>'
       +'<div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false,true)+'</div>';
     if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
@@ -6133,6 +6152,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.59', d:'2026年12月23日', notes:[
+    '予告タブの詳細を、並び替えと同じ下から出るポップアップ（シート）にした。中身は紹介文とキャストだけのまま。予告動画は画面の真ん中に戻した',
+  ]},
   { v:'3.9.58', d:'2026年12月23日', notes:[
     '上のヘッダー（版表示・保存時刻・ベル・歯車）がボケて見えたのを、Arcanumと同じフォーマットと位置に合わせて直した。ヘッダーを固定＋無地にして上端のぼかしがかからない形にし、版表示もArcanumと同じ右下の位置へ移した',
   ]},
@@ -7704,7 +7726,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.58';
+const APP_VERSION='3.9.59';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
