@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.76">
+<meta name="app-version" content="3.9.77">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6436,6 +6436,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.77', d:'2026年12月23日', notes:[
+    '左端スワイプで一個前の画面に戻るように直した。今まではタブの並び順で一つ左へ行っていたので、検索画面から予告に飛んでいた。検索結果からは検索トップへ、画面を移った後は実際にいた画面へ戻る',
+  ]},
   { v:'3.9.76', d:'2026年12月23日', notes:[
     'ログイン後も予告に広告が出ていたのを直した。33RPMの弾く画面と全数比べて、予告だけ操作できない埋め込みになっていたのが違いだったので、同じ形に戻した。ログイン後は予告を一度タップして再生してほしい',
   ]},
@@ -7762,6 +7765,11 @@ const NAV_VIEWS=['rec','trailer','search','records'];
    検索。トップはFilmarks形の検索画面で、履歴は検索欄を押した
    入力画面でだけ出る（v3.9.47）。 */
 let currentView='search';
+/* v3.9.77 本人「左にスワイプすると一個前の画面に戻るんじゃなくて、
+   予告のところに飛ぶ」: 左端スワイプの戻り先はタブの並び順
+   （検索の左は予告）ではなく、実際にいた前の画面。画面を移る
+   たびに移る前の画面を積み、スワイプで一つ戻す。 */
+let viewHistory=[];
 let viewAnimTimer=null;
 const reducedMotion=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function renderView(name){
@@ -7785,6 +7793,10 @@ function showView(name, fromTab){
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
+  if(prev && prev!==name && viewHistory[viewHistory.length-1]!==prev){
+    viewHistory.push(prev);
+    if(viewHistory.length>20) viewHistory.shift();
+  }
   /* v3.9.49 本人「この画面がトップでいい」: 検索タブを押したら
      トップ（種類ボタン＋ジャンル等の箱＋サブスク横一列＋今公開中）に戻る。
      履歴はトップには出ず、検索欄を押した入力画面でだけ出る。 */
@@ -7926,11 +7938,28 @@ swipeBack($('histpanel'), $('histpanel'), null, ()=>{ closeHist(); }, ()=>histOp
 /* film detail (lightbox): drag the card right to close */
 swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>{ closeLightbox(); },
   e=>!!(e.target.closest && e.target.closest('.lbcard')) && $('lightbox').classList.contains('open'));
-/* tab views: left-edge swipe goes back to the previous tab, finger-follow with parallax */
+/* tab views: left-edge swipe goes back to the previous screen
+   (v3.9.77: 実際の履歴。タブの並び順で一つ左ではない),
+   finger-follow with parallax */
 (function(){
   const mainEl=document.querySelector('main');
   if(!mainEl) return;
   let d=null;
+  /* 戻り先: 検索の中の画面（人物詳細・入力画面）が先、その次に
+     実際にいた前の画面。どちらも無ければスワイプでは動かない
+     （並び順の左隣へ勝手に飛ばない）。 */
+  function backTarget(){
+    if(currentView==='search'){
+      if(personDetail) return { act:closePersonDetail };
+      if(castDetail) return { act:closeCast };
+      if(dirDetail) return { act:closeDirector };
+      if(searchMode==='input') return { act:cancelSearchInput };
+    }
+    for(let i=viewHistory.length-1;i>=0;i--){
+      if(viewHistory[i] && viewHistory[i]!==currentView) return { view:viewHistory[i], hist:i };
+    }
+    return null;
+  }
   mainEl.addEventListener('pointerdown', e=>{
     if(e.pointerType==='mouse') return;
     if(panelKey || histOpen) return;
@@ -7942,11 +7971,11 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     if(e.target && e.target.closest && e.target.closest('.dsimrow,.trcastrow')) return;
     /* v3.9.51: 公開予定ページから右へ戻す横スライドをタブ戻りが横取りしない */
     if(e.target && e.target.closest && e.target.closest('.nowuppager')) return;
-    const idx=NAV_VIEWS.indexOf(currentView);
-    if(idx<=0) return;
-    const cur=$('v-'+currentView), prev=$('v-'+NAV_VIEWS[idx-1]);
-    if(!cur || !prev) return;
-    d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe', idx:idx, cur:cur, prev:prev };
+    const tgt=backTarget();
+    if(!tgt) return;
+    const cur=$('v-'+currentView), prev=tgt.view ? $('v-'+tgt.view) : null;
+    if(!cur || (tgt.view && !prev)) return;
+    d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe', tgt:tgt, cur:cur, prev:prev };
   });
   mainEl.addEventListener('pointermove', e=>{
     if(!d || e.pointerId!==d.id) return;
@@ -7955,13 +7984,15 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
       if(dx>10 && Math.abs(dx)>1.4*Math.abs(dy)){
         d.state='drag';
         try{ mainEl.setPointerCapture(e.pointerId); }catch(_){}
-        renderView(NAV_VIEWS[d.idx-1]);
+        if(d.prev) renderView(d.tgt.view);
         d.cur.classList.add('swiping');
         d.cur.style.transition='none';
-        d.prev.classList.add('underlay');
-        d.prev.style.transition='none';
-        d.prev.style.transform='translateX(-26%)';
-        d.prev.style.opacity='.55';
+        if(d.prev){
+          d.prev.classList.add('underlay');
+          d.prev.style.transition='none';
+          d.prev.style.transform='translateX(-26%)';
+          d.prev.style.opacity='.55';
+        }
       } else if(Math.abs(dy)>10 && Math.abs(dy)>=Math.abs(dx)){ d=null; }
       return;
     }
@@ -7969,37 +8000,56 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     const w=d.cur.offsetWidth||window.innerWidth;
     const p=Math.min(1, dd/Math.max(w,1));
     d.cur.style.transform='translateX('+dd+'px)';
-    d.prev.style.transform='translateX('+(-26*(1-p))+'%)';
-    d.prev.style.opacity=String(.55+.45*p);
+    if(d.prev){
+      d.prev.style.transform='translateX('+(-26*(1-p))+'%)';
+      d.prev.style.opacity=String(.55+.45*p);
+    }
   });
   function fin(e){
     if(!d) return;
     const wasDrag=d.state==='drag';
     const dx=e.clientX-d.x0;
-    const cur=d.cur, prev=d.prev, idx=d.idx;
+    const cur=d.cur, prev=d.prev, tgt=d.tgt;
     d=null;
     if(!wasDrag) return;
     if(dx>80){
       cur.style.transition='transform .19s cubic-bezier(.3,.9,.3,1)';
       cur.style.transform='translateX(100%)';
-      prev.style.transition='transform .19s ease, opacity .19s ease';
-      prev.style.transform=''; prev.style.opacity='';
+      if(prev){
+        prev.style.transition='transform .19s ease, opacity .19s ease';
+        prev.style.transform=''; prev.style.opacity='';
+      }
       setTimeout(()=>{
-        cur.classList.remove('on','swiping'); cur.style.transition=''; cur.style.transform='';
+        cur.classList.remove('swiping'); cur.style.transition=''; cur.style.transform='';
+        if(tgt.act){
+          /* 検索の中の一個前の画面へ（検索トップ・人物一覧など） */
+          tgt.act();
+          try{ window.scrollTo(0,0); }catch(_){}
+          pinNav();
+          return;
+        }
+        cur.classList.remove('on');
         prev.classList.remove('underlay'); prev.classList.add('on'); prev.style.transition='';
-        currentView=NAV_VIEWS[idx-1];
+        if(tgt.view!=='rec') sphereStop();
+        if(tgt.view!=='trailer') trailerStop();
+        viewHistory.length=tgt.hist; /* 戻った分だけ履歴を消費する */
+        currentView=tgt.view;
         document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===currentView));
         moveInd();
+        renderView(currentView);
+        if(currentView==='rec') sphereResume();
         try{ window.scrollTo(0,0); }catch(_){}
         pinNav();
       }, 195);
     } else {
       cur.style.transition='transform .2s cubic-bezier(.3,.9,.3,1)';
       cur.style.transform='';
-      prev.style.transition='transform .2s ease, opacity .2s ease';
-      prev.style.transform='translateX(-26%)'; prev.style.opacity='.55';
+      if(prev){
+        prev.style.transition='transform .2s ease, opacity .2s ease';
+        prev.style.transform='translateX(-26%)'; prev.style.opacity='.55';
+      }
       setTimeout(()=>{
-        prev.classList.remove('underlay'); prev.style.transform=''; prev.style.opacity=''; prev.style.transition='';
+        if(prev){ prev.classList.remove('underlay'); prev.style.transform=''; prev.style.opacity=''; prev.style.transition=''; }
         cur.classList.remove('swiping'); cur.style.transition='';
       }, 210);
     }
@@ -8146,7 +8196,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.76';
+const APP_VERSION='3.9.77';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
