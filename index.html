@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.7.5">
+<meta name="app-version" content="3.7.6">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -2180,8 +2180,13 @@ function sphereLensStep(dt){
      映画が確定したら、中心ポスターがさらに手前へせり出す。
      どちらもゆっくり。閉じる時も時間をかけて収縮する。 */
   if(L.target===1){
-    const cap=SPH.dragging?0.55:1;
-    const tau=SPH.dragging?0.5:0.6;
+    /* 別位置への移動は地面を潜る動き（本人2026-12-23）: 膨らみが
+       一度壁の中へ沈んで（強度0.28まで低下）ゆっくり潜行し、
+       到着してから浮き上がってせり出す */
+    const distTo=Math.hypot(L.tx-L.x,L.ty-L.y);
+    if(L.dive && distTo<=28) L.dive=false;
+    const cap=SPH.dragging?0.55:(L.dive?0.28:1);
+    const tau=SPH.dragging?0.5:(L.dive?0.45:0.6);
     L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
     if(Math.abs(cap-L.q)<0.001) L.q=cap;
   } else {
@@ -2191,7 +2196,7 @@ function sphereLensStep(dt){
   L.qv=0;
   /* レンズ追従: ドラッグ中は指に速く（時定数25ms）、離した後の
      別位置タップ移動は膨らみを開いたまま滑らかに滑る（時定数170ms） */
-  const followTau=SPH.dragging?0.025:0.17;
+  const followTau=SPH.dragging?0.025:(L.dive?0.55:0.17);
   const follow=1-Math.exp(-dt/followTau);
   L.x+=(L.tx-L.x)*follow;
   L.y+=(L.ty-L.y)*follow;
@@ -2592,7 +2597,9 @@ function sphereMount(){
         centerTap:wasOpen && Math.pow((px-SPH.lens.x)/(52*sc),2)+Math.pow((py-SPH.lens.y)/(74*sc),2)<=1 };
       SPH.dragging=true;
       if(!wasOpen){ SPH.lens.x=px; SPH.lens.y=py; }
-      /* 開いたまま別位置を押したら、閉じ直さず膨らみがその場所へ移動する */
+      /* 開いたまま別位置を押したら、閉じ直さず膨らみがその場所へ移動する。
+         遠い場所なら地面を潜る動き（沈んで潜行→到着して浮上） */
+      if(wasOpen && !drag.centerTap && distLens>70) SPH.lens.dive=true;
       if(!drag.centerTap){
         SPH.lens.tx=px; SPH.lens.ty=py;
         /* 拡大中心を1枚のポスター中心（ジッタ後）に一致させる */
@@ -2610,7 +2617,7 @@ function sphereMount(){
     cv.addEventListener('pointermove', e=>{
       if(!drag || e.pointerId!==drag.id) return;
       const dist=Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0);
-      if(dist>7){ drag.centerTap=false; }
+      if(dist>7){ drag.centerTap=false; SPH.lens.dive=false; }
       if(!drag.centerTap){
         const rm=cv.getBoundingClientRect();
         SPH.lens.tx=e.clientX-rm.left; SPH.lens.ty=e.clientY-rm.top;
@@ -4137,6 +4144,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.7.6', d:'2026年12月23日', notes:[
+    '壁の膨らみの移動を変えた。別の場所を押すと、膨らみが一度壁の中へ沈んで地面の下を潜るようにゆっくり移動し、新しい場所で浮き上がってくる']},
   { v:'3.7.5', d:'2026年12月23日', notes:[
     '壁のポスターの角丸を調整した。効かせすぎず、参照程度の丸みにした']},
   { v:'3.7.4', d:'2026年12月23日', notes:[
@@ -4974,7 +4983,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.7.5';
+const APP_VERSION='3.7.6';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
