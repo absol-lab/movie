@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.71">
+<meta name="app-version" content="3.9.72">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -376,7 +376,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #toast.on{display:flex; align-items:center; gap:12px; text-align:left; animation:toastIn var(--mot) var(--ease);}
 #toastact{flex:none; min-height:48px; padding:0 18px; border:1px solid var(--bg); border-radius:999px; color:var(--bg); background:transparent; font-size:13.5px; font-weight:600; font-family:inherit;}
 .hidden{display:none !important;}
-@media (prefers-reduced-motion: reduce){ #toast.on,#searchhist,#lightbox.open{ animation:none; } }
+@media (prefers-reduced-motion: reduce){ #toast.on,#searchhist,#lightbox.open,#posterzoom.open{ animation:none; } }
 /* ---------- lightbox ---------- */
 #lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.9); display:none; align-items:flex-start; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 18px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); backdrop-filter:none; -webkit-backdrop-filter:none; } /* v3.9.1 本人「詳細シートの上がボケてる」: シート上端を画面上端から離し、題名付近にぼかし（上端のスクロールエッジ／背景ぼかし）がかからない形 */
 #lightbox.open{ display:flex; animation:fadein .25s ease; }
@@ -387,6 +387,22 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #lightbox .cap .m{ color:var(--sub); font-size:.82em; margin-top:2px; }
 #lbprov{ color:var(--tx); font-size:.82em; margin-top:10px; white-space:pre-line; line-height:1.75; border-top:1px solid var(--line); padding-top:10px; }
 #lbprov:empty{ display:none; }
+/* v3.9.72 本人「ポスター押したら拡大表示」「拡大表示したら下に
+   バリアントポスターを小さく横並び」「多い場合は横スクロール」
+   「バリアントを押したらそれが拡大表示される」:
+   詳細(z120)の上に重なる全画面。ライトボックスB案のフェード.25秒・暗転.9 */
+#posterzoom{ position:fixed; inset:0; z-index:140; background:rgba(10,8,6,.9); display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:calc(env(safe-area-inset-top, 0px) + 14px) 10px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+#posterzoom.open{ display:flex; animation:fadein .25s ease; }
+#posterzoom .pzmain{ flex:1 1 auto; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
+#posterzoom .pzmain img{ max-width:100%; max-height:100%; object-fit:contain; display:block; border:1px solid var(--line); border-radius:6px; -webkit-touch-callout:none; -webkit-user-drag:none; }
+#posterzoom .pzrow{ flex:none; width:100%; display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; padding:4px 2px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+#posterzoom .pzrow::-webkit-scrollbar{ display:none; }
+#posterzoom .pzrow:empty{ display:none; }
+#posterzoom .pzthumb{ flex:none; width:52px; padding:0; background:none; border:2px solid transparent; border-radius:6px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+#posterzoom .pzthumb img{ width:100%; aspect-ratio:2/3; object-fit:contain; object-position:center; display:block; border-radius:4px; background:var(--panel2); -webkit-touch-callout:none; -webkit-user-drag:none; }
+#posterzoom .pzthumb.on{ border-color:#D99A16; }
+#pzclose{ position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); right:10px; z-index:2; width:36px; height:36px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--tx); font-weight:700; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.dposter{ padding:0; background:none; border:none; cursor:pointer; font:inherit; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 #lbclose{ position:absolute; top:8px; right:8px; z-index:2; width:36px; height:36px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--tx); font-weight:700; cursor:pointer; }
 
 /* ================================================================
@@ -1201,6 +1217,11 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
       <div id="lbbody"></div>
     </div>
   </div>
+  <div id="posterzoom" onclick="if(event.target===this) closePosterZoom()">
+    <button id="pzclose" onclick="closePosterZoom()" aria-label="閉じる">✕</button>
+    <div class="pzmain" onclick="closePosterZoom()"><img id="pzimg" alt=""></div>
+    <div class="pzrow" id="pzrow"></div>
+  </div>
 
 <script>
 'use strict';
@@ -1543,8 +1564,66 @@ function posterTap(el){
   openFilmDetail({ kind:'plain', title:title, poster:url||null,
     tmdbId: tid ? parseInt(tid,10) : null, meta:el.getAttribute('data-meta')||'' });
 }
-function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/') : url; }
-function closeLightbox(){ const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent(); }
+function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/').replace('/t/p/w500/','/t/p/w780/') : url; }
+/* v3.9.72 ポスター拡大＋バリアント横並び（横スクロール、押すと切替） */
+let PZSEQ=0, PZCTX=null;
+function posterPathOf(url){ const m=String(url||'').match(/\/t\/p\/[^/]+(\/[^?#]+)/); return m?m[1]:null; }
+function openPosterZoom(el){
+  const img=el && el.querySelector ? el.querySelector('img') : null;
+  if(!img || !img.getAttribute('src')) return;
+  const seq=++PZSEQ;
+  PZCTX=LB ? { tmdbId:LB.tmdbId||null, mediaType:LB.mediaType||'movie' } : null;
+  const cur=img.getAttribute('src');
+  const pz=$('posterzoom'), main=$('pzimg'), row=$('pzrow');
+  main.src=enlargeUrl(cur);
+  main.onerror=()=>{ if(main.getAttribute('src')!==cur) main.src=cur; };
+  row.innerHTML='';
+  pz.classList.add('open');
+  const ctx=LB;
+  if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
+  const base=(ctx.mediaType==='tv'||ctx.mediaType==='anime')?'tv':'movie';
+  const originP=ctx.originLang ? Promise.resolve(ctx.originLang)
+    : tmdbFetch('/'+base+'/'+ctx.tmdbId+'?language=ja-JP')
+        .then(d=>(d && (d.original_language||null)) || null).catch(()=>null);
+  originP.then(origin=>{
+    const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
+    return tmdbFetch('/'+base+'/'+ctx.tmdbId+'/images?include_image_language='+langs.join(','))
+      .then(j=>({ posters:(j && j.posters)||[], origin:origin }));
+  }).then(({posters,origin})=>{
+    if(seq!==PZSEQ || !pz.classList.contains('open')) return;
+    const seen={}, list=[];
+    sortPosters(posters, origin).forEach(pp=>{
+      if(seen[pp.file_path]) return; seen[pp.file_path]=1; list.push(pp.file_path);
+    });
+    const curPath=posterPathOf(cur);
+    if(curPath && !seen[curPath]) list.unshift(curPath);
+    row.innerHTML=list.slice(0,40).map(path=>
+      '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w185'+escA(path)+'" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>'
+    ).join('');
+    const on=row.querySelector('.pzthumb.on');
+    if(on && on.scrollIntoView) on.scrollIntoView({ block:'nearest', inline:'center' });
+  }).catch(()=>{});
+}
+function selectPosterVariant(el){
+  const path=el.getAttribute('data-path'); if(!path) return;
+  const main=$('pzimg');
+  main.onerror=null;
+  main.src='https://image.tmdb.org/t/p/w780'+path;
+  document.querySelectorAll('#pzrow .pzthumb').forEach(b=>b.classList.toggle('on', b===el));
+  /* v3.9.72 本人「カードに表示するポスターを選べるように」
+     「最後に拡大表示したポスターがカードのサムネになる」:
+     選んだ1枚を確定ポスターのキャッシュへ手動選択として保存し、
+     カード・詳細・壁で同じものを使う。自動の再取得で上書きしない。 */
+  if(PZCTX && PZCTX.tmdbId){
+    posterCacheLoad()[(PZCTX.mediaType||'movie')+':'+PZCTX.tmdbId]={ path:path, at:Date.now(), manual:1 };
+    schedulePosterCacheSave();
+    const dimg=document.querySelector('.dposter img');
+    if(dimg) dimg.src='https://image.tmdb.org/t/p/w500'+path;
+    if(typeof scheduleRenderAll==='function') scheduleRenderAll();
+  }
+}
+function closePosterZoom(){ PZSEQ++; const pz=$('posterzoom'); if(pz) pz.classList.remove('open'); }
+function closeLightbox(){ closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent(); }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・キャスト／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
@@ -1859,9 +1938,9 @@ function renderDetail(){
   let h='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
   if(ctx.titleOrig && ctx.titleOrig!==ctx.title) h+='<div class="dorig">'+esc(ctx.titleOrig)+'</div>';
   h+='<div class="dmeta1" id="dmeta1">'+esc(ctx.meta || detailMeta1(ctx,null))+'</div>';
-  h+='<div class="dtop"><div class="dpostercol"><div class="dposter">'
+  h+='<div class="dtop"><div class="dpostercol"><button type="button" class="dposter" onclick="openPosterZoom(this)" aria-label="ポスターを拡大">'
     +(poster?'<img src="'+escA(poster)+'" alt="" onerror="this.remove()">':'<div class="pfb2">'+esc(ctx.title||'')+'</div>')+(ctx.tmdbId?'<span id="dflag">'+flagHTML(ctx.tmdbId)+'</span>':'')
-    +'</div><div class="dvote" id="dvote">'+detailVoteHTML(ctx,null)+'</div>'
+    +'</button><div class="dvote" id="dvote">'+detailVoteHTML(ctx,null)+'</div>'
     +'</div><div class="drightcol"><div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false)+'</div>'
     +detailToggleHTML(ctx)
     +'</div></div>';
@@ -1891,6 +1970,7 @@ function renderDetail(){
       const img=document.createElement('img');
       img.alt=''; img.onerror=()=>img.remove(); img.src=src;
       box.insertBefore(img, box.firstChild);
+      const plate=box.querySelector('.pfb2'); if(plate) plate.remove(); /* v3.9.72 確定ポスターが出たらプレートは消す（拡大ボタン内に二重表示しない） */
     };
     const cachedBest=bestPosterPath(ctx.tmdbId, ctx.mediaType||'movie');
     if(cachedBest) applyBest(cachedBest);
@@ -5522,7 +5602,7 @@ function confirmedPosterUrl(tmdbId, mediaType, fallback, size){
   if(getTmdbToken()) return null;
   return fallback||null;
 }
-function pickBestPoster(posters, originLang){
+function sortPosters(posters, originLang){
   /* v3.9.1 現地版の選び方（本人2026-12-23「なんで告白ポスターこれなん」
      「現地のポスター、一番センスあるやつ」）:
      日本映画は日本版ポスターを最優先。文字なしアート優先で海外版が
@@ -5558,12 +5638,16 @@ function pickBestPoster(posters, originLang){
   };
   const sorted=(posters||[]).filter(p=>p && p.file_path).slice()
     .sort((a,b)=>(tier(a)-tier(b)) || (score(b)-score(a)));
+  return sorted;
+}
+function pickBestPoster(posters, originLang){
+  const sorted=sortPosters(posters, originLang);
   return sorted.length ? sorted[0].file_path : null;
 }
 function fetchBestPoster(tmdbId, mediaType, originLang, prio){
   const key=(mediaType||'movie')+':'+tmdbId;
   const cached=posterCacheLoad()[key];
-  if(cached && (Date.now()-cached.at)<30*24*3600*1000) return Promise.resolve(cached.path);
+  if(cached && (cached.manual || (Date.now()-cached.at)<30*24*3600*1000)) return Promise.resolve(cached.path); /* v3.9.72 手動選択は自動再取得で上書きしない */
   if(posterInflight[key]) return posterInflight[key];
   if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
   const pr=new Promise(resolve=>{
@@ -6281,6 +6365,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.72', d:'2026年12月23日', notes:[
+    '詳細のポスターを押したら拡大表示するようにした。拡大の下にはバリアントポスターを小さく横並びにし、多い時は横スクロール、押したらそれが拡大表示され、最後に拡大表示したポスターがカードのサムネになる',
+  ]},
   { v:'3.9.71', d:'2026年12月23日', notes:[
     '観たを押したら、下から星をつけるポップアップが出るようにした。カードの目・詳細の観た・予告の観た・壁の観た、どこから押しても同じで、星を押して評価を付けられる（もう一度押すと消える）。観たを外す時は出ない',
   ]},
@@ -7898,7 +7985,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.71';
+const APP_VERSION='3.9.72';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
