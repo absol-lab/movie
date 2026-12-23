@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.78">
+<meta name="app-version" content="3.9.79">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -368,7 +368,13 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #nav button{ flex:1; position:relative; z-index:1; background:none; border:none; color:var(--sub); height:100%; cursor:pointer; letter-spacing:.02em; font-size:10px; white-space:nowrap; padding:0 1px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
 #nav button svg{ width:21px; height:21px; flex:none; }
 #nav button.on{ color:var(--tx); font-weight:700; }
-#verBadge{ position:fixed; top:calc(env(safe-area-inset-top, 0px) + 14px); left:auto; right:88px; line-height:1.1; text-align:center; z-index:39; font-size:9px; font-weight:700; letter-spacing:.03em; color:#ece5d8; opacity:1; pointer-events:none; white-space:nowrap; } /* v3.9.58: Arcanum win #verBadge の位置・寸法（上中央はステータスバーのぼかし域だった） */
+/* v3.9.79 本人「ヘッダーも改良されてない。バージョン読みづらい」:
+   版表示は固定位置（right:88px・9px・ドット字）で保存時刻と重なって
+   読めなかった。ヘッダーの並びの中（同期ドットの右）に入れ、
+   11.5pxの通常字で読める形に。ヘッダー自体は v3.9.58 で
+   Arcanum型（fixed＋無地＋status-bar default、ぼかし無し）済みで、
+   点検でも backdrop-filter はヘッダーに無いことを確認。 */
+#verBadge{ flex:none; margin-left:6px; font-size:11.5px; font-weight:700; letter-spacing:.02em; line-height:1.1; color:var(--tx); opacity:1; pointer-events:none; white-space:nowrap; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
 /* v3.9.60 B案: トースト新設。33RPM/Arcanum同一型をソースから移植
    （下112px・ピル・z200・自動消滅2.6秒、Undo付き6秒）。色はPopcornの
    --tx/--bgに写像。 */
@@ -877,7 +883,7 @@ body.win95 header{
 }
 body.win95 h1 .en{ color:#631319; }
 body.win95 #savetime{ color:#190A05; }
-body.win95 #verBadge{ color:#190A05; opacity:1; font-family:var(--wfont); }
+body.win95 #verBadge{ color:#190A05; opacity:1; } /* 版表示はドット字にしない（読みやすさ優先 v3.9.79） */
 body.win95 #bellbtn, body.win95 #gearbtn{
   background:var(--panel); color:var(--wfacetx); border-radius:0;
   border:1px solid; border-color:var(--whi) var(--wdark) var(--wdark) var(--whi);
@@ -1160,6 +1166,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
   <header>
     <div class="hrow">
       <span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span>
+      <span id="verBadge"></span>
       <span id="savetime"></span>
       <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.2 2.6a.6.6 0 01-.55.9H5.35a.6.6 0 01-.55-.9L6 16z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg><span id="bellbadge"></span></button>
       <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -1195,7 +1202,6 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
     <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
   <div id="recfloat"></div>
-  <div id="verBadge"></div>
   <div id="ratesheet"></div>
   <div id="toast"><span id="toastmsg"></span><button id="toastact" class="hidden" type="button"></button></div>
 
@@ -6436,6 +6442,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.79', d:'2026年12月24日', notes:[
+    'ヘッダーを点検して、版表示を読みやすくした。今までは保存時刻と重なって読めなかったので、ヘッダーの並びの中に入れて大きくした。開いた時に新しい版を確認して、あれば1回だけ読み直す形にした',
+  ]},
   { v:'3.9.78', d:'2026年12月24日', notes:[
     '右から入る画面は、左へ戻すスワイプで開いた元へ戻れるようにした。人物・監督・キャストの詳細、検索の入力画面、記録のカレンダー／統計、設定は画面のどこからでも戻れる。タブのトップは今まで通り左端からだけ',
   ]},
@@ -8209,7 +8218,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.78';
+const APP_VERSION='3.9.79';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
@@ -8244,13 +8253,13 @@ function checkForUpdate(force){
       splashGo(); return;
     }
     if(updEditing()){ splashGo(); return; } /* 入力中・設定パネル表示中は再読み込みしない（次の確認で拾う） */
-    /* 目標版と試行回数を記録し、キャッシュを避けるURLで最大3回まで取り直す。
-       3回掴み損ねても5分経てば再挑戦する（開きっぱなしのセッションで
-       アプデが飲み込まれたままにならないように）。 */
+    /* v3.9.79 本人「開いた時に新しい版を確認して1回だけ読み直す」:
+       目標版を記録し、キャッシュを避けるURLで1回だけ取り直す。
+       掴み損ねたらこのセッションでは繰り返さず、次の起動で拾う。 */
     let to=null, tries=0, at=0;
     try{ to=sessionStorage.getItem('movie.updTo'); tries=parseInt(sessionStorage.getItem('movie.updTry')||'0',10)||0; at=parseInt(sessionStorage.getItem('movie.updAt')||'0',10)||0; }catch(e){}
-    if(to===latest && tries>=3 && now-at<5*60*1000){ splashGo(); return; }
-    if(to!==latest || now-at>=5*60*1000) tries=0;
+    if(to===latest && tries>=1){ splashGo(); return; }
+    if(to!==latest) tries=0;
     try{ sessionStorage.setItem('movie.updTo', latest); sessionStorage.setItem('movie.updTry', String(tries+1)); sessionStorage.setItem('movie.updAt', String(now)); }catch(e){}
     location.replace(location.pathname+'?uv='+latest+'&u='+now);
   }).catch(()=>{ splashGo(); });
