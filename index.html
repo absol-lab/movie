@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.61">
+<meta name="app-version" content="3.9.62">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -507,9 +507,14 @@ body{ padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
 /* 球体は全画面没入型（v3.6.0）: canvas は .spherewrap 全面 */
 /* 上映中／上映予定の旗（Filmarks形。判定は TMDb 日本公開日基準） */
 figure.work .ph{ position:relative; }
-.pflag{ position:absolute; left:0; top:0; z-index:3; padding:7px 4px; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; font-size:11.5px; font-weight:800; writing-mode:vertical-rl; letter-spacing:.22em; line-height:1; pointer-events:none; } /* v3.9.61 本人「上映日の旗の文字読みにくすぎ」: ドット字をやめ通常ゴシック＋大きく */
-.pflag.now{ background:#c8102e; color:#fff; }
-.pflag.soon{ background:#D99A16; color:#190A05; writing-mode:horizontal-tb; letter-spacing:.02em; padding:4px 6px; font-size:11.5px; line-height:1.35; text-align:center; }
+.pflag{ position:absolute; left:8px; top:0; z-index:3; padding:7px 4px; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; font-size:11.5px; font-weight:800; writing-mode:vertical-rl; letter-spacing:.22em; line-height:1; pointer-events:none; } /* v3.9.61 本人「上映日の旗の文字読みにくすぎ」: ドット字をやめ通常ゴシック＋大きく */
+.pflag.now{ background:#7A1E2B; color:#fff; padding:7px 5px 13px; clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),50% 100%,0 calc(100% - 8px)); } /* v3.9.62 本人「公開中はこんな感じ」「色はアプリに合わせて」: 赤い縦リボン、色はPopcornの深紅 */
+.pflag.soon{ background:#D99A16; color:#190A05; writing-mode:horizontal-tb; letter-spacing:0;
+  padding:3px 7px 10px; text-align:center; min-width:46px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),50% 100%,0 calc(100% - 8px)); } /* v3.9.62 本人Filmarksスクショ「こういう感じ」「旗の色はアプリに合わせて」: リボン型、色はPopcornマスタード */
+.pflag.soon .pfy{ display:block; font-size:10px; font-weight:700; line-height:1.15; }
+.pflag.soon .pfd{ display:block; font-size:16px; font-weight:800; line-height:1.1; letter-spacing:.01em; }
+.pflag.soon .pfs{ display:block; font-size:10px; font-weight:700; line-height:1.15; }
 .dposter{ position:relative; }
 /* ---------- 詳細シート（Filmarks構造、v3.9.0 締め直し） ----------
    本人判定 2026-12-23「ダボすぎ」: em寸法＋win95の行間1.7継承で間延びし、
@@ -1942,7 +1947,7 @@ async function detailFetch(ctx){
       const past=dates.filter(x=>new Date(x+'T00:00:00')<=today).pop();
       if(future && !past){
         const p=future.split('-');
-        el.innerHTML='<span class="pflag soon">'+p[0]+'<br>'+parseInt(p[1],10)+'.'+parseInt(p[2],10)+' 上映</span>';
+        el.innerHTML='<span class="pflag soon"><span class="pfy">'+p[0]+'</span><span class="pfd">'+parseInt(p[1],10)+'.'+parseInt(p[2],10)+'</span><span class="pfs">上映</span></span>';
       } else if(past && Math.round((today-new Date(past+'T00:00:00'))/86400000)<=62){
         el.innerHTML='<span class="pflag now">上映中</span>';
       } else el.innerHTML='';
@@ -2370,7 +2375,7 @@ function flagHTML(tmdbId){
   if(f.t==='now') return '<span class="pflag now">上映中</span>';
   if(f.t==='soon' && f.d){
     const p=f.d.split('-');
-    return '<span class="pflag soon">'+p[0]+'<br>'+parseInt(p[1],10)+'.'+parseInt(p[2],10)+' 上映</span>';
+    return '<span class="pflag soon"><span class="pfy">'+p[0]+'</span><span class="pfd">'+parseInt(p[1],10)+'.'+parseInt(p[2],10)+'</span><span class="pfs">上映</span></span>';
   }
   return '';
 }
@@ -6186,6 +6191,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.62', d:'2026年12月23日', notes:[
+    '上映日の旗をFilmarksの形にした（年・月日・上映が大きく読みやすいリボン型、公開中は縦の上映中リボン）。色はPopcornに合わせた（公開予定はマスタード、公開中は深紅）',
+  ]},
   { v:'3.9.61', d:'2026年12月23日', notes:[
     '検索トップの今公開中と公開予定を、もっと多く表示するようにした（各20件までだったのを各100件まで）。上映日の旗の文字も大きく読みやすくした',
   ]},
@@ -7771,7 +7779,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.61';
+const APP_VERSION='3.9.62';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
