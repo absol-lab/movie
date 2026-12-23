@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.23">
+<meta name="app-version" content="3.9.24">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1574,7 +1574,7 @@ async function detailFetch(ctx){
       +'<a class="dtrailerbtn" href="https://www.youtube.com/watch?v='+encodeURIComponent(tr.key)+'" target="_blank" rel="noopener">YouTubeアプリで開く</a></div>';
   }
 }
-/* v3.9.21〜v3.9.23 YouTubeサインイン（本人「弾くのところにyoutubeの
+/* v3.9.21〜v3.9.24 YouTubeサインイン（本人「弾くのところにyoutubeの
    動画と同期させてたじゃん。あれ確か最初広告うざいって話してた」
    「一度ログインしたら記憶するようにしといてね」「サインイン済みに
    なってるのに広告出る」「サインインは設定に移動させて欲しい。
@@ -1597,7 +1597,21 @@ async function detailFetch(ctx){
    作り直すのと同じ）。埋め込みは33RPM tsEmbedHtml・図鑑 playViewerVideo
    と同じ形（youtube.com、storage-access、referrerpolicy、rel=0）。
    正直な限界: 埋め込みがそのセッションを見れるかはWebKit側の判断で
-   アプリからは保証できない。実機で広告が出ないかが最終判定。 */
+   アプリからは保証できない。実機で広告が出ないかが最終判定。
+   v3.9.24 差の特定（本人「おかしいな。こうこくでる。arcanumとか
+   33rpmってどうやってたの」、サイト越えトラッキング防止は元から
+   オフだった）: 埋め込み・ドメイン・GSIは3アプリとも同形だった。
+   違うのはセッションの作り方。図鑑で実機解決した形（2026-11-17）は
+   「YouTubeにログイン」の素のリンク（href=https://www.youtube.com/、
+   targetなし）でアプリ内ブラウザ（シート）を開き、その中で
+   YouTube本体にログインして youtube.com の第一者セッションを作る
+   こと＋トラッキング防止オフ。33RPMもGSI＋トラッキング防止オフ
+   ＋再サインインで解決（2026-12-03「いけた」）。PopcornはGSI
+   （accounts.google.com側）だけで、youtube.com本体のセッションが
+   無かった。修正: 設定パネルに図鑑と同じ素のログインリンクを主
+   ボタンとして追加（target=_blankにするとユニバーサルリンクで
+   YouTubeアプリが開くので付けない。素のリンクはアプリ内ブラウザで
+   開くことを図鑑で実機確認済み）。GSIボタンは併置のまま。 */
 const YT_SIGNIN_CLIENT_ID='386087008053-de53ufnkvcnbjslkuhmq2l2pm9fj4c2t.apps.googleusercontent.com';
 const YT_SIGNED_KEY='movie.ytSignedIn';
 let ytSignedInSession=false;
@@ -5005,6 +5019,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.24', d:'2026年12月23日', notes:[
+    '予告編に広告が出る件、Arcanum・33RPMと突き合わせて差を特定した。埋め込みの形は同じで、違ったのはログインの作り方。Arcanumで効いた「YouTubeにログイン」（開いた画面の中でYouTube本体にログインする形）を設定のYouTubeに追加した。開いた画面でログインして閉じてから予告編を再生してほしい。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログイン'] },
   { v:'3.9.23', d:'2026年12月23日', notes:[
     '設定のYouTubeサインインを押すとYouTubeアプリに飛んでしまうのを直した。33RPMの現行と同じく、アプリの中でポップアップでサインインが完結する形に戻した。一度サインインすれば記憶する'] },
   { v:'3.9.22', d:'2026年12月23日', notes:[
@@ -5280,8 +5296,9 @@ function renderPanel(){
   }
   else if(key==='youtube'){
     h='<div class="card"><div style="font-weight:700">YouTube</div>'
-      +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'YouTubeにサインイン済み（もう一度）':'YouTubeにサインイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">予告編の再生で Premium を効かせるためのサインインです。アプリの中で完結します。一度サインインすれば記憶するので、次回以降は毎回ログインしなくて大丈夫です。</div></div>';
+      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://www.youtube.com/">YouTubeにログイン</a>'
+      +'<button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'サインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">「YouTubeにログイン」で開いた画面の中でログインして、閉じてから予告編を再生してください。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -5944,7 +5961,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.23';
+const APP_VERSION='3.9.24';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
