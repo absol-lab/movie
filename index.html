@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.12">
+<meta name="app-version" content="3.9.13">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -2270,68 +2270,86 @@ const SPH_GENRES=[
 const SPH_GENRE_ALIAS={ 'アニメーション':['アニメーション','アニメ'], '恋愛':['恋愛','ロマンス'] };
 const SPH_CLS_EXCLUDE={1218925:1,12493:1,1170608:1}; /* チェンソーマン/天国と地獄/デューンPART3 */
 function sphereClassify(it,d){
-  /* d=作品詳細（budget/revenue/production_companies/belongs_to_collection/
-     keywords/genres/adult）。実データが無い項目は加点も必須充足もしない。 */
+  /* B/Z/P v2.0（GPT協議2026-12-23「前回は厳しすぎた」）:
+     B級=ジャンル娯楽性の強い比較的低予算商業映画。評価・知名度は不問
+     （投票上限・高人気除外・大手単独除外は廃止）。準低予算区分を追加し、
+     4経路OR（直接根拠／制作系譜／規模+特徴／公開形態+特徴）で拾う。
+     確定・候補・要確認の3段階（it.clsTier）。B候補・Z候補も壁に出す。
+     P級は確定だけ壁に出す（候補は要確認として出さない）。
+     Z級は珍品性が必須（極低予算+低評価だけでは非該当）。
+     P級は複数根拠、adult単独禁止。代表作辞書は持たない
+     （シャークネード/ピラニア/トレマーズも自動判定で拾う。実データ検証済み）。
+     キーワード名は/search/keywordで実在確認したものだけを候補取得に使う
+     （b-movie/z-movie/pornographic filmは実在しないので使わない）。 */
   if(!it || !d) return null;
+  it.clsTier=null;
   if(it.tmdbId && SPH_CLS_EXCLUDE[it.tmdbId]) return null;
   const vc=it.vc||d.vote_count||0, va=it.va||d.vote_average||0;
   const year=it.year||(d.release_date?parseInt(d.release_date.slice(0,4),10):null);
-  const budget=(typeof d.budget==='number' && d.budget>0)?d.budget:null;
-  const revenue=(typeof d.revenue==='number' && d.revenue>0)?d.revenue:null;
+  const budget=(typeof d.budget==='number' && d.budget>0)?d.budget:null; /* 0は欠損 */
   const kws=((d.keywords&&d.keywords.keywords)||[]).map(k=>String(k.name||'').toLowerCase());
   const hasKw=list=>list.some(k=>kws.indexOf(k)>=0);
   const companies=(d.production_companies||[]).map(c=>String(c.name||'').toLowerCase());
   const hasCo=list=>companies.some(c=>list.some(x=>c.indexOf(x)>=0));
   const genres=it.genres||(d.genres||[]).map(g=>g.name);
   const isAnime=genres.indexOf('アニメーション')>=0||genres.indexOf('アニメ')>=0;
-  /* 大作除外ガード先行 */
-  const bigBudget=!year?100000000:year<1980?20000000:year<1990?30000000:year<2000?50000000:year<2010?75000000:100000000;
-  if(vc>=10000) return null;
-  if(budget!==null && budget>=bigBudget) return null;
-  if(revenue!==null && revenue>=300000000) return null;
-  if(d.belongs_to_collection && ((budget!==null&&budget>=50000000)||vc>=5000)) return null;
-  const clearTag=hasKw(['b-movie','z-movie','mockbuster','pornographic film','softcore','hardcore']);
-  if(vc>=500 && va>=7.8 && !clearTag) return null; /* 名作保護 */
-  /* P級: adult単独禁止。Pキーワード＋複数根拠 */
-  const pKw=hasKw(['pornographic film','pornography','hardcore','softcore','sexploitation','adult film','erotic film']);
-  const pCo=hasCo(['vivid','wicked pictures','digital playground','penthouse','hustler','evil angel','brazzers','marc dorcel','private media']);
-  let pScore=0;
-  if(hasKw(['pornographic film','pornography'])) pScore+=4;
-  if(hasKw(['hardcore'])) pScore+=4;
-  if(hasKw(['softcore'])) pScore+=3;
-  if(hasKw(['sexploitation'])) pScore+=3;
-  if(hasKw(['erotic film','adult film'])) pScore+=2;
-  if(d.adult||it.adult) pScore+=2;
-  if(pCo) pScore+=2;
-  if(pKw && (d.adult||it.adult||hasKw(['softcore','hardcore'])||pCo) && pScore>=5) return 'P級';
-  /* Z級: Zタグ/制作形態＋極低予算かZ系会社。低評価だけでは入れない */
-  const zKw=hasKw(['z-movie','mockbuster','so bad it\'s good','so bad its good']);
-  const zCo=hasCo(['the asylum','polonia','wild eye releasing','srscinema','srs cinema']);
-  let zScore=0;
-  if(hasKw(['z-movie'])) zScore+=4;
-  if(hasKw(['mockbuster'])) zScore+=3;
-  if(hasKw(['so bad it\'s good','so bad its good'])) zScore+=3;
-  if(budget!==null&&budget<=500000) zScore+=3; else if(budget!==null&&budget<=2000000) zScore+=2;
-  if(zCo) zScore+=3;
-  if(va>0&&va<=4.5) zScore+=1;
-  if(vc>=200) zScore+=1;
-  if(zKw && ((budget!==null&&budget<=2000000)||zCo) && zScore>=7) return 'Z級';
-  /* B級: 親和ジャンル＋B傾向＋（低予算かB専門会社）。評価加点なし。アニメ自動除外 */
-  if(isAnime) return null;
-  const bGenre=genres.some(g=>['ホラー','スリラー','SF','ファンタジー','ミステリー','犯罪','アクション','西部劇'].indexOf(g)>=0);
-  const bKw=hasKw(['b-movie','cult film','exploitation film','grindhouse','slasher','monster movie','drive-in']);
-  const bCo=hasCo(['troma','full moon','cannon films','cannon group','new world pictures','american international pictures','hammer film']);
-  const lowBudget=budget!==null&&budget<=15000000;
-  let bScore=0;
-  if(hasKw(['b-movie'])) bScore+=3;
-  if(hasKw(['cult film','exploitation film','grindhouse'])) bScore+=2;
-  if(hasKw(['slasher','monster movie','drive-in'])) bScore+=1;
-  if(budget!==null&&budget<=5000000) bScore+=3; else if(lowBudget) bScore+=2;
-  if(bCo) bScore+=3;
-  if(bGenre) bScore+=1;
-  if(vc>0&&vc<=3000) bScore+=1;
-  if(bGenre && bKw && (lowBudget||bCo) && bScore>=5) return 'B級';
-  return null;
+  /* 年代別予算区分（名目USD）: 低／準低／大作。2000年〜は協議値
+     低800万・準1800万・大作6000万以上。極低はZ級用。 */
+  const tier=!year?[8000000,18000000,60000000,500000]
+    :year<1960?[500000,1500000,10000000,50000]
+    :year<1980?[1500000,4000000,20000000,150000]
+    :year<2000?[5000000,15000000,40000000,300000]
+    :[8000000,18000000,60000000,500000];
+  const lowBudget=budget!==null&&budget<=tier[0];
+  const quasiBudget=budget!==null&&budget<=tier[1];
+  const extremeLow=budget!==null&&budget<=tier[3];
+  if(budget!==null && budget>=tier[2]) return null; /* 大作だけは除外 */
+  const directKw=hasKw(['b-horror','exploitation film','grindhouse','creature feature','monster movie']);
+  const featureKw=directKw||hasKw(['campy','animal horror','slasher','drive-in','cult film','creature','sexploitation']);
+  const bGenre=genres.some(g=>['ホラー','スリラー','SF','サイエンスフィクション','ファンタジー','ミステリー','犯罪','アクション','西部劇','コメディ','アドベンチャー','テレビ映画'].indexOf(g)>=0);
+  /* 名作保護は狭く: 高評価・多数投票で直接根拠が無いものは要確認（壁に出さない） */
+  const masterpiece=vc>=1000 && va>=8.0 && !directKw;
+  /* P級: 複数根拠必須。adult単独は要確認 */
+  const pKwStrong=hasKw(['pink film','roman porno','sexploitation','softcore']);
+  const pKw=pKwStrong||hasKw(['erotic film','pornographic film','hardcore']);
+  const pCo=hasCo(['vivid','wicked pictures','digital playground','penthouse','hustler','evil angel','brazzers','marc dorcel','private media','nikkatsu roman porno']);
+  const pEvidence=(pKw?1:0)+((d.adult||it.adult)?1:0)+(pCo?1:0)
+    +((hasKw(['pink film','roman porno'])&&hasKw(['softcore','erotic film','sexploitation']))?1:0);
+  if(pKw && pEvidence>=2 && (pKwStrong||d.adult||it.adult||pCo)){ it.clsTier='確定'; return 'P級'; }
+  if((d.adult||it.adult) && !pKw){ it.clsTier='要確認'; return null; }
+  /* Z級: 珍品タグ＋極低予算が必須。低評価・極低予算だけでは非該当。
+     シャークネード（予算100万・so bad it's good・The Asylum）は極低でないので
+     Zに吸われずB級へ行く。 */
+  const zKw=hasKw(['mockbuster','shot on video',"so bad it's good",'so bad it’s good','z-movie']);
+  const zCo=hasCo(['polonia','wild eye releasing','srs cinema','srscinema']);
+  if(zKw && extremeLow && !masterpiece){
+    it.clsTier=(va>0&&va<=5.0)||zCo||hasKw(['mockbuster']) ? '確定' : '候補';
+    return 'Z級';
+  }
+  if(zKw && zCo && quasiBudget && va>0 && va<=4.5 && !masterpiece){
+    it.clsTier='候補'; return 'Z級';
+  }
+  /* B級: アニメ自動除外。評価・投票数・人気・大手会社では除外しない */
+  if(isAnime || !bGenre) return null;
+  const bCo=hasCo(['troma','full moon','cannon films','cannon group','new world pictures','new horizon','american international pictures','hammer film','the asylum','syfy']);
+  const tvForm=genres.indexOf('テレビ映画')>=0;
+  const rdTypes=new Set();
+  ((d.release_dates&&d.release_dates.results)||[]).forEach(x=>
+    (x.release_dates||[]).forEach(r=>rdTypes.add(r.type)));
+  const nonTheatrical=rdTypes.size>0 && !rdTypes.has(3) && !rdTypes.has(2);
+  let route=null;
+  if(directKw) route='確定';                                   /* 1 直接根拠 */
+  else if(bCo && featureKw) route='確定';                      /* 2 制作系譜 */
+  else if(bCo && quasiBudget) route='確定';                    /* 2 制作系譜+規模 */
+  else if(lowBudget && featureKw) route='確定';                /* 3 規模+特徴 */
+  else if(quasiBudget && featureKw) route='候補';              /* 3 準低予算+特徴（トレマーズ型） */
+  else if((tvForm||nonTheatrical) && featureKw) route='候補';  /* 4 公開形態+特徴 */
+  else if(bCo) route='候補';                                   /* 2 系譜のみ */
+  if(!route) return null;
+  if(masterpiece && route!=='確定'){ it.clsTier='要確認'; return null; }
+  if(masterpiece && !directKw && !bCo){ it.clsTier='要確認'; return null; }
+  it.clsTier=route;
+  return 'B級';
 }
 function sphereItemInGenre(it,key){
   if(!key || key==='all') return true;
@@ -2575,7 +2593,7 @@ async function sphereFetchTmdb(){
   });
   /* B/Z/P候補: キーワード名を/search/keywordで実在確認してからIDを使う
      （推測ハードコード禁止）。候補は後段で作品詳細を取りsphereClassifyで判定。 */
-  const clsKwNames=['b-movie','cult film','exploitation film','grindhouse','z-movie','mockbuster','pornographic film','softcore','erotic film'];
+  const clsKwNames=['b-horror','cult film','exploitation film','grindhouse','creature feature','monster movie','campy','animal horror','slasher','mockbuster',"so bad it's good",'so bad it’s good','shot on video','softcore','sexploitation','erotic film','pink film','roman porno']; /* 実在確認済みのみ（b-movie等は無い） */
   const kwIds={};
   try{
     const kwRes=await Promise.allSettled(clsKwNames.map(n=>tmdbFetch('/search/keyword?query='+encodeURIComponent(n))));
@@ -2587,7 +2605,7 @@ async function sphereFetchTmdb(){
   }catch(e){}
   if(rev!==dataRev) return;
   Object.keys(kwIds).forEach(n=>{
-    const adultKw=(n==='pornographic film'||n==='softcore'||n==='erotic film');
+    const adultKw=(n==='softcore'||n==='erotic film'||n==='sexploitation'||n==='pink film'||n==='roman porno');
     for(let pg=1;pg<=2;pg++)
       reqs.push({tag:'clscand',url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=20&with_keywords='+kwIds[n]+(adultKw?'&include_adult=true':'')+'&page='+pg});
   });
@@ -2624,12 +2642,16 @@ async function sphereFetchTmdb(){
   if(!cand.length){ sphereGenreBar(); return; }
   cand.sort((a,b)=>((b.pop*Math.log10(b.vc+10))-(a.pop*Math.log10(a.vc+10))));
   /* B/Z/P判定: 候補だけ作品詳細（予算・会社・キーワード等）を取って判定 */
-  const clsPool=cand.filter(it=>it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]).slice(0,180);
+  /* 候補取得: キーワード経由を優先し、ジャンル経由の候補も判定に回す
+     （トレマーズ型はキーワード経由で来ないことがある） */
+  const clsPool=cand.filter(it=>it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]).slice(0,160)
+    .concat(cand.filter(it=>!it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]
+      && (it.genres||[]).some(g=>['ホラー','スリラー','SF','ファンタジー','アクション','コメディ'].indexOf(g)>=0)).slice(0,80));
   for(let i=0;i<clsPool.length;i+=12){
     if(rev!==dataRev) return;
     const batch=clsPool.slice(i,i+12);
     const details=await Promise.allSettled(batch.map(it=>
-      tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=keywords')));
+      tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=keywords,release_dates')));
     details.forEach((r,j)=>{
       if(r.status!=='fulfilled' || !r.value) return;
       const it=batch[j];
@@ -4863,6 +4885,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.13', d:'2026年12月23日', notes:[
+    'B級・Z級・P級の基準を緩めた。前回は厳しすぎてB級が少なかった。B級はジャンル娯楽性の強い比較的低予算の商業映画で、評価や知名度は問わない。準低予算の区分を足し、直接根拠・制作系譜・規模と特徴・公開形態と特徴の4経路で拾う。確定と候補の両方を壁に出す。シャークネード、ピラニア、トレマーズが入る。Z級は珍品性が必須で、極低予算と低評価だけでは入れない。P級は複数根拠が必要で、成人向けフラグだけでは入れない']},
   { v:'3.9.12', d:'2026年12月23日', notes:[
     'ポスターの比率を全画面で点検した。カード・詳細・似ている作品・リストは2:3で合っていたが、カレンダーのマスが3:4でポスターの上下が切れていたので2:3に直した。リストの小ポスターも内側の余白で比率がずれていたので詰めた。画像は引き伸ばさず、切り取りは中央基準に統一']},
   { v:'3.9.11', d:'2026年12月23日', notes:[
@@ -5768,7 +5792,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.12';
+const APP_VERSION='3.9.13';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
