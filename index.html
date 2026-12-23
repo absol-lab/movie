@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.1">
+<meta name="app-version" content="3.9.2">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -434,7 +434,8 @@ figure.work .ph{ position:relative; }
 .dposter{ position:relative; width:124px; }
 .dposter img{ width:124px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
 .dposter .pfb2{ width:124px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
-.dpeople{ flex:1; min-width:0; }
+.drightcol{ flex:1; min-width:0; } /* v3.9.2 本人「見たとかみたいの位置違くね？」: Filmarksでは観た/観たいは右側・キャスト欄の下（もっと見るの近く）。左ポスターの下ではない */
+.dpeople{ min-width:0; }
 .dphead{ font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.08em; margin:9px 0 3px; line-height:1.3; }
 .dphead:first-child{ margin-top:0; }
 .dprow{ display:block; width:100%; text-align:left; padding:6px 9px; margin-bottom:4px;
@@ -449,13 +450,15 @@ button.dprow{ cursor:pointer; }
 .dvote .vnum{ font-weight:800; font-size:15px; }
 .dvote .vsub{ color:var(--sub); font-size:10.5px; width:100%; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
-.dtoggle{ display:flex; gap:6px; margin-top:8px; }
-.dtoggle button{ flex:1; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3px;
-  min-height:44px; padding:8px 0; background:rgba(128,128,128,.16); border:none; border-radius:8px;
+.dtoggle{ display:flex; gap:0; margin-top:12px; } /* Filmarksの黄色ボタンは右列幅で2分割・隙間なし */
+.dtoggle button{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  min-height:56px; padding:8px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
   font:inherit; font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; line-height:1.3;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.dtoggle button svg{ width:16px; height:16px; display:block; flex:none; }
+.dtoggle button svg{ width:20px; height:20px; display:block; flex:none; }
 .dtoggle button.on{ background:#ffe600; color:#190A05; } /* 観た/観たい黄色（Filmarks形、人数は捏造せず自分のトグル） */
+.dtoggle button:first-child{ border-radius:8px 0 0 8px; }
+.dtoggle button:last-child{ border-radius:0 8px 8px 0; }
 /* 予告編は1枠だけ: 検索リンク→（公式が見つかれば）再生ボタン→再生画面 */
 .dtrailer{ margin-top:12px; }
 #lightbox .dtrailerbtn{ display:flex; align-items:center; justify-content:flex-start; width:100%;
@@ -1220,8 +1223,9 @@ function detailPeopleHTML(ctx, d, showAll){
   return rows;
 }
 function detailToggleHTML(ctx){
-  /* Filmarksの観た/観たい人数の位置には自分のトグルを置く（他サービスの
-     数値は捏造しない）。 */
+  /* Filmarksの観た/観たい人数の位置（右側・キャスト欄の下、もっと見るの
+     近く）に自分のトグルを置く（他サービスの数値は捏造しない）。
+     v3.9.2 本人「見たとかみたいの位置違くね？」で左ポスター下から移動。 */
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
     : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
@@ -1328,8 +1332,9 @@ function renderDetail(){
   h+='<div class="dtop"><div class="dpostercol"><div class="dposter">'
     +(poster?'<img src="'+escA(poster)+'" alt="" onerror="this.remove()">':'<div class="pfb2">'+esc(ctx.title||'')+'</div>')+(ctx.tmdbId?'<span id="dflag">'+flagHTML(ctx.tmdbId)+'</span>':'')
     +'</div><div class="dvote" id="dvote">'+detailVoteHTML(ctx,null)+'</div>'
+    +'</div><div class="drightcol"><div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false)+'</div>'
     +detailToggleHTML(ctx)
-    +'</div><div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false)+'</div></div>';
+    +'</div></div>';
   /* 予告編は1枠: まず検索リンク、公式トレーラーが見つかれば同じ枠が再生ボタンに変わる */
   h+='<div class="dtrailer" id="dtrailer"><a class="dtrailerbtn" href="https://www.youtube.com/results?search_query='
     +encodeURIComponent((ctx.title||'')+' 予告編')+'" target="_blank" rel="noopener">予告編を検索</a></div>';
@@ -4545,6 +4550,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.2', d:'2026年12月23日', notes:[
+    '詳細の観た／観たいボタンの位置をFilmarksと同じにした。左ポスターの下から、右側のキャスト欄の下（もっと見るの近く）へ移した']},
   { v:'3.9.1', d:'2026年12月23日', notes:[
     'ポスターの現地版の選び方を直した。日本映画は日本版ポスターを最優先にし、文字なしアートや英語版に負けないようにした。海外映画はその国の現地版ポスターの中で一番センスあるものを選ぶ。『告白』が英語版ポスターになっていたのが直る',
     '詳細シートの上がぼけて題名が読みにくかったのを直した。シートを上端から離し、題名付近にぼかしがかからないようにした。詳細はFilmarksの形（題名・原題・公開日などの1行、左にポスターと評価、右に監督／脚本／キャスト、予告編を検索、観た／観たい、観るタブ）にそろえた']},
@@ -5422,7 +5429,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.1';
+const APP_VERSION='3.9.2';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
