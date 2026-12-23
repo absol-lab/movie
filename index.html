@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.7.1">
+<meta name="app-version" content="3.7.2">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1840,7 +1840,7 @@ function sphereHTML(){
 }
 const SPH={ items:[], raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
-  lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false },
+  lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
   layout:null, atlasCanvas:null, atlasReset:true };
 function sphereCatalogItems(){
@@ -1850,48 +1850,105 @@ function sphereCatalogItems(){
     genres:p.film.genres||[], poster:p.film.poster||null, score:p.score }));
 }
 function sphereBuildPoints(){ SPH.layout=null; SPH.center=-1; SPH.centerCand=-1; SPH.atlasReset=true; }
-/* v3.7.0 壁ビュー（本人2026-12-23 08:31訂正「球体じゃないよ。ポスター
-   四角いでしょ？それを中心に周りが圧縮されるんだよ」＋「周りが圧縮される
-   やつの方が近かった」「もっとにゅーんって前に出てきてた」）:
+/* v3.7.2 壁ビュー（GPT協議4回目＋本人「飛び出しもっとゆっくり」）:
    球体でも独立カードの山積みでもなく、中心の四角いポスターが手前に
-   せり出し、その周りのポスターが圧縮される膜レンズ。壁の格子全体に
-   連続な放射写像を掛けるので、ポスター同士は決して重ならず、中心から
-   離れるほど放射方向に圧縮されて細くなり、微小な点群へ戻る。
-   写像（画面半径 rho と壁半径 e の関係、px単位、幅390基準）:
-     rho(e) = e + A1*tanh(e/b1)/(1+(e/L1)^2) + A2*tanh(e/b2)/(1+(e/L2)^2)
-     A1=56,b1=3.2,L1=45（中心のせり出し） A2=97,b2=21,L2=138（広い落差）
-   v3.7.1（本人08:42 nothing-to-watch比較）: 中心ポスター約110x150px
-   （画面幅の約3割、四角く歪まない）、隣約42px、その次約23/15pxと
-   何段階もかけて緩やかに圧縮される。影響が広いので点群の列自体が
-   中心へ向かって曲がり、トンネル感が出る。縦は楕円率0.9で島を縦に伸ばしすぎない。
-   描画はWebGLフラグメントシェーダーの逆変換（ピクセルごとに壁の
-   どのポスターか計算）。ポスターと黒い隙間は一体で写像され、隙間から
-   背景が透けることはない。通常時は2.0x3.0pxの暗い点（明るさ30%）で
-   黒が主役。開く時はばねのオーバーシュートで中心が手前に迫る。 */
-const SPH_A=56, SPH_B=3.2, SPH_L=45, SPH_A2=97, SPH_B2=21, SPH_L2=138, SPH_ELL=0.9;
-function sphereRho(e,A,b,L){
-  const A2=A*(SPH_A2/SPH_A), b2=b*(SPH_B2/SPH_B), L2=L*(SPH_L2/SPH_L);
-  return e + A*Math.tanh(e/b)/(1+(e/L)*(e/L)) + A2*Math.tanh(e/b2)/(1+(e/L2)*(e/L2));
+   せり出し、その周りが圧縮される膜レンズ。拡大中心は格子交点ではなく
+   1枚のポスター中心（ジッタ後の中心）に一致させる。
+   写像は格子単位の単調プロファイル P(t)（PCHIP補間、折り返しなし）:
+     t=0→0, 0.4→7.6, 0.6→9.0, 1→11.8, 2→16.0, 3→18.0, 4→19.5,
+     6→21.3, 16→26.1, 24→29.0, 36→36.0（境界で倍率1へ戻る）
+   中心集中型の分布: 中心幅約96px、左右1枚目約36px、2枚目約17px、
+   3枚目約9px、4枚目約5px、通常約2.35px。最初の2枚で大きく縮小し、
+   その先は長い距離（変形範囲直径420〜480px）で点群へ戻す。
+   格子ピッチ水平6.5px/垂直7.7px（幅390基準）。通常ポスター
+   2.35x3.4px、明るさ35%、ジッタX±0.5/Y±0.7px固定乱数。
+   描画はWebGLフラグメントシェーダーの逆変換。角丸マスクも逆写像に
+   通し、中心角丸約12px・中心と隣の隙間約7px・境界の柔らかさ約1px。
+   動きは押下時間で拡大強度が連続進行（本人の「もっとゆっくり」優先で
+   協議値より遅め）。指追従は速く（時定数25ms）。 */
+const SPH_PITCH_X=6.5, SPH_PITCH_Y=7.7, SPH_VF=1.15;
+const SPH_PROFILE_X=[0,0.4,0.6,1,2,3,4,6,16,24,36,72];
+const SPH_PROFILE_C=[
+  [-7.926829,-16.829268,27,0],[68.292683,-27.317073,9.731707,7.6],
+  [-9.722222,3.888889,7,9],[-0.245878,-0.998566,5.444444,11.8],
+  [0.423963,-1.133641,2.709677,16],[-0.128571,-0.085714,1.714286,18],
+  [0.007161,-0.142894,1.157143,19.5],[0.001224,-0.031394,0.671503,21.3],
+  [0.001972,-0.021831,0.410934,26.1],[-0.000142,0.013629,0.440283,29],
+  [0.000014,0.007659,0.705882,36]];
+function sphereProfile(t){
+  if(t<=0) return 0;
+  if(t>=72) return t;
+  let i=0;
+  while(i<SPH_PROFILE_C.length-1 && t>SPH_PROFILE_X[i+1]) i++;
+  const c=SPH_PROFILE_C[i], d=t-SPH_PROFILE_X[i];
+  return ((c[0]*d+c[1])*d+c[2])*d+c[3];
 }
-function sphereRhoDeriv(e,A,b,L){
-  let d=1;
-  const terms=[[A,b,L],[A*(SPH_A2/SPH_A),b*(SPH_B2/SPH_B),L*(SPH_L2/SPH_L)]];
-  for(const [a,bb,ll] of terms){
-    const t=Math.tanh(e/bb), w=1/(1+(e/ll)*(e/ll));
-    d += a*((1-t*t)/bb*w + t*(-2*e/(ll*ll))*w*w);
+function sphereProfileDeriv(t){
+  if(t<0) t=0;
+  if(t>=72) return 1;
+  let i=0;
+  while(i<SPH_PROFILE_C.length-1 && t>SPH_PROFILE_X[i+1]) i++;
+  const c=SPH_PROFILE_C[i], d=t-SPH_PROFILE_X[i];
+  return (3*c[0]*d+2*c[1])*d+c[2];
+}
+/* セル中心からの距離ec（格子単位）ごとのポスター占有率。
+   中心0.76→隣0.94→2枚目0.92と隙間を確保し、遠方は圧縮分を補って
+   点の大きさを保ち、境界の先で通常時0.362へ戻る。 */
+const SPH_FRAC=[[0,0.76],[1,0.94],[2,0.92],[3,0.78],[4,0.68],[6,0.60],
+  [10,0.58],[16,0.65],[24,0.80],[36,0.52],[48,0.40],[72,0.362]];
+function sphereFracAt(ec){
+  if(ec<=0) return SPH_FRAC[0][1];
+  for(let i=1;i<SPH_FRAC.length;i++){
+    if(ec<=SPH_FRAC[i][0]){
+      const a=SPH_FRAC[i-1], b=SPH_FRAC[i];
+      return a[1]+(b[1]-a[1])*(ec-a[0])/(b[0]-a[0]);
+    }
   }
-  return d;
+  return 0.362;
+}
+function spherePosterWidthAt(c,q){
+  /* 幅390基準、中心からc枚目のポスター幅px */
+  const frac=0.362+(sphereFracAt(c)-0.362)*Math.max(0,Math.min(1,q));
+  const P=t=>t+Math.max(0,Math.min(1,q))*(sphereProfile(t)-t);
+  if(c===0) return 2*SPH_PITCH_X*P(frac/2);
+  return SPH_PITCH_X*(P(c+frac/2)-P(c-frac/2));
 }
 function sphereCenterSize(w,q){
-  const sc=w/390, A=SPH_A*sc*Math.max(0,q), b=SPH_B*sc, L=SPH_L*sc*(0.75+0.25*Math.max(0,q));
-  const pw=2*sphereRho(0.485*5.9*sc,A,b,L);
-  const ph=2*sphereRho(0.4925*5.9*1.35*sc*SPH_ELL,A,b,L)/SPH_ELL;
-  return { w:pw, h:ph };
+  const sc=w/390, qq=Math.max(0,Math.min(1,q));
+  const fracX=0.362+(sphereFracAt(0)-0.362)*qq;
+  const fracY=Math.min(0.97,fracX*(1.2-0.18*qq));
+  const P=t=>t+qq*(sphereProfile(t)-t);
+  return { w:2*SPH_PITCH_X*sc*P(fracX/2),
+           h:2*SPH_VF*SPH_PITCH_Y*sc*P(fracY/2) };
+}
+/* 押下時間で拡大強度が連続進行。本人の「もっとゆっくり」優先で
+   協議値（100ms15%/250ms40%/500ms75%/900ms100%）より遅め。 */
+const SPH_OPEN_CURVE=[[0,0],[180,0.12],[450,0.35],[900,0.65],[1500,1]];
+function sphereOpenProgress(ms){
+  if(ms<=0) return 0;
+  for(let i=1;i<SPH_OPEN_CURVE.length;i++){
+    if(ms<=SPH_OPEN_CURVE[i][0]){
+      const a=SPH_OPEN_CURVE[i-1], b=SPH_OPEN_CURVE[i];
+      const u=(ms-a[0])/(b[0]-a[0]);
+      return a[1]+(b[1]-a[1])*(u*u*(3-2*u));
+    }
+  }
+  return 1;
+}
+function sphereJitter(i,j,cols,rows){
+  const ci=((i%cols)+cols)%cols, cj=((j%rows)+rows)%rows;
+  return { x:(((ci*37+cj*17)%13)/12-0.5),
+           y:(((ci*23+cj*41)%15)/14-0.5)*1.4 };
+}
+function sphereCellCenter(L,i,j){
+  const jt=sphereJitter(i,j,L.cols,L.rows);
+  const sc=L.pitchX/SPH_PITCH_X;
+  return { x:(i+0.5)*L.pitchX+jt.x*sc, y:(j+0.5)*L.pitchY+jt.y*sc };
 }
 function sphereLayout(w,h){
   const n=Math.max(1,SPH.items.length);
-  const cols=66;
-  const pitchX=w/cols, pitchY=pitchX*1.35;
+  const cols=60;
+  const pitchX=w/cols, pitchY=pitchX*(SPH_PITCH_Y/SPH_PITCH_X);
   const rows=Math.max(40,Math.ceil(h/pitchY));
   const key=n+'|'+cols+'|'+rows+'|'+Math.round(w);
   if(SPH.layout && SPH.layout.key===key) return SPH.layout;
@@ -1904,7 +1961,7 @@ function sphereLayout(w,h){
   cells.forEach((c,rank)=>{ cellItem[c.j*cols+c.i]=rank%n; });
   const sc=w/390;
   SPH.layout={ key:key, cols:cols, rows:rows, cellItem:cellItem,
-    pitchX:pitchX, pitchY:pitchY, posterW:2.0*sc, posterH:3.0*sc };
+    pitchX:pitchX, pitchY:pitchY, posterW:2.35*sc, posterH:3.4*sc };
   return SPH.layout;
 }
 function sphereCellItemIndex(L,i,j){
@@ -1970,10 +2027,21 @@ async function sphereFetchTmdb(){
   SPH.items.slice(0,260).forEach(it=>sphereImg(it));
   sphereDrawSoon();
 }
+function sphereCellAtPoint(L,fx,fy){
+  /* 壁座標（px）に最も近いポスター（ジッタ後の中心で判定） */
+  const bi=Math.floor(fx/L.pitchX), bj=Math.floor(fy/L.pitchY);
+  let best=null, bestD=1e18;
+  for(let j=bj-1;j<=bj+1;j++) for(let i=bi-1;i<=bi+1;i++){
+    const c=sphereCellCenter(L,i,j);
+    const d=Math.hypot((fx-c.x)/L.pitchX,(fy-c.y)/L.pitchY);
+    if(d<bestD){ bestD=d; best={ i:i, j:j, cx:c.x, cy:c.y,
+      idx:sphereCellItemIndex(L,i,j) }; }
+  }
+  return best;
+}
 function sphereItemAt(L,fx,fy){
-  /* 壁座標（px）にあるポスター。壁は固定で、レンズが指を追う */
-  const i=Math.floor(fx/L.pitchX), j=Math.floor(fy/L.pitchY);
-  return sphereCellItemIndex(L,i,j);
+  const c=sphereCellAtPoint(L,fx,fy);
+  return c ? c.idx : -1;
 }
 function sphereSrcCenter(w,h){
   const lens=SPH.lens;
@@ -2040,7 +2108,7 @@ function sphereStart(){
 function sphereStop(){
   if(SPH.raf){ cancelAnimationFrame(SPH.raf); SPH.raf=0; }
   SPH.dragging=false;
-  if(SPH.lens){ SPH.lens.q=0; SPH.lens.qv=0; SPH.lens.target=0; SPH.lens.open=false; }
+  if(SPH.lens){ SPH.lens.q=0; SPH.lens.qv=0; SPH.lens.target=0; SPH.lens.open=false; SPH.lens.qFrom=0; SPH.lens.openMs=0; }
   SPH.snap.x=0; SPH.snap.y=0; SPH.snap.tx=0; SPH.snap.ty=0;
 }
 function sphereFrame(ts){
@@ -2054,28 +2122,29 @@ function sphereFrame(ts){
 }
 function sphereLensStep(dt){
   const L=SPH.lens; if(!L) return false;
-  /* にゅーん: 開く時は強いばねで行き過ぎて戻り、中心が手前に迫る。
-     閉じる時は弾性のある収縮。フレームレート非依存で積分する。 */
-  const opening=L.target>L.q;
-  const omega=opening?7.5:6, zeta=opening?0.72:0.8; /* v3.7.1 本人「もっとゆっくりなはず。とびだすの」 */
-  const steps=Math.max(1,Math.ceil(dt/0.008)), h=dt/steps;
-  for(let i=0;i<steps;i++){
-    const acc=omega*omega*(L.target-L.q)-2*zeta*omega*(L.qv||0);
-    L.qv=(L.qv||0)+acc*h; L.q+=L.qv*h;
+  /* 飛び出しは押下時間で拡大強度が連続進行する（もっとゆっくり）。
+     閉じる時も時間をかけて収縮する。ばねの行き過ぎは使わない。 */
+  if(L.target===1){
+    L.openMs=(L.openMs||0)+dt*1000;
+    const from=(typeof L.qFrom==='number')?L.qFrom:0;
+    L.q=from+(1-from)*sphereOpenProgress(L.openMs);
+    if(L.q>=0.999){ L.q=1; }
+  } else {
+    L.q=Math.max(0,L.q-dt/1.1);
+    if(L.q<=0.001){ L.q=0; L.openMs=0; L.qFrom=0; }
   }
-  L.q=Math.max(-0.05,Math.min(1.08,L.q));
-  /* レンズは指に追従（時定数20ms）。壁は固定 */
-  const follow=1-Math.exp(-dt/0.020);
+  L.qv=0;
+  /* レンズは指に追従（時定数25ms）。壁は固定 */
+  const follow=1-Math.exp(-dt/0.025);
   L.x+=(L.tx-L.x)*follow;
   L.y+=(L.ty-L.y)*follow;
-  /* 吸着: ドラッグ中は吸着を解き、離した後は最寄りポスター中心へ
-     滑らかに寄る（球の画面位置は動かさず、参照座標だけ吸着） */
-  const snapTau=SPH.dragging?0.030:0.045;
+  /* 吸着: ドラッグ中は吸着を解き、離した後は選択セルのジッタ後中心と
+     逆写像参照中心を一致させる（レンズ位置は動かさない） */
+  const snapTau=SPH.dragging?0.030:0.060;
   const sf=1-Math.exp(-dt/snapTau);
   SPH.snap.x+=(SPH.snap.tx-SPH.snap.x)*sf;
   SPH.snap.y+=(SPH.snap.ty-SPH.snap.y)*sf;
-  if(Math.abs(L.target-L.q)<0.002 && Math.abs(L.qv)<0.02){ L.q=L.target; L.qv=0; }
-  return Math.abs(L.target-L.q)>0.002 || Math.abs(L.qv)>0.02
+  return Math.abs(L.target-L.q)>0.002
     || Math.hypot(L.tx-L.x,L.ty-L.y)>0.5
     || Math.hypot(SPH.snap.tx-SPH.snap.x,SPH.snap.ty-SPH.snap.y)>0.3;
 }
@@ -2119,49 +2188,92 @@ function sphereGL(cv){
     'uniform vec2 uLens; uniform vec2 uSrc; uniform float uQ;',
     'uniform vec2 uPitch; uniform vec2 uGrid;',
     'uniform sampler2D uTex; uniform sampler2D uCell;',
-    'float tanhf(float x){ float ex=exp(2.0*clamp(x,-8.0,8.0)); return (ex-1.0)/(ex+1.0); }',
+    /* 格子単位の単調プロファイル P(t) と微分（PCHIP、協議4回目） */
+    'vec2 prof(float t){',
+    '  if(t<=0.0) return vec2(0.0,27.0);',
+    '  if(t>=72.0) return vec2(t,1.0);',
+    '  float x0; vec4 c;',
+    '  if(t<0.4){ x0=0.0; c=vec4(-7.926829,-16.829268,27.0,0.0); }',
+    '  else if(t<0.6){ x0=0.4; c=vec4(68.292683,-27.317073,9.731707,7.6); }',
+    '  else if(t<1.0){ x0=0.6; c=vec4(-9.722222,3.888889,7.0,9.0); }',
+    '  else if(t<2.0){ x0=1.0; c=vec4(-0.245878,-0.998566,5.444444,11.8); }',
+    '  else if(t<3.0){ x0=2.0; c=vec4(0.423963,-1.133641,2.709677,16.0); }',
+    '  else if(t<4.0){ x0=3.0; c=vec4(-0.128571,-0.085714,1.714286,18.0); }',
+    '  else if(t<6.0){ x0=4.0; c=vec4(0.007161,-0.142894,1.157143,19.5); }',
+    '  else if(t<16.0){ x0=6.0; c=vec4(0.001224,-0.031394,0.671503,21.3); }',
+    '  else if(t<24.0){ x0=16.0; c=vec4(0.001972,-0.021831,0.410934,26.1); }',
+    '  else if(t<36.0){ x0=24.0; c=vec4(-0.000142,0.013629,0.440283,29.0); }',
+    '  else { x0=36.0; c=vec4(0.000014,0.007659,0.705882,36.0); }',
+    '  float d=t-x0;',
+    '  return vec2(((c.x*d+c.y)*d+c.z)*d+c.w, (3.0*c.x*d+2.0*c.y)*d+c.z);',
+    '}',
+    'float fracAt(float ec){',
+    '  if(ec<1.0) return mix(0.76,0.94,ec);',
+    '  if(ec<2.0) return mix(0.94,0.92,ec-1.0);',
+    '  if(ec<3.0) return mix(0.92,0.78,ec-2.0);',
+    '  if(ec<4.0) return mix(0.78,0.68,ec-3.0);',
+    '  if(ec<6.0) return mix(0.68,0.60,(ec-4.0)/2.0);',
+    '  if(ec<10.0) return mix(0.60,0.58,(ec-6.0)/4.0);',
+    '  if(ec<16.0) return mix(0.58,0.65,(ec-10.0)/6.0);',
+    '  if(ec<24.0) return mix(0.65,0.80,(ec-16.0)/8.0);',
+    '  if(ec<36.0) return mix(0.80,0.52,(ec-24.0)/12.0);',
+    '  if(ec<48.0) return mix(0.52,0.40,(ec-36.0)/12.0);',
+    '  if(ec<72.0) return mix(0.40,0.362,(ec-48.0)/24.0);',
+    '  return 0.362;',
+    '}',
+    'vec2 jitterOf(vec2 ci){',
+    '  vec2 w=vec2(mod(ci.x,uGrid.x),mod(ci.y,uGrid.y));',
+    '  float jx=mod(w.x*37.0+w.y*17.0,13.0)/12.0-0.5;',
+    '  float jy=(mod(w.x*23.0+w.y*41.0,15.0)/14.0-0.5)*1.4;',
+    '  return vec2(jx,jy);',
+    '}',
     'void main(){',
     '  vec2 px=vec2(gl_FragCoord.x/uDpr, uSize.y-gl_FragCoord.y/uDpr);',
     '  float sc=uSize.x/390.0;',
-    '  float A=56.0*sc*uQ; float b=3.2*sc; float L=45.0*sc;',
-    '  float A2=97.0*sc*uQ; float b2=21.0*sc; float L2=138.0*sc;',
-    '  float dx=px.x-uLens.x; float dy=(px.y-uLens.y)*0.9;',
-    '  float rho=length(vec2(dx,dy)); float e=rho;',
+    '  float q=clamp(uQ,0.0,1.0);',
+    /* 画面→格子単位の正規化座標。R=Pq(t) を Newton 法で逆に解く */
+    '  vec2 scr=vec2((px.x-uLens.x)/uPitch.x,(px.y-uLens.y)/(uPitch.y*1.15));',
+    '  float R=length(scr); float t=R;',
     '  for(int i=0;i<10;i++){',
-    '    float t=tanhf(e/b); float w=1.0/(1.0+(e/L)*(e/L));',
-    '    float t2=tanhf(e/b2); float w2=1.0/(1.0+(e/L2)*(e/L2));',
-    '    float f=e+A*t*w+A2*t2*w2-rho;',
-    '    float d=1.0+A*((1.0-t*t)/b*w + t*(-2.0*e/(L*L))*w*w)'
-    + '              +A2*((1.0-t2*t2)/b2*w2 + t2*(-2.0*e/(L2*L2))*w2*w2);',
-    '    e=max(0.0,e-f/max(d,0.05));',
+    '    vec2 pr=prof(t);',
+    '    float pq=t+q*(pr.x-t);',
+    '    float dq=1.0+q*(pr.y-1.0);',
+    '    t=max(0.0,t-(pq-R)/max(dq,0.05));',
     '  }',
-    '  float deriv=1.0;',
-    '  { float t=tanhf(e/b); float w=1.0/(1.0+(e/L)*(e/L));',
-    '    float t2=tanhf(e/b2); float w2=1.0/(1.0+(e/L2)*(e/L2));',
-    '    deriv=1.0+A*((1.0-t*t)/b*w + t*(-2.0*e/(L*L))*w*w)'
-    + '             +A2*((1.0-t2*t2)/b2*w2 + t2*(-2.0*e/(L2*L2))*w2*w2); }',
-    '  float sf=rho>0.001?e/rho:1.0;',
-    '  vec2 src=uSrc+vec2(dx*sf,(px.y-uLens.y)*sf);',
-    '  vec2 cell=src/uPitch;',
-    '  vec2 ci=floor(cell); vec2 f=cell-ci;',
-    '  vec2 cuv=(vec2(mod(ci.x,uGrid.x),mod(ci.y,uGrid.y))+0.5)/uGrid;',
+    '  vec2 prf=prof(t);',
+    '  float deriv=1.0+q*(prf.y-1.0);',
+    '  vec2 u=R>0.0001?scr*(t/R):vec2(0.0);',
+    '  vec2 srcN=vec2(uSrc.x/uPitch.x,uSrc.y/uPitch.y)+u;',
+    /* 近傍3x3セルから、ジッタ後中心に最も近いポスターを選ぶ */
+    '  vec2 base=floor(srcN);',
+    '  float bestDist=1e9; vec2 bestCi=base; vec2 bestD=vec2(0.0);',
+    '  float bestEc=0.0; float bestFracX=0.362; float bestFracY=0.44;',
+    '  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){',
+    '    vec2 ci=base+vec2(float(i),float(j));',
+    '    vec2 cen=ci+0.5+jitterOf(ci)*sc/uPitch;',
+    '    vec2 d=srcN-cen;',
+    '    float ec=length(cen-vec2(uSrc.x/uPitch.x,uSrc.y/uPitch.y));',
+    '    float fx=mix(0.362,fracAt(ec),q);',
+    '    float fy=min(0.97,fx*mix(1.2,1.02,q));',
+    '    float rad=0.010+0.095*exp(-ec*0.7)*q;',
+    '    vec2 dp=abs(d)-vec2(fx,fy)*0.5+rad;',
+    '    float dist=length(max(dp,0.0))-rad;',
+    '    if(dist<bestDist){ bestDist=dist; bestCi=ci; bestD=d; bestEc=ec;',
+    '      bestFracX=fx; bestFracY=fy; }',
+    '  }',
+    '  vec2 cuv=(vec2(mod(bestCi.x,uGrid.x),mod(bestCi.y,uGrid.y))+0.5)/uGrid;',
     '  vec4 enc=texture2D(uCell,cuv);',
     '  float idx=floor(enc.r*255.0+0.5)+floor(enc.g*255.0+0.5)*256.0;',
     '  float slotCol=mod(idx,32.0); float slotRow=floor(idx/32.0);',
-    '  float ec=e/(10.0*sc); float q01=clamp(uQ,0.0,1.0);',
-    '  float g=exp(-pow(ec/5.0,2.0))*q01;',
-    '  float fracX=mix(0.339,0.970,g); float fracY=mix(0.377,0.985,g);',
-    '  vec2 mx=vec2((1.0-fracX)*0.5,(1.0-fracY)*0.5);',
-    '  float rad=0.045*g+0.008;',
-    '  vec2 dp=abs(f-0.5)-vec2(fracX,fracY)*0.5+rad;',
-    '  float dist=length(max(dp,0.0))-rad;',
-    '  float alpha=smoothstep(0.014,-0.014,dist);',
-    '  vec2 uv=vec2((f.x-mx.x)/fracX,(f.y-mx.y)/fracY);',
+    /* 角丸マスクも逆写像を通す。境界の柔らかさ約1px */
+    '  float soft=clamp(1.1/(deriv*uPitch.x),0.002,0.06);',
+    '  float alpha=smoothstep(soft,-soft,bestDist);',
+    '  vec2 uv=vec2(bestD.x/bestFracX+0.5,bestD.y/bestFracY+0.5);',
     '  vec2 auv=vec2((slotCol+0.02+clamp(uv.x,0.0,1.0)*0.96)/32.0,',
     '                (slotRow+0.02+clamp(uv.y,0.0,1.0)*0.96)/32.0);',
     '  vec3 col=texture2D(uTex,auv).rgb;',
-    '  float bright=0.30+0.70*exp(-pow(ec/6.0,2.0))*q01;',
-    '  float shade=mix(1.0,clamp(0.78+0.22*deriv,0.72,1.04),q01);',
+    '  float bright=0.35+0.65*exp(-pow(bestEc/2.5,2.0))*q;',
+    '  float shade=mix(1.0,clamp(0.82+0.18*deriv,0.78,1.05),q);',
     '  gl_FragColor=vec4(col*bright*shade*alpha,1.0);',
     '}'
   ].join('\n');
@@ -2270,9 +2382,10 @@ function sphereDrawFallback(cv,w,h,L,lens,q){
     const idx=sphereCellItemIndex(L,i,j); if(idx<0) continue;
     let g=groups.get(idx);
     if(!g){ g=[]; groups.set(idx,g); }
-    g.push([(i+0.5)*L.pitchX-L.posterW/2,(j+0.5)*L.pitchY-L.posterH/2,L.posterW,L.posterH]);
+    const cc=sphereCellCenter(L,i,j);
+    g.push([cc.x-L.posterW/2,cc.y-L.posterH/2,L.posterW,L.posterH]);
   }
-  ctx.globalAlpha=0.55;
+  ctx.globalAlpha=0.8;
   groups.forEach((rects,idx)=>{
     ctx.fillStyle=SPH.items[idx]._col||'#8a6b45';
     ctx.beginPath();
@@ -2287,7 +2400,7 @@ function sphereDrawFallback(cv,w,h,L,lens,q){
     ctx.save();
     ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=18; ctx.shadowOffsetY=6;
     ctx.beginPath();
-    if(ctx.roundRect) ctx.roundRect(x,y,sz.w,sz.h,6); else ctx.rect(x,y,sz.w,sz.h);
+    if(ctx.roundRect) ctx.roundRect(x,y,sz.w,sz.h,12); else ctx.rect(x,y,sz.w,sz.h);
     ctx.clip();
     const img=sphereImg(it);
     if(img) ctx.drawImage(img,x,y,sz.w,sz.h);
@@ -2380,13 +2493,20 @@ function sphereMount(){
       drag={ id:e.pointerId, x0:e.clientX, y0:e.clientY,
         t:performance.now(), wasOpen:wasOpen,
         startLensX:SPH.lens.x, startLensY:SPH.lens.y,
-        outside:wasOpen && distLens>(cv.clientWidth||390)*0.42,
-        centerTap:wasOpen && Math.pow((px-SPH.lens.x)/(46*sc),2)+Math.pow((py-SPH.lens.y)/(62*sc),2)<=1 };
+        outside:wasOpen && distLens>(cv.clientWidth||390)*0.55,
+        centerTap:wasOpen && Math.pow((px-SPH.lens.x)/(52*sc),2)+Math.pow((py-SPH.lens.y)/(74*sc),2)<=1 };
       SPH.dragging=true;
       if(!wasOpen){ SPH.lens.x=px; SPH.lens.y=py; }
       if(!drag.outside && !drag.centerTap){
         SPH.lens.tx=px; SPH.lens.ty=py;
-        SPH.snap.x=0; SPH.snap.y=0; SPH.snap.tx=0; SPH.snap.ty=0;
+        /* 拡大中心を1枚のポスター中心（ジッタ後）に一致させる */
+        const Ld=sphereLayout(cv.clientWidth||390,cv.clientHeight||700);
+        const cell=sphereCellAtPoint(Ld,px,py);
+        SPH.snap.tx=cell.cx-px; SPH.snap.ty=cell.cy-py;
+        if(!wasOpen){ SPH.snap.x=SPH.snap.tx; SPH.snap.y=SPH.snap.ty; }
+      }
+      if(SPH.lens.target!==1 || SPH.lens.q<1){
+        if(!wasOpen || SPH.lens.q<0.999){ SPH.lens.qFrom=SPH.lens.q; SPH.lens.openMs=0; }
       }
       SPH.lens.open=true; SPH.lens.target=1;
       try{ cv.setPointerCapture(e.pointerId); }catch(_){}
@@ -2420,8 +2540,9 @@ function sphereMount(){
         /* 吸着: 参照座標を最寄りポスター中心へ（レンズ位置は動かさない） */
         const L=sphereLayout(cv.clientWidth||390,cv.clientHeight||700);
         const srcX=SPH.lens.tx+SPH.snap.x, srcY=SPH.lens.ty+SPH.snap.y;
-        SPH.snap.tx=(Math.floor(srcX/L.pitchX)+0.5)*L.pitchX-SPH.lens.tx;
-        SPH.snap.ty=(Math.floor(srcY/L.pitchY)+0.5)*L.pitchY-SPH.lens.ty;
+        const cell=sphereCellAtPoint(L,srcX,srcY);
+        SPH.snap.tx=cell.cx-SPH.lens.tx;
+        SPH.snap.ty=cell.cy-SPH.lens.ty;
       }
       sphereStart();
     };
@@ -3924,6 +4045,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.7.2', d:'2026年12月23日', notes:[
+    '壁の膨らみを直した。拡大の中心が1枚のポスターの真ん中に一致するようになり、中心のポスターが四角く大きく出て、隣から急に小さくなり、その先は長い距離をかけて点群へ戻る。ポスターの角は丸く、隙間も開いた。飛び出す動きは押している時間でゆっくり進むようにした']},
   { v:'3.7.1', d:'2026年12月23日', notes:[
     '壁の膨らみを大きくした。中心ポスターが画面幅の約1/3になり、隣のポスターも大きく、そこから何段階もかけて緩やかに圧縮される。点群の列自体が中心へ向かって曲がってトンネルのようになり、飛び出す動きもゆっくり時間をかけてせり出すようにした']},
   { v:'3.7.0', d:'2026年12月23日', notes:[
@@ -4750,7 +4873,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.7.1';
+const APP_VERSION='3.7.2';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
