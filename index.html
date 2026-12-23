@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.77">
+<meta name="app-version" content="3.9.78">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6436,6 +6436,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.78', d:'2026年12月24日', notes:[
+    '右から入る画面は、左へ戻すスワイプで開いた元へ戻れるようにした。人物・監督・キャストの詳細、検索の入力画面、記録のカレンダー／統計、設定は画面のどこからでも戻れる。タブのトップは今まで通り左端からだけ',
+  ]},
   { v:'3.9.77', d:'2026年12月23日', notes:[
     '左端スワイプで一個前の画面に戻るように直した。今まではタブの並び順で一つ左へ行っていたので、検索画面から予告に飛んでいた。検索結果からは検索トップへ、画面を移った後は実際にいた画面へ戻る',
   ]},
@@ -7949,30 +7952,40 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
      実際にいた前の画面。どちらも無ければスワイプでは動かない
      （並び順の左隣へ勝手に飛ばない）。 */
   function backTarget(){
+    /* v3.9.78 本人「右スライドにしたやつは左スライドしたら一個前の
+       画面に戻れるようにして。全アプリ」: 一つ中に入った画面
+       （人物／監督／キャスト詳細・検索入力・記録カレンダー／統計）は
+       画面のどこからでも戻れる。タブトップは左端からだけ
+       （横スクロールや壁の操作を横取りしない）。 */
     if(currentView==='search'){
-      if(personDetail) return { act:closePersonDetail };
-      if(castDetail) return { act:closeCast };
-      if(dirDetail) return { act:closeDirector };
-      if(searchMode==='input') return { act:cancelSearchInput };
+      if(personDetail) return { act:closePersonDetail, pushed:true };
+      if(castDetail) return { act:closeCast, pushed:true };
+      if(dirDetail) return { act:closeDirector, pushed:true };
+      if(searchMode==='input') return { act:cancelSearchInput, pushed:true };
+    }
+    if(currentView==='records' && recordsSeg!=='main'){
+      return { act:function(){ setRecordsSeg('main'); }, pushed:true };
     }
     for(let i=viewHistory.length-1;i>=0;i--){
-      if(viewHistory[i] && viewHistory[i]!==currentView) return { view:viewHistory[i], hist:i };
+      if(viewHistory[i] && viewHistory[i]!==currentView){
+        return { view:viewHistory[i], hist:i, pushed:currentView==='set' };
+      }
     }
     return null;
   }
   mainEl.addEventListener('pointerdown', e=>{
     if(e.pointerType==='mouse') return;
     if(panelKey || histOpen) return;
-    if(e.clientX>28) return;
     if(e.target && e.target.closest && e.target.closest('input,textarea,select')) return;
     /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
        行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
        横スクロール行の上ではスワイプバックを始めない。 */
     if(e.target && e.target.closest && e.target.closest('.dsimrow,.trcastrow')) return;
     /* v3.9.51: 公開予定ページから右へ戻す横スライドをタブ戻りが横取りしない */
-    if(e.target && e.target.closest && e.target.closest('.nowuppager')) return;
+    if(e.target && e.target.closest && e.target.closest('.nowuppager,.svcrow,.searchkinds,.searchfilters')) return;
     const tgt=backTarget();
     if(!tgt) return;
+    if(!tgt.pushed && e.clientX>28) return; /* タブトップは左端からだけ */
     const cur=$('v-'+currentView), prev=tgt.view ? $('v-'+tgt.view) : null;
     if(!cur || (tgt.view && !prev)) return;
     d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe', tgt:tgt, cur:cur, prev:prev };
@@ -8196,7 +8209,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.77';
+const APP_VERSION='3.9.78';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
