@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.7.9">
+<meta name="app-version" content="3.7.10">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -203,6 +203,18 @@ figure.work select.selin{ max-width:100%; }
 .sphereactions .btn{ background:rgba(20,20,20,.72); color:#fff; border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(6px); }
 .sphereactions .btn.primary{ background:rgba(255,255,255,.92); color:#111; border-color:transparent; }
 .sphereactions .btn{ flex:1; }
+.roulettewrap{ margin-top:14px; text-align:center; }
+.roulettestage{ position:relative; width:min(62vw,260px); margin:0 auto; }
+.rouletteposter{ display:block; width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:14px; background:#111; }
+.rouletteposter.spin{ filter:blur(1.5px) brightness(.85); }
+.roulettefallback{ display:flex; align-items:center; justify-content:center; width:100%; aspect-ratio:2/3; border-radius:14px; background:#222; color:#fff; padding:16px; box-sizing:border-box; font-weight:800; }
+.roulettematch{ position:absolute; top:10px; right:10px; background:rgba(0,0,0,.72); color:#fff; border-radius:999px; padding:3px 11px; font-weight:800; font-size:.85em; }
+.roulettetitle{ margin-top:14px; font-size:1.25em; font-weight:800; line-height:1.35; }
+.roulettetitle .syr{ opacity:.55; font-weight:600; font-size:.78em; margin-left:7px; white-space:nowrap; }
+.roulettegenres{ display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:9px; }
+.roulettegenres span{ background:#fff; color:#111; border-radius:999px; padding:3px 12px; font-size:.74em; font-weight:700; line-height:1.5; }
+.rouletteactions{ display:flex; gap:8px; margin-top:16px; }
+.rouletteactions .btn{ flex:1; }
 /* ---------- stars (display) ---------- */
 .stars{ display:flex; gap:4px; margin-top:4px; align-items:center; }
 .stars .st{ color:var(--acc); font-size:.9em; letter-spacing:1px; }
@@ -1789,6 +1801,13 @@ function renderRec(){
     sphereMount();
     return;
   }
+  if(recViewMode()==='roulette'){
+    sphereStop();
+    wrap.innerHTML=recSegHTML()+rouletteHTML();
+    const still=ROULETTE.pick && computeRecommendations().picks.some(x=>x.film.key===ROULETTE.pick.film.key);
+    if(still && !ROULETTE.spinning) rouletteRender(ROULETTE.pick,false); else rouletteSpin();
+    return;
+  }
   sphereStop();
   let h=recSegHTML();
   const r=computeRecommendations();
@@ -1809,9 +1828,9 @@ function renderRec(){
    お気に入りがあれば TMDb similar/recommendations の候補。TMDb 由来で
    軸データが無いものは一致率を出さない（捏造しない）。 */
 const TMDB_GENRES={28:'アクション',12:'アドベンチャー',16:'アニメ',35:'コメディ',80:'犯罪',99:'ドキュメンタリー',18:'ドラマ',10751:'ファミリー',14:'ファンタジー',36:'歴史',27:'ホラー',10402:'音楽',9648:'ミステリー',10749:'ロマンス',878:'SF',10770:'テレビ映画',53:'スリラー',10752:'戦争',37:'西部劇'};
-function recViewMode(){ return (typeof UI!=='undefined' && UI.recView==='sphere') ? 'sphere' : 'card'; }
+function recViewMode(){ return (typeof UI!=='undefined' && (UI.recView==='sphere'||UI.recView==='roulette')) ? UI.recView : 'card'; }
 function setRecView(v){
-  if(v!=='card' && v!=='sphere') return;
+  if(v!=='card' && v!=='sphere' && v!=='roulette') return;
   UI.recView=v; saveUI();
   if(v!=='sphere') sphereStop();
   delete renderedRev.rec;
@@ -1823,6 +1842,7 @@ function recSegHTML(){
   return '<div class="recsegrow"><div class="chiprow">'
     + '<button class="tagchip'+(m==='card'?' on':'')+'" onclick="setRecView(\'card\')">カード</button>'
     + '<button class="tagchip'+(m==='sphere'?' on':'')+'" onclick="setRecView(\'sphere\')">壁</button>'
+    + '<button class="tagchip'+(m==='roulette'?' on':'')+'" onclick="setRecView(\'roulette\')">ルーレット</button>'
     + '</div>' + (m==='card' ? modeBarHTML() : '') + '</div>';
 }
 function sphereHTML(){
@@ -1837,6 +1857,64 @@ function sphereHTML(){
     + '<button class="btn small" onclick="sphereAdd(\'want\')">観たいに追加</button>'
     + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">観た</button>'
     + '</div></div>';
+}
+/* ルーレット（本人2026-12-23「壁の右にルーレットタブ」）:
+   おすすめ候補からランダムに1本。回転中はポスターが高速で切り替わり
+   減速して止まる。もう一度回せる・詳細・観たい/観た。 */
+let ROULETTE={ pick:null, timer:0, spinning:false };
+function rouletteHTML(){
+  return '<div class="roulettewrap" id="roulettewrap"></div>';
+}
+function roulettePickRandom(picks, avoidKey){
+  if(!picks.length) return null;
+  let p=picks[Math.floor(Math.random()*picks.length)];
+  if(picks.length>1 && avoidKey && p.film.key===avoidKey)
+    p=picks[(picks.indexOf(p)+1+Math.floor(Math.random()*(picks.length-1)))%picks.length];
+  return p;
+}
+function rouletteRender(pick, spinning){
+  const el=$('roulettewrap'); if(!el) return;
+  if(!pick){ el.innerHTML='<div class="empty">条件に合う未登録の映画がありません</div>'; return; }
+  const f=pick.film;
+  const poster=f.poster
+    ? '<img class="rouletteposter'+(spinning?' spin':'')+'" src="'+escA(enlargeUrl(f.poster))+'" alt="">'
+    : '<div class="roulettefallback">'+esc(f.title)+'</div>';
+  el.innerHTML='<div class="roulettestage">'+poster
+    + (typeof pick.score==='number' ? '<div class="roulettematch">'+pick.score+'%</div>' : '')
+    + '</div>'
+    + '<div class="roulettetitle">'+esc(f.title)+(f.year?'<span class="syr">('+f.year+')</span>':'')+'</div>'
+    + '<div class="roulettegenres">'+(f.genres||[]).slice(0,3).map(g=>'<span>'+esc(g)+'</span>').join('')+'</div>'
+    + '<div class="rouletteactions">'
+    + '<button class="btn" onclick="rouletteSpin()"'+(spinning?' disabled':'')+'>もう一度回す</button>'
+    + '<button class="btn" onclick="openCatalogDetail(\''+f.key+'\')"'+(spinning?' disabled':'')+'>詳細</button>'
+    + '</div>'
+    + '<div class="rouletteactions">'
+    + '<button class="btn" onclick="rouletteAdd(\'want\')"'+(spinning?' disabled':'')+'>観たいに追加</button>'
+    + '<button class="btn primary" onclick="rouletteAdd(\'watched\')"'+(spinning?' disabled':'')+'>観た</button>'
+    + '</div>';
+}
+function rouletteSpin(){
+  const picks=computeRecommendations().picks;
+  if(!picks.length){ ROULETTE.pick=null; rouletteRender(null,false); return; }
+  const finalPick=roulettePickRandom(picks, ROULETTE.pick?ROULETTE.pick.film.key:null);
+  ROULETTE.spinning=true;
+  clearTimeout(ROULETTE.timer);
+  const start=Date.now(), dur=1400;
+  const step=()=>{
+    const t=(Date.now()-start)/dur;
+    if(t>=1 || recViewMode()!=='roulette'){
+      ROULETTE.pick=finalPick; ROULETTE.spinning=false;
+      if(recViewMode()==='roulette') rouletteRender(finalPick,false);
+      return;
+    }
+    rouletteRender(picks[Math.floor(Math.random()*picks.length)], true);
+    ROULETTE.timer=setTimeout(step, 50+260*t*t);
+  };
+  step();
+}
+function rouletteAdd(status){
+  if(!ROULETTE.pick || ROULETTE.spinning) return;
+  addCatalogFilm(ROULETTE.pick.film.key, status, null);
 }
 const SPH={ items:[], raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
@@ -1893,7 +1971,7 @@ function sphereProfileDeriv(t){
 /* セル中心からの距離ec（格子単位）ごとのポスター占有率。
    中心0.76→隣0.94→2枚目0.92と隙間を確保し、遠方は圧縮分を補って
    点の大きさを保ち、境界の先で通常時0.362へ戻る。 */
-const SPH_FRAC=[[0,0.86],[1,0.82],[2,0.80],[3,0.68],[4,0.58],[6,0.50],
+const SPH_FRAC=[[0,0.74],[1,0.82],[2,0.80],[3,0.68],[4,0.58],[6,0.50],
   [10,0.46],[16,0.50],[24,0.62],[36,0.42],[48,0.32],[72,0.26]];
 function sphereFracAt(ec){
   if(ec<=0) return SPH_FRAC[0][1];
@@ -1915,7 +1993,7 @@ function spherePosterWidthAt(c,q){
 function sphereCenterSize(w,q){
   const sc=w/390, qq=Math.max(0,Math.min(1,q));
   const fracX=0.26+(sphereFracAt(0)-0.26)*qq;
-  const fracY=fracX*(1.2-0.10*qq);
+  const fracY=fracX*(1.2+0.08*qq);
   const P=t=>t+qq*(sphereProfile(t)-t);
   /* 等方写像（px基準）: 縦も横と同じ尺度で写すので島は丸くなる */
   return { w:2*SPH_PITCH_X*sc*P(fracX/2),
@@ -2276,7 +2354,7 @@ function sphereGL(cv){
     '  return vec2(((c.x*d+c.y)*d+c.z)*d+c.w, (3.0*c.x*d+2.0*c.y)*d+c.z);',
     '}',
     'float fracAt(float ec){',
-    '  if(ec<1.0) return mix(0.86,0.82,ec);',
+    '  if(ec<1.0) return mix(0.74,0.82,ec);',
     '  if(ec<2.0) return mix(0.82,0.80,ec-1.0);',
     '  if(ec<3.0) return mix(0.80,0.68,ec-2.0);',
     '  if(ec<4.0) return mix(0.68,0.58,ec-3.0);',
@@ -2323,7 +2401,7 @@ function sphereGL(cv){
     '    vec2 d=srcN-cen;',
     '    float ec=length(vec2((cen.x-srcCell.x)*uPitch.x,(cen.y-srcCell.y)*uPitch.y))/uPitch.x;',
     '    float fx=mix(0.26,fracAt(ec),q);',
-    '    float fy=fx*mix(1.2,1.27-0.17*exp(-ec*1.5),q);',
+    '    float fy=fx*mix(1.2,1.10+0.18*exp(-ec*1.5),q);',
     '    float rad=0.12+0.06*exp(-ec*0.7)*q;',
     '    vec2 dp=abs(d)-vec2(fx,fy)*0.5+rad;',
     '    float dist=length(max(dp,0.0))-rad;',
@@ -2337,9 +2415,9 @@ function sphereGL(cv){
     /* 角丸マスクも逆写像を通す。境界の柔らかさ約1px */
     '  float soft=clamp(1.1/(deriv*uPitch.x),0.002,0.06);',
     '  float alpha=smoothstep(soft,-soft,bestDist);',
-    /* 中心付近は表示比が横に広くなる分、絵を縦に潰さず上下を切る */
-    '  float cropY=mix(1.0,0.8,q*exp(-bestEc*0.45));',
-    '  vec2 uv=vec2(bestD.x/bestFracX+0.5,(bestD.y/bestFracY)*cropY+0.5);',
+    /* ポスターは切らず全体を表示（本人2026-12-23「ポスターが切れてる」）。
+       中心は占有率を絞って縦横比2:3に合わせ、uvは全面を使う */
+    '  vec2 uv=vec2(bestD.x/bestFracX+0.5,bestD.y/bestFracY+0.5);',
     '  vec2 auv=vec2((slotCol+0.02+clamp(uv.x,0.0,1.0)*0.96)/32.0,',
     '                (slotRow+0.02+clamp(uv.y,0.0,1.0)*0.96)/32.0);',
     '  vec3 col=texture2D(uTex,auv).rgb;',
@@ -4132,7 +4210,7 @@ function renderCast(){
 const LS_UI='movie.ui.v1';
 const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', win95:true, wtheme:'1' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView!=='sphere' && UI.recView!=='roulette') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -4157,6 +4235,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.7.10', d:'2026年12月23日', notes:[
+    '壁のポスターが切れていたのを直した。中心のポスターは上下が切れず、縦横比2:3のまま全体が見えるようになった。隣のポスターも切れにくくなった',
+    'おすすめにルーレットを追加した。カード／壁の右のルーレットを押すと、候補からランダムに1本選ばれて出る。もう一度回す、詳細へ飛ぶ、観たい・観たを付けることができる']},
   { v:'3.7.9', d:'2026年12月23日', notes:[
     '壁の島を一回り小さくした。中心のポスターは画面幅の約1/4で、隣はその半分以下ですぐ点群に戻り、隙間は太い黒い網のようになり、点群は小さくまばらで暗くなった',
     '壁の膨らみの移動を変えた。別の場所を押した瞬間に移動が始まり、移動しながら壁の中へ潜っていき、到着に合わせて浮き上がってせり出す。元の場所で一旦潜ってから移動するぎこちなさがなくなった']},
@@ -5003,7 +5084,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.7.9';
+const APP_VERSION='3.7.10';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
