@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.39">
+<meta name="app-version" content="3.9.40">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -614,7 +614,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .histrow .hk{ color:var(--sub); font-size:11px; flex:none; }
 .histdel{ color:inherit; font-size:11.5px; background:none; border:none; font:inherit; cursor:pointer; padding:2px 0 2px 8px; opacity:.85; }
 #v-search .searchbodyhide .searchrow{ display:none; }
-.dsimrow{ display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:6px; max-width:100%; } /* v3.9.17 本人「似ている作品は横スクロールだったはず。横スクロールの1列に戻す」 */
+.dsimrow{ display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:6px; max-width:100%; touch-action:pan-x pan-y; overscroll-behavior-x:contain; } /* v3.9.40 横スクロールは行自身が受ける */ /* v3.9.17 本人「似ている作品は横スクロールだったはず。横スクロールの1列に戻す」 */
 .dsimrow::-webkit-scrollbar{ display:none; }
 .dsimrow figure.work{ flex:none; width:92px; }
 /* v3.6.8: 詳細シートは #lightbox 内にあり、#lightbox img の max-width:78% が
@@ -5896,6 +5896,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.40', d:'2026年12月23日', notes:[
+    '似ている作品の横スクロールが左に戻れなくなっていたのを直した。左へ戻す右ドラッグを、詳細を閉じるスワイプが横取りしていた',
+  ]},
   { v:'3.9.39', d:'2026年12月23日', notes:[
     '検索結果の「もっと見る」ボタンを無くした。下までスクロールすると自動で続きを読み足して、ずっと下まで表示する。最初から全部は出さないので重くならない',
     '検索履歴が出っぱなしになっていたのを直した。履歴は検索タブを押した時だけ、題名が入っていない時だけ表示する',
@@ -6693,6 +6696,10 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
   el.addEventListener('pointerdown', e=>{
     if(e.pointerType==='mouse') return;
     if(e.target && e.target.closest && e.target.closest('input,textarea,select')) return;
+    /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
+       行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
+       横スクロール行の上ではスワイプバックを始めない。 */
+    if(e.target && e.target.closest && e.target.closest('.dsimrow')) return;
     if(canStart && !canStart(e)) return;
     d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe' };
   });
@@ -6760,6 +6767,10 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     if(panelKey || histOpen) return;
     if(e.clientX>28) return;
     if(e.target && e.target.closest && e.target.closest('input,textarea,select')) return;
+    /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
+       行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
+       横スクロール行の上ではスワイプバックを始めない。 */
+    if(e.target && e.target.closest && e.target.closest('.dsimrow')) return;
     const idx=NAV_VIEWS.indexOf(currentView);
     if(idx<=0) return;
     const cur=$('v-'+currentView), prev=$('v-'+NAV_VIEWS[idx-1]);
@@ -6964,7 +6975,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.39';
+const APP_VERSION='3.9.40';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
