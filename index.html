@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.75">
+<meta name="app-version" content="3.9.76">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6436,6 +6436,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.76', d:'2026年12月23日', notes:[
+    'ログイン後も予告に広告が出ていたのを直した。33RPMの弾く画面と全数比べて、予告だけ操作できない埋め込みになっていたのが違いだったので、同じ形に戻した。ログイン後は予告を一度タップして再生してほしい',
+  ]},
   { v:'3.9.75', d:'2026年12月23日', notes:[
     '設定の「YouTubeにログイン」を押すとYouTubeアプリに飛んでいたのを直した。33RPMの弾く画面と同じく、アプリの中でポップアップでログインが完結する形にした',
   ]},
@@ -6901,7 +6904,7 @@ function renderPanel(){
          バックは、まさにアプリへ飛ぶ経路なので入れず、読み込んで
          もう一度押す形にする（ytSignIn内）。 */
       +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'ログイン済み（もう一度）':'YouTubeにログイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">押すとアプリの中でログイン画面が開きます（YouTubeアプリには飛びません）。ログインしたら予告編を再生してください。Premiumのアカウントなら広告なしになります。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">押すとアプリの中でログイン画面が開きます（YouTubeアプリには飛びません）。ログインしたら予告編を一度タップして再生してください（埋め込みに触れることでログイン状態が渡ります）。Premiumのアカウントなら広告なしになります。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -7692,9 +7695,19 @@ function trailerSyncCurrent(){
   });
 }
 function trailerIframeHTML(m){
+  /* v3.9.76 本人「出るわ」（ログイン後も予告に広告）。33RPM弾くタブ
+     tsEmbedHtml・Arcanum playViewerVideo と全数比較: GSI（同じ
+     クライアントID・scope openid email・popup）、youtube.com、
+     allow（storage-access含む）、referrerpolicy は一致していた。
+     違ったのは予告フィードだけ controls-off/loop/playlist が付き、
+     無音自動再生で埋め込み自体に触れる機会が無かったこと。
+     storage-access（ログインセッションを埋め込みが見れるか）は
+     埋め込みへのユーザー操作で許可される形なので、操作できない
+     操作不可ではセッションが見えず広告が出る。33RPM/Arcanumと
+     同じく操作できる埋め込みに戻し、余分な loop/playlist も外す
+     （無音で始めて最初のタッチで音を出す形は維持）。 */
   return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
-    +'?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0&controls=0&loop=1&playlist='
-    +encodeURIComponent(m._trailerKey)+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    +'?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
 }
 function trailerStop(){
   TR.items.forEach((m,i)=>{
@@ -8133,7 +8146,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.75';
+const APP_VERSION='3.9.76';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
