@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.41">
+<meta name="app-version" content="3.9.42">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -5538,6 +5538,7 @@ function personCardHTML(kind, p){
     band:[['代表作', known?known+'本':null]] });
 }
 async function openPersonDetail(kind, id, name, profile){
+  personSortOpen=false; personWheelSel=null;
   personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true };
   renderPersonBody(kind);
   try{ window.scrollTo(0,0); }catch(e){}
@@ -5567,7 +5568,7 @@ async function openPersonDetail(kind, id, name, profile){
 }
 function closePersonDetail(){
   const k=personDetail && personDetail.kind;
-  personDetail=null;
+  personDetail=null; personSortOpen=false; personWheelSel=null;
   if(k) renderPersonBody(k);
 }
 function personWorkCardHTML(m, i){
@@ -5582,10 +5583,29 @@ function personWorkCardHTML(m, i){
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
 let personWorksSort='date'; /* v3.9.41 公開日順／評価高い順の切替 */
+const PERSON_WORKS_SORTS=[['date','公開日順'],['rating','評価高い順']];
+let personSortOpen=false; let personWheelSel=null;
 function setPersonWorksSort(v){
   if(v!=='date' && v!=='rating') return;
-  personWorksSort=v;
+  personWorksSort=v; personSortOpen=false; personWheelSel=null;
   if(personDetail) renderPersonBody(personDetail.kind);
+}
+/* v3.9.42 本人「こういう表示ね」: 順番切替は記録の並び替えと同じ
+   ホイールピッカー表示（下から出る回転ドラム、中央が選択中、右上に完了） */
+function openPersonSort(){ personSortOpen=true; personWheelSel=personWorksSort; if(personDetail) renderPersonBody(personDetail.kind); }
+function closePersonSort(){ personSortOpen=false; personWheelSel=null; if(personDetail) renderPersonBody(personDetail.kind); }
+function tapPersonWheel(k){ const w=$('personwheel'); const i=PERSON_WORKS_SORTS.findIndex(x=>x[0]===k); if(w&&i>=0) w.scrollTo({top:i*36,behavior:'smooth'}); }
+function donePersonWheel(){ setPersonWorksSort(personWheelSel||personWorksSort); }
+function bindPersonWheel(){
+  if(!personSortOpen) return;
+  const w=$('personwheel'); if(!w) return;
+  const idx=Math.max(0,PERSON_WORKS_SORTS.findIndex(x=>x[0]===(personWheelSel||personWorksSort)));
+  w.scrollTop=idx*36;
+  w.addEventListener('scroll',()=>{
+    const i2=Math.max(0,Math.min(PERSON_WORKS_SORTS.length-1,Math.round(w.scrollTop/36)));
+    personWheelSel=PERSON_WORKS_SORTS[i2][0];
+    w.querySelectorAll('.rpwitem').forEach(el=>el.classList.toggle('on',el.dataset.k===personWheelSel));
+  },{passive:true});
 }
 function personWorksSorted(){
   const list=(personDetail.works||[]).map((m,i)=>({ m:m, i:i }));
@@ -5603,12 +5623,18 @@ function personDetailHTML(kind){
   if(personDetail.loading) h+='<div class="note">読み込み中…</div>';
   else if(personDetail.works.length){
     h+=modeBarHTML();
-    /* v3.9.41 本人「順番変えるタブをつけたらいいと思う」 */
-    h+='<div class="searchkinds">'
-      +'<button type="button" class="tagchip'+(personWorksSort==='date'?' on':'')
-      +'" onclick="setPersonWorksSort(\'date\')">公開日順</button>'
-      +'<button type="button" class="tagchip'+(personWorksSort==='rating'?' on':'')
-      +'" onclick="setPersonWorksSort(\'rating\')">評価高い順</button></div>';
+    /* v3.9.42 本人「こういう表示ね」: 順番切替は記録の並び替えと同じ
+       ホイールピッカー。ボタンには今の並び順を出す */
+    const curSort=(PERSON_WORKS_SORTS.find(x=>x[0]===personWorksSort)||PERSON_WORKS_SORTS[0])[1];
+    h+='<div class="searchkinds"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button></div>';
+    if(personSortOpen){
+      const sel=personWheelSel||personWorksSort;
+      h+='<div class="recpickwrap" onclick="if(event.target===this)closePersonSort()"><div class="recpick"><div class="rpgrab"></div>'
+        +'<div class="rphead"><h3>並び替え</h3><button type="button" class="rpdone" onclick="donePersonWheel()">完了</button></div>'
+        +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="personwheel">'
+        +PERSON_WORKS_SORTS.map(x=>'<div class="rpwitem'+(sel===x[0]?' on':'')+'" data-k="'+x[0]+'" onclick="tapPersonWheel(\''+x[0]+'\')">'+x[1]+'</div>').join('')
+        +'</div></div></div></div>';
+    }
     h+=gridHTML(personWorksSorted().map(x=>personWorkCardHTML(x.m,x.i)).join(''));
   }
   else h+='<div class="empty">見つかりませんでした</div>';
@@ -5721,6 +5747,7 @@ function renderDirectors(){
   body.innerHTML=h;
   scanProviders();
   wireCardMarqueesIn(body);
+  bindPersonWheel();
 }
 
 /* ================= view: キャスト =================
@@ -5895,6 +5922,7 @@ function renderCast(){
   body.innerHTML=h;
   scanProviders();
   wireCardMarqueesIn(body);
+  bindPersonWheel();
   ensureCastData();
 }
 
@@ -5928,6 +5956,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.42', d:'2026年12月23日', notes:[
+    '監督・キャストの作品一覧の順番切替を、記録の並び替えと同じホイールピッカーの表示にした。下から出る回転ドラムで、中央が選択中、右上の完了で確定する',
+  ]},
   { v:'3.9.41', d:'2026年12月23日', notes:[
     '監督・キャストの作品一覧を公開日順にした。古い作品から順に並ぶ（公開日が無い作品は最後）。評価高い順との切り替えも付けた',
   ]},
@@ -7010,7 +7041,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.41';
+const APP_VERSION='3.9.42';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
