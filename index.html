@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.0">
+<meta name="app-version" content="3.9.1">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -331,7 +331,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #nav button.on{ color:var(--tx); font-weight:700; }
 #verBadge{ position:fixed; top:calc(env(safe-area-inset-top, 0px) + 2px); left:0; right:0; text-align:center; z-index:39; font-size:11px; font-weight:700; letter-spacing:.03em; color:#ece5d8; opacity:1; pointer-events:none; white-space:nowrap; }
 /* ---------- lightbox ---------- */
-#lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.78); display:none; align-items:center; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); }
+#lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.78); display:none; align-items:flex-start; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 18px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); backdrop-filter:none; -webkit-backdrop-filter:none; } /* v3.9.1 本人「詳細シートの上がボケてる」: シート上端を画面上端から離し、題名付近にぼかし（上端のスクロールエッジ／背景ぼかし）がかからない形 */
 #lightbox.open{ display:flex; animation:fadein .25s ease; }
 .lbcard{ position:relative; width:100%; max-width:400px; max-height:88dvh; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 18px 18px; text-align:center; }
 #lightbox img{ max-width:78%; max-height:52dvh; object-fit:contain; border:1px solid var(--line); border-radius:10px; }
@@ -424,16 +424,16 @@ figure.work .ph{ position:relative; }
    人物名が「デヴィッド・リ…」と省略されていた。Filmarksの詳細を型に
    px寸法で締める: 題名20／メタ12／人物名13.5（省略せず折り返す）／
    ポスター118で右列を広く取る。行間はシート内で1.45に固定。 */
-#lightbox .lbcard{ max-width:560px; max-height:94dvh; text-align:left; padding:14px 14px 16px; line-height:1.45; }
-#lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em; padding-right:40px; }
+#lightbox .lbcard{ max-width:560px; max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px); text-align:left; padding:18px 14px 16px; line-height:1.45; filter:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em; padding-right:40px; filter:none; text-shadow:none; }
 #lightbox .dttl .dyr{ color:var(--sub); font-weight:600; font-size:14px; white-space:nowrap; }
 #lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; }
 #lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; }
 .dtop{ display:flex; gap:12px; margin-top:12px; align-items:flex-start; }
-.dpostercol{ flex:none; width:118px; }
-.dposter{ position:relative; width:118px; }
-.dposter img{ width:118px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
-.dposter .pfb2{ width:118px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
+.dpostercol{ flex:none; width:124px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督/脚本/キャスト灰色行 */
+.dposter{ position:relative; width:124px; }
+.dposter img{ width:124px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
+.dposter .pfb2{ width:124px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
 .dpeople{ flex:1; min-width:0; }
 .dphead{ font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.08em; margin:9px 0 3px; line-height:1.3; }
 .dphead:first-child{ margin-top:0; }
@@ -451,14 +451,14 @@ button.dprow{ cursor:pointer; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
 .dtoggle{ display:flex; gap:6px; margin-top:8px; }
 .dtoggle button{ flex:1; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3px;
-  padding:7px 0; background:rgba(128,128,128,.16); border:none; border-radius:8px;
+  min-height:44px; padding:8px 0; background:rgba(128,128,128,.16); border:none; border-radius:8px;
   font:inherit; font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; line-height:1.3;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dtoggle button svg{ width:16px; height:16px; display:block; flex:none; }
-.dtoggle button.on{ background:#ffe600; color:#190A05; }
+.dtoggle button.on{ background:#ffe600; color:#190A05; } /* 観た/観たい黄色（Filmarks形、人数は捏造せず自分のトグル） */
 /* 予告編は1枠だけ: 検索リンク→（公式が見つかれば）再生ボタン→再生画面 */
 .dtrailer{ margin-top:12px; }
-#lightbox .dtrailerbtn{ display:flex; align-items:center; justify-content:center; width:100%;
+#lightbox .dtrailerbtn{ display:flex; align-items:center; justify-content:flex-start; width:100%;
   min-height:42px; padding:9px; text-align:center; background:rgba(128,128,128,.16);
   border:none; border-radius:8px; color:var(--tx); font:inherit; font-weight:700;
   font-size:13.5px; line-height:1.3; text-decoration:none; cursor:pointer;
@@ -1187,6 +1187,9 @@ function detailMeta1(ctx, d){
   return parts.join('／');
 }
 function detailPeopleHTML(ctx, d, showAll){
+  /* ルビ規則（本人2026-12-23「日本人はルビいらん。日本人の名前には
+     フリガナ／ルビを付けない。外国人の名前だけ」）: 人物名にルビは
+     付けない。日本人名は漢字のまま、外国人名はカタカナ表記のまま出す。 */
   let rows='';
   const row=(name,sub,kind,id)=>{
     if(!name) return '';
@@ -1354,7 +1357,7 @@ function renderDetail(){
     };
     const cachedBest=bestPosterPath(ctx.tmdbId, ctx.mediaType||'movie');
     if(cachedBest) applyBest(cachedBest);
-    fetchBestPoster(ctx.tmdbId, ctx.mediaType||'movie').then(applyBest);
+    fetchBestPoster(ctx.tmdbId, ctx.mediaType||'movie', ctx.originLang||null).then(applyBest);
   }
   if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
 }
@@ -2187,7 +2190,7 @@ function sphereConfirmPosters(items){
     it.poster=null;
     if(it._posterPending) return;
     it._posterPending=true;
-    fetchBestPoster(it.tmdbId,'movie').then(path=>{
+    fetchBestPoster(it.tmdbId,'movie',it.originLang||null).then(path=>{
       it._posterPending=false; it._posterConfirmed=true;
       it.poster=path ? 'https://image.tmdb.org/t/p/w185'+path : it._fallbackPoster;
       it._img=null; it._imgState=null; it._imgRetry=0;
@@ -2404,7 +2407,7 @@ async function sphereFetchTmdb(){
           director:'', genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
           poster:isAdult?null:'https://image.tmdb.org/t/p/w185'+m.poster_path,
           score:null, pop:m.popularity||0, vc:m.vote_count||0, va:m.vote_average||0,
-          adult:isAdult, bgrade:false, zgrade:false };
+          adult:isAdult, bgrade:false, zgrade:false, originLang:m.original_language||null };
         byId.set(m.id,it); cand.push(it);
       }
       if(tag==='bgrade' && it.va>=6.8) it.bgrade=true;
@@ -3881,7 +3884,7 @@ async function resolveProvId(title, origTitle, year){
    取り、評価（vote_average→vote_count）で一番良いものを選ぶ。日本版が
    無ければ言語なし→英語の最良。選んだポスターは端末キャッシュし、
    カード・詳細・壁で同じものを使う。 */
-const LS_POSTERS='movie.posters.v2';
+const LS_POSTERS='movie.posters.v3'; /* v3.9.1 現地版優先へ変更したので旧選択（告白=英語版等）を捨てる */
 let posterCache=null;
 const posterInflight={}, posterQueue=[];
 let posterActive=0;
@@ -3914,20 +3917,33 @@ function confirmedPosterUrl(tmdbId, mediaType, fallback, size){
   if(getTmdbToken()) return null;
   return fallback||null;
 }
-function pickBestPoster(posters){
-  /* v3.6.11 選び方（本人ドゥームズデイ例）: 日本版の集合絵キービジュアルより
-     絵としてセンスのあるティザー／アート系を優先する。文字なし（language
-     null）を大きく加点し、日本語は少しだけ。人物が大勢並ぶ集合絵・文字だらけ
-     の販促ポスターは、評価が同じなら後ろに回る。基本は vote_average と
-     vote_count（票数が少ない高評価は割り引く）。 */
-  const langBonus=p=>{
+function pickBestPoster(posters, originLang){
+  /* v3.9.1 現地版の選び方（本人2026-12-23「なんで告白ポスターこれなん」
+     「現地のポスター、一番センスあるやつ」）:
+     日本映画は日本版ポスターを最優先。文字なしアート優先で海外版が
+     選ばれるのを防ぐため、言語の優先順位は加点ではなく階層で決める。
+     海外映画は現地（原語）版の中で一番センスあるもの（評価で選ぶ）。
+     階層: 原語版 > 文字なしアート > 日本語版 > 英語版 > その他。
+     原語が分からない時は日本語版を最優先（日本映画の英語版化を防ぐ）。 */
+  const origin=(originLang||'').toLowerCase()||null;
+  const tier=p=>{
     const l=p.iso_639_1||null;
-    return l===null ? 1.4 : l==='ja' ? 0.35 : l==='en' ? 0 : -0.2;
+    if(origin){
+      if(l===origin) return 0;
+      if(l===null) return 1;
+      if(l==='ja') return 2;
+      if(l==='en') return 3;
+      return 4;
+    }
+    if(l==='ja') return 0;
+    if(l===null) return 1;
+    if(l==='en') return 2;
+    return 3;
   };
   const score=p=>{
     const va=p.vote_average||0, vc=p.vote_count||0;
     const conf=0.55+0.45*Math.min(1,Math.log10(vc+1)/1.6);
-    let sc=(va+langBonus(p))*conf;
+    let sc=va*conf;
     if(p.width && p.height){
       const ar=p.width/p.height;
       if(Math.abs(ar-2/3)<0.04) sc+=0.15; /* 2:3に近い */
@@ -3936,17 +3952,17 @@ function pickBestPoster(posters){
     return sc;
   };
   const sorted=(posters||[]).filter(p=>p && p.file_path).slice()
-    .sort((a,b)=>score(b)-score(a));
+    .sort((a,b)=>(tier(a)-tier(b)) || (score(b)-score(a)));
   return sorted.length ? sorted[0].file_path : null;
 }
-function fetchBestPoster(tmdbId, mediaType){
+function fetchBestPoster(tmdbId, mediaType, originLang){
   const key=(mediaType||'movie')+':'+tmdbId;
   const cached=posterCacheLoad()[key];
   if(cached && (Date.now()-cached.at)<30*24*3600*1000) return Promise.resolve(cached.path);
   if(posterInflight[key]) return posterInflight[key];
   if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
   const pr=new Promise(resolve=>{
-    posterQueue.push({ tmdbId:tmdbId, mediaType:mediaType||'movie', key:key, resolve:resolve });
+    posterQueue.push({ tmdbId:tmdbId, mediaType:mediaType||'movie', key:key, originLang:originLang||null, resolve:resolve });
     pumpPosterQueue();
   });
   posterInflight[key]=pr;
@@ -3958,9 +3974,17 @@ function pumpPosterQueue(){
     const job=posterQueue.shift();
     posterActive++;
     const base=(job.mediaType==='tv'||job.mediaType==='anime')?'tv':'movie';
-    tmdbFetch('/'+base+'/'+job.tmdbId+'/images?include_image_language=ja,null,en')
-      .then(j=>{
-        const path=pickBestPoster(j && j.posters);
+    /* 原語が分からなければ先に作品情報を取って原語を確定する。
+       日本映画かどうか分からないまま選ぶと英語版が勝つ（告白の件）。 */
+    const originP=job.originLang ? Promise.resolve(job.originLang)
+      : tmdbFetch('/'+base+'/'+job.tmdbId+'?language=ja-JP')
+          .then(d=>(d && (d.original_language||null)) || null)
+          .catch(()=>null);
+    originP.then(origin=>{
+      const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
+      return tmdbFetch('/'+base+'/'+job.tmdbId+'/images?include_image_language='+langs.join(','))
+        .then(j=>pickBestPoster(j && j.posters, origin));
+    }).then(path=>{
         if(path){
           posterCacheLoad()[job.key]={ path:path, at:Date.now() };
           try{ storeSet(LS_POSTERS, JSON.stringify(posterCache)); }catch(e){}
@@ -4521,6 +4545,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.1', d:'2026年12月23日', notes:[
+    'ポスターの現地版の選び方を直した。日本映画は日本版ポスターを最優先にし、文字なしアートや英語版に負けないようにした。海外映画はその国の現地版ポスターの中で一番センスあるものを選ぶ。『告白』が英語版ポスターになっていたのが直る',
+    '詳細シートの上がぼけて題名が読みにくかったのを直した。シートを上端から離し、題名付近にぼかしがかからないようにした。詳細はFilmarksの形（題名・原題・公開日などの1行、左にポスターと評価、右に監督／脚本／キャスト、予告編を検索、観た／観たい、観るタブ）にそろえた']},
   { v:'3.9.0', d:'2026年12月23日', notes:[
     '詳細ページを作り直した。間延びしていた寸法と余白をFilmarksの詳細に合わせて締め、監督・キャストの名前が「デヴィッド・リ…」と省略されず全部読めるようになった。予告編のボタンは検索と再生の重複をなくして1つにし、自分の評価・鑑賞日・メモ・削除の並びも整理した']},
   { v:'3.8.10', d:'2026年12月23日', notes:[
@@ -5395,7 +5422,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.0';
+const APP_VERSION='3.9.1';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
