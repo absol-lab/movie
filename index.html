@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.47">
+<meta name="app-version" content="3.9.48">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -657,8 +657,6 @@ body.win95 #lightbox .dactions input[type="text"].memo{
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .svcbtn img{ width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:22%; display:block;
   border:1px solid var(--line); background:var(--panel); }
-.svcbtn .svcn{ display:block; font-size:9px; line-height:1.25; margin-top:3px; color:var(--sub);
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .searchkinds.kindtabs{ gap:18px; margin:10px 0 0; border-bottom:1px solid var(--line); }
 .searchkinds.kindtabs .tagchip{ background:none; border:none; border-radius:0; box-shadow:none;
   min-height:0; padding:5px 1px 8px; font-size:14.5px; font-weight:700; color:var(--sub);
@@ -2463,229 +2461,60 @@ function sphereHTML(){
     + '</div>'
     + '<canvas id="spherecv" aria-label="おすすめの壁"></canvas>'
     + '<div class="sphereactions">'
-    + '<button class="btn small" id="sphereroulette" onclick="sphereRouletteSpin()">ルーレット</button>'
     + '<button class="btn small" onclick="sphereAdd(\'want\')">観たいに追加</button>'
     + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">観た</button>'
     + '</div></div>';
 }
-/* 壁ルーレット（本人2026-12-23「やっぱさ壁にルーレット機能つけよう」
-   「はちゃめちゃにルーレットっぽく移動してね。膨らみが壁の中を
-   はちゃめちゃに動き回って、減速して止まる感じ」）:
-   別画面ではなく壁自体が回る。膨らみが壁の中を潜ったまま
-   はちゃめちゃに動き回り、減速してランダムな1本の上で止まり、
-   せり出して確定する。止まった映画はタイトル/ジャンル/マッチ%が
-   中心追従で出て、中心再タップで詳細、もう一度回せる。 */
-function sphereRouletteEase(u){
-  u=Math.max(0,Math.min(1,u));
-  return u*u*u*(u*(u*6-15)+10); /* 重いものがゴロゴロ転がる慣性: ゆっくり転がり出し、勢いを保って、長く減速して止まる */
+/* 壁の慣性（本人2026-12-23 22:05「壁のルーレット消して、俺がボールを
+   動かした時そのボールが慣性で動くようにしたらルーレットじゃない？」）:
+   ルーレットボタンは廃止。膨らみ（ボール）を指で弾くと、離した時の
+   速度のまま慣性で転がり続け、摩擦でゆっくり減速して止まる。
+   壁の端では跳ね返る（速度は落ちる）。止まったら最寄りポスターへ
+   吸着してせり出す。ゆっくり動かして離したら慣性は付かずその場で確定。 */
+function sphereVelFromSamples(samples, now){
+  /* 直近100msの指の動きから速度(px/秒)を出す。古い動きは数えない */
+  if(!samples || samples.length<2) return {x:0,y:0};
+  const recent=samples.filter(q=>now-q.t<=100);
+  const pts=recent.length>=2 ? recent : samples.slice(-2);
+  const a=pts[0], b=pts[pts.length-1];
+  const dt=(b.t-a.t)/1000;
+  if(dt<0.016) return {x:0,y:0};
+  let vx=(b.x-a.x)/dt, vy=(b.y-a.y)/dt;
+  const sp=Math.hypot(vx,vy), MAX=2400;
+  if(sp>MAX){ vx*=MAX/sp; vy*=MAX/sp; }
+  return {x:vx,y:vy};
 }
-function sphereRouletteQCap(u){
-  /* 移動中は潜った中間の膨らみ、終盤で浮き上がってせり出す */
-  const t=Math.max(0,Math.min(1,(u-0.85)/0.15));
-  return 0.15+0.85*(t*t*(3-2*t)); /* 回転中は奥に引っ込んで低く（本人2026-12-23） */
-}
-/* 経路は円弧の連なり（本人2026-12-23「変なところで折り返しするのを
-   やめさせて。カクっと曲がらず滑らかに転がり続けて」）:
-   ランダムな経由点を直線で結ぶと経由点で折り返し・急転換になる。
-   代わりに半径90〜140pxの円弧をはちゃめちゃに繋ぎ（方向は連続、
-   曲率は半径で上限が決まる）、最後はDubins経路（円弧＋直線＋円弧）
-   で当選セルへ正確に着地する。画面外へ出る候補は捨てて引き直す。 */
-function sphereAngDiff(a,b){ let d=a-b; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return d; }
-function sphereMod2pi(a){ a%=2*Math.PI; if(a<0)a+=2*Math.PI; return a; }
-function sphereArcPts(px,py,th,sign,r,ang){
-  const pts=[]; const steps=Math.max(2,Math.ceil(r*ang/6));
-  let x=px,y=py,t=th;
-  for(let i=0;i<steps;i++){
-    const ds=r*ang/steps;
-    if(sign>0){ const cx=x+r*(-Math.sin(t)),cy=y+r*Math.cos(t); t+=ds/r; x=cx+r*Math.sin(t); y=cy-r*Math.cos(t); }
-    else{ const cx=x+r*Math.sin(t),cy=y-r*Math.cos(t); t-=ds/r; x=cx-r*Math.sin(t); y=cy+r*Math.cos(t); }
-    pts.push({x:x,y:y});
-  }
-  return { pts:pts, x:x, y:y, th:t };
-}
-function sphereDubinsWords(d,a,b){
-  const out=[]; const ca=Math.cos(a),cb=Math.cos(b),sa=Math.sin(a),sb=Math.sin(b),cab=Math.cos(a-b);
-  let p2,tmp;
-  p2=2+d*d-2*cab+2*d*(sa-sb);
-  if(p2>=0){ tmp=Math.atan2(cb-ca,d+sa-sb); out.push({word:'LSL',t:sphereMod2pi(-a+tmp),p:Math.sqrt(p2),q:sphereMod2pi(b-tmp)}); }
-  p2=2+d*d-2*cab+2*d*(sb-sa);
-  if(p2>=0){ tmp=Math.atan2(ca-cb,d-sa+sb); out.push({word:'RSR',t:sphereMod2pi(a-tmp),p:Math.sqrt(p2),q:sphereMod2pi(-b+tmp)}); }
-  p2=-2+d*d+2*cab+2*d*(sa+sb);
-  if(p2>=0){ const pp=Math.sqrt(p2); tmp=Math.atan2(-ca-cb,d+sa+sb)-Math.atan2(-2,pp); out.push({word:'LSR',t:sphereMod2pi(-a+tmp),p:pp,q:sphereMod2pi(-b+tmp)}); }
-  p2=d*d-2+2*cab-2*d*(sa+sb);
-  if(p2>=0){ const pp=Math.sqrt(p2); tmp=Math.atan2(ca+cb,d-sa-sb)-Math.atan2(2,pp); out.push({word:'RSL',t:sphereMod2pi(a-tmp),p:pp,q:sphereMod2pi(b-tmp)}); }
-  out.forEach(o=>{ o.len=o.t+o.p+o.q; });
-  out.sort((x,y)=>x.len-y.len);
-  return out;
-}
-function sphereDubinsPts(start,heading,target,endHeading,r){
-  const dx=target.x-start.x, dy=target.y-start.y, dist=Math.hypot(dx,dy), base=Math.atan2(dy,dx);
-  const words=sphereDubinsWords(dist/r,heading-base,endHeading-base);
-  if(!words.length) return null;
-  const wd=words[0], pts=[];
-  let px=start.x, py=start.y, th=heading;
-  const segs=[[wd.word[0],wd.t*r],[wd.word[1],wd.p*r],[wd.word[2],wd.q*r]];
-  for(const seg of segs){
-    const type=seg[0], len=seg[1];
-    if(len<0.01) continue;
-    if(type==='S'){
-      const steps=Math.ceil(len/6);
-      for(let i=0;i<steps;i++){ px+=Math.cos(th)*len/steps; py+=Math.sin(th)*len/steps; pts.push({x:px,y:py}); }
-    } else {
-      const a=sphereArcPts(px,py,th,type==='L'?1:-1,r,len/r);
-      a.pts.forEach(q=>pts.push(q)); px=a.x; py=a.y; th=a.th;
-    }
-  }
-  return pts;
-}
-function sphereRoulettePathOnce(from,target,w,h,rand){
-  const inside=(p,m)=>p.x>=m&&p.x<=w-m&&p.y>=64&&p.y<=h-64;
-  let px=from.x, py=from.y, th=rand()*Math.PI*2;
-  const pts=[{x:px,y:py}];
-  const arcs=7+Math.floor(rand()*3);
-  for(let k=0;k<arcs;k++){
-    let done=false;
-    for(let tries=0;tries<24&&!done;tries++){
-      const sign=rand()<0.5?1:-1;
-      const r=90+rand()*50, ang=0.9+rand()*0.8;
-      const a=sphereArcPts(px,py,th,sign,r,ang);
-      if(a.pts.every(q=>inside(q,30))){ a.pts.forEach(q=>pts.push(q)); px=a.x; py=a.y; th=a.th; done=true; }
-    }
-    if(!done){
-      const toC=Math.atan2(h/2-py,w/2-px);
-      const sign=sphereAngDiff(toC,th)>=0?1:-1;
-      const a=sphereArcPts(px,py,th,sign,80,0.7);
-      a.pts.forEach(q=>pts.push(q)); px=a.x; py=a.y; th=a.th;
-    }
-  }
-  let best=null;
-  for(const r of [105,85,130,70]){
-    for(const off of [0,0.6,-0.6,1.2,-1.2]){
-      const eh=Math.atan2(target.y-py,target.x-px)+off;
-      const dp=sphereDubinsPts({x:px,y:py},th,target,eh,r);
-      if(!dp) continue;
-      const oob=dp.filter(q=>!inside(q,16)).length;
-      if(!best||oob<best.oob) best={dp:dp,oob:oob};
-      if(oob===0) break;
-    }
-    if(best&&best.oob===0) break;
-  }
-  if(best) best.dp.forEach(q=>pts.push(q));
-  /* 角を軽く丸める（方向の連続性は保ったまま曲率の跳びだけ均す） */
-  let p=pts;
-  for(let iter=0;iter<2;iter++){
-    const out=[p[0]];
-    for(let i=0;i<p.length-1;i++){
-      const a=p[i], b=p[i+1];
-      out.push({x:a.x*0.75+b.x*0.25,y:a.y*0.75+b.y*0.25});
-      out.push({x:a.x*0.25+b.x*0.75,y:a.y*0.25+b.y*0.75});
-    }
-    out.push(p[p.length-1]); p=out;
-  }
-  p[0]={x:from.x,y:from.y}; p[p.length-1]={x:target.x,y:target.y};
-  return p;
-}
-function sphereRoulettePathPoints(from,target,w,h,rand){
-  rand=rand||Math.random; w=w||390; h=h||620;
-  let best=null, bestOob=1e9;
-  for(let att=0;att<40;att++){
-    const cand=sphereRoulettePathOnce(from,target,w,h,rand);
-    const oob=cand.filter(q=>q.x<24||q.x>w-24||q.y<72||q.y>h-72).length;
-    if(oob<bestOob){ bestOob=oob; best=cand; }
-    if(oob===0) break;
-  }
-  return best;
-}
-function sphereRoulettePointAt(points,u){
-  if(!points.length) return {x:0,y:0};
-  if(points.length===1 || u<=0) return {x:points[0].x,y:points[0].y};
-  let total=0; const lens=[0];
-  for(let i=1;i<points.length;i++){
-    total+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
-    lens.push(total);
-  }
-  if(u>=1 || total<=0) return {x:points[points.length-1].x,y:points[points.length-1].y};
-  const want=total*u;
-  let i=1; while(i<lens.length-1 && lens[i]<want) i++;
-  const seg=lens[i]-lens[i-1]||1, t=(want-lens[i-1])/seg;
-  return { x:points[i-1].x+(points[i].x-points[i-1].x)*t,
-           y:points[i-1].y+(points[i].y-points[i-1].y)*t };
-}
-function sphereRoulettePickIndex(n, avoidIdx, rand){
-  if(n<=0) return -1;
-  let idx=Math.floor((rand||Math.random)()*n)%n;
-  if(n>1 && idx===avoidIdx) idx=(idx+1+Math.floor((rand||Math.random)()*(n-1)))%n;
-  return idx;
-}
-function sphereRouletteButton(){
-  const b=$('sphereroulette'); if(!b) return;
-  const active=!!(SPH.roulette && SPH.roulette.active);
-  b.disabled=active;
-  b.textContent=active ? '回転中…' : (SPH.roulette && SPH.roulette.done ? 'もう一度回す' : 'ルーレット');
-}
-function sphereRouletteCancel(){
-  if(SPH.roulette) SPH.roulette.active=false;
-  sphereRouletteButton();
-}
-function sphereRouletteSpin(){
-  const cv=$('spherecv'); if(!cv || !SPH.items.length) return;
-  if(SPH.roulette && SPH.roulette.active) return;
-  if(SPH.builtRev!==dataRev) sphereBuild();
-  const w=cv.clientWidth||390, h=cv.clientHeight||700;
-  const L=sphereLayout(w,h);
-  const targetIdx=sphereRoulettePickIndex(SPH.items.length, SPH.center);
-  if(targetIdx<0) return;
-  /* 当選作品が置かれたセルのうち、画面端すぎず今の場所から遠いものを選ぶ */
-  const from=(SPH.lens.open && SPH.lens.q>0.02)
-    ? {x:SPH.lens.x,y:SPH.lens.y} : {x:w/2,y:h/2};
-  const cells=[];
-  for(let j=0;j<L.rows;j++) for(let i=0;i<L.cols;i++){
-    if(sphereCellItemIndex(L,i,j)!==targetIdx) continue;
-    const c=sphereCellCenter(L,i,j);
-    if(c.x<56 || c.x>w-56 || c.y<110 || c.y>h-110) continue;
-    cells.push({x:c.x,y:c.y,cx:c.x,cy:c.y});
-  }
-  let target=null;
-  if(cells.length){
-    cells.sort((a,b)=>Math.hypot(b.x-from.x,b.y-from.y)-Math.hypot(a.x-from.x,a.y-from.y));
-    target=cells[Math.floor(Math.random()*Math.min(6,cells.length))];
-  } else {
-    target={x:56+Math.random()*Math.max(1,w-112), y:120+Math.random()*Math.max(1,h-240)};
-  }
-  const points=sphereRoulettePathPoints(from,{x:target.cx||target.x,y:target.cy||target.y},w,h);
-  SPH.roulette={ active:true, done:false, t:0, dur:8.5+Math.random()*2.0,
-    points:points, targetIdx:targetIdx,
-    target:{x:target.cx||target.x,y:target.cy||target.y} };
-  SPH.dragging=false;
-  SPH.lens.open=true; SPH.lens.target=1;
+function sphereInertiaStart(vx,vy){
+  const sp=Math.hypot(vx,vy);
+  if(sp<90){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; return false; }
+  SPH.vel.x=vx; SPH.vel.y=vy; SPH.vel.active=true;
   SPH.lens.dive=false; SPH.lens.divePhase=null;
-  SPH.lens.x=from.x; SPH.lens.y=from.y; SPH.lens.tx=from.x; SPH.lens.ty=from.y;
   SPH.snap.tx=0; SPH.snap.ty=0;
-  sphereRouletteButton();
-  sphereStart();
+  return true;
 }
-function sphereRouletteStep(dt){
-  const R=SPH.roulette, L=SPH.lens;
-  if(!R || !R.active) return false;
-  R.t+=dt;
-  const u=Math.min(1,R.t/R.dur);
-  const pt=sphereRoulettePointAt(R.points,sphereRouletteEase(u));
-  L.x=pt.x; L.y=pt.y; L.tx=pt.x; L.ty=pt.y;
-  L.open=true; L.target=1;
-  const cap=sphereRouletteQCap(u);
-  const tau=u>0.85?0.55:0.22;
-  L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
-  SPH.snap.tx=0; SPH.snap.ty=0;
-  SPH.snap.x+=(0-SPH.snap.x)*(1-Math.exp(-dt/0.05));
-  SPH.snap.y+=(0-SPH.snap.y)*(1-Math.exp(-dt/0.05));
-  if(u>=1){
-    R.active=false; R.done=true;
-    L.x=R.target.x; L.y=R.target.y; L.tx=R.target.x; L.ty=R.target.y;
-    SPH.snap.x=0; SPH.snap.y=0; SPH.snap.tx=0; SPH.snap.ty=0;
-    SPH.center=R.targetIdx; SPH.centerCand=-1;
-    sphereUpdateHead(); sphereLoadHi(R.targetIdx); spherePrioritizeImgs();
-    sphereRouletteButton();
-    return Math.abs(1-L.q)>0.002;
+function sphereInertiaCancel(){
+  if(SPH.vel){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; }
+}
+function sphereInertiaStep(dt,w,h){
+  /* 慣性で転がす。摩擦は時定数1.1秒の指数減衰（重いボールが
+     ゴロゴロ転がって長く減速する）。端では跳ね返って速度が落ちる。
+     速度が落ち切ったら止めて、最寄りポスターへ吸着させる。 */
+  const V=SPH.vel, L=SPH.lens;
+  if(!V || !V.active) return false;
+  L.tx+=V.x*dt; L.ty+=V.y*dt;
+  const minX=30, maxX=Math.max(30,w-30), minY=80, maxY=Math.max(80,h-80);
+  if(L.tx<minX){ L.tx=minX; V.x=Math.abs(V.x)*0.55; }
+  if(L.tx>maxX){ L.tx=maxX; V.x=-Math.abs(V.x)*0.55; }
+  if(L.ty<minY){ L.ty=minY; V.y=Math.abs(V.y)*0.55; }
+  if(L.ty>maxY){ L.ty=maxY; V.y=-Math.abs(V.y)*0.55; }
+  const decay=Math.exp(-dt/1.1);
+  V.x*=decay; V.y*=decay;
+  if(Math.hypot(V.x,V.y)<28){
+    V.active=false; V.x=0; V.y=0;
+    const lay=sphereLayout(w,h);
+    const cell=sphereCellAtPoint(lay,L.tx+SPH.snap.x,L.ty+SPH.snap.y);
+    SPH.snap.tx=cell.cx-L.tx; SPH.snap.ty=cell.cy-L.ty;
+    return false;
   }
   return true;
 }
@@ -2695,7 +2524,7 @@ const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yea
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
   layout:null, atlasCanvas:null, atlasReset:true, atlasDirtyQ:[],
   hiIdx:-1, hiLoading:-1, lastDrawMs:0, drawTimer:0,
-  roulette:{ active:false, done:false, t:0, dur:0, points:[], targetIdx:-1, target:null } };
+  vel:{ x:0, y:0, active:false } };
 /* 壁ジャンル切替（本人2026-12-23「壁の内容をジャンルで切り替えられる
    ように」「TMDb映画ジャンル19種全部＋B級別枠」「B級にZ級入れちゃ
    ダメ。低予算でも作品として成立してるカルト寄りだけ」「Z級はZ級で
@@ -2936,7 +2765,7 @@ function openWallGenre(){ SPH.genreOpen=true; SPH.yearOpen=null; sphereGenreBar(
 function closeWallGenre(){ SPH.genreOpen=false; sphereGenreBar(); }
 function setWallGenre(key){
   if(!SPH_GENRES.some(g=>g[0]===key)) return;
-  sphereRouletteCancel();
+  sphereInertiaCancel();
   SPH.genre=key; SPH.genreOpen=false;
   if(typeof UI!=='undefined'){ UI.wallGenre=key; saveUI(); }
   sphereApplyGenre();
@@ -2955,7 +2784,7 @@ function tapWallYear(k){ const w=$('yearwheel'); const list=SPH.yearOpen==='year
 function doneWallYear(){
   const k=yearWheelSel||SPH.year||'all'; yearWheelSel=null;
   if(!SPH_YEAR_ALL.some(y=>y[0]===k)){ SPH.yearOpen=null; sphereGenreBar(); return; }
-  sphereRouletteCancel();
+  sphereInertiaCancel();
   SPH.year=k; SPH.yearOpen=null;
   if(typeof UI!=='undefined'){ UI.wallYear=k; saveUI(); }
   sphereApplyGenre();
@@ -3432,7 +3261,7 @@ function sphereStart(){
 function sphereStop(){
   if(SPH.raf){ cancelAnimationFrame(SPH.raf); SPH.raf=0; }
   SPH.dragging=false;
-  if(SPH.roulette) SPH.roulette.active=false;
+  sphereInertiaCancel();
   if(SPH.lens){ SPH.lens.q=0; SPH.lens.qv=0; SPH.lens.target=0; SPH.lens.open=false; SPH.lens.qFrom=0; SPH.lens.openMs=0; SPH.lens.dive=false; SPH.lens.divePhase=null; }
   SPH.snap.x=0; SPH.snap.y=0; SPH.snap.tx=0; SPH.snap.ty=0;
 }
@@ -3443,14 +3272,14 @@ function sphereFrame(ts){
   SPH.lastTs=ts;
   const anim=sphereLensStep(dt);
   const wasMoving=!!SPH.moving;
-  SPH.moving=!!(anim || SPH.dragging || SPH.centerCand>=0 || (SPH.roulette && SPH.roulette.active));
+  SPH.moving=!!(anim || SPH.dragging || SPH.centerCand>=0 || (SPH.vel && SPH.vel.active));
   sphereDraw();
   if(SPH.moving) SPH.raf=requestAnimationFrame(sphereFrame);
   else if(wasMoving) SPH.raf=requestAnimationFrame(sphereFrame); /* 止まったら高解像度で1回描き直す */
 }
 function sphereLensStep(dt){
   const L=SPH.lens; if(!L) return false;
-  if(SPH.roulette && SPH.roulette.active) return sphereRouletteStep(dt);
+  const rolling=sphereInertiaStep(dt, SPH.w||390, SPH.h||700);
   /* 二段階のせり出し（本人2026-12-23）: 指で動かしている間は
      膨らみ中間状態（強度0.55まで）で移動でき、指を離して表示する
      映画が確定したら、中心ポスターがさらに手前へせり出す。
@@ -3472,7 +3301,7 @@ function sphereLensStep(dt){
     if(L.divePhase==='rise' && L.q>0.98) L.divePhase=null;
     const diving=L.divePhase==='travel';
     /* 潜行の深さは残距離で決める: 遠いほど低く、近づくと浮き上がる */
-    const cap=diving?0.10+0.90*Math.exp(-distTo/80):(SPH.dragging?0.55:1);
+    const cap=diving?0.10+0.90*Math.exp(-distTo/80):((SPH.dragging||rolling)?0.55:1);
     const tau=L.divePhase==='travel'?0.20:(L.divePhase==='rise'?0.9:(SPH.dragging?0.5:0.6));
     L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
     if(Math.abs(cap-L.q)<0.001) L.q=cap;
@@ -3485,17 +3314,17 @@ function sphereLensStep(dt){
      別位置タップ移動は膨らみを開いたまま滑らかに滑る（時定数170ms） */
   /* 潜行中は指追従を止める: 沈む間はその場に留まり、潜って移動する
      間は時定数1.4秒でゆっくり進む（押した場所へ跳ばない） */
-  const followTau=L.divePhase==='travel'?0.55:(SPH.dragging?0.025:0.17);
+  const followTau=L.divePhase==='travel'?0.55:((SPH.dragging||rolling)?0.025:0.17);
   const follow=followTau===Infinity?0:1-Math.exp(-dt/followTau);
   L.x+=(L.tx-L.x)*follow;
   L.y+=(L.ty-L.y)*follow;
   /* 吸着: ドラッグ中は吸着を解き、離した後は選択セルのジッタ後中心と
      逆写像参照中心を一致させる（レンズ位置は動かさない） */
-  const snapTau=SPH.dragging?0.030:0.060;
+  const snapTau=(SPH.dragging||rolling)?0.030:0.060;
   const sf=1-Math.exp(-dt/snapTau);
   SPH.snap.x+=(SPH.snap.tx-SPH.snap.x)*sf;
   SPH.snap.y+=(SPH.snap.ty-SPH.snap.y)*sf;
-  return Math.abs(L.target-L.q)>0.002
+  return rolling || Math.abs(L.target-L.q)>0.002
     || Math.hypot(L.tx-L.x,L.ty-L.y)>0.5
     || Math.hypot(SPH.snap.tx-SPH.snap.x,SPH.snap.ty-SPH.snap.y)>0.3;
 }
@@ -3803,6 +3632,7 @@ function sphereDraw(){
   const cv=$('spherecv'); if(!cv) return;
   SPH.lastDrawMs=Date.now();
   const w=cv.clientWidth, h=cv.clientHeight;
+  if(w && h){ SPH.w=w; SPH.h=h; }
   if(!w || !h){ SPH.pending=true; setTimeout(()=>{ if(SPH.pending) sphereDraw(); },120); return; } /* 寸法が付く前に描いたら付いた頃に描き直す */
   SPH.pending=false;
   const L=sphereLayout(w,h);
@@ -3932,14 +3762,14 @@ function sphereMount(){
        初回タップ・ドラッグでは詳細を開かない。外側タップで閉じる。 */
     cv.addEventListener('pointerdown', e=>{
       e.stopPropagation();
-      sphereRouletteCancel();
+      sphereInertiaCancel();
       const r0=cv.getBoundingClientRect();
       const px=e.clientX-r0.left, py=e.clientY-r0.top;
       const wasOpen=!!SPH.lens.open;
       const sc=(cv.clientWidth||390)/390;
       const distLens=Math.hypot(px-SPH.lens.x,py-SPH.lens.y);
       drag={ id:e.pointerId, x0:e.clientX, y0:e.clientY,
-        t:performance.now(), wasOpen:wasOpen,
+        t:performance.now(), wasOpen:wasOpen, samples:[{x:px,y:py,t:performance.now()}],
         startLensX:SPH.lens.x, startLensY:SPH.lens.y,
         centerTap:wasOpen && Math.pow((px-SPH.lens.x)/(52*sc),2)+Math.pow((py-SPH.lens.y)/(74*sc),2)<=1 };
       SPH.dragging=true;
@@ -3969,6 +3799,8 @@ function sphereMount(){
       if(!drag.centerTap){
         const rm=cv.getBoundingClientRect();
         SPH.lens.tx=e.clientX-rm.left; SPH.lens.ty=e.clientY-rm.top;
+        drag.samples.push({x:SPH.lens.tx,y:SPH.lens.ty,t:performance.now()});
+        while(drag.samples.length>2 && performance.now()-drag.samples[0].t>140) drag.samples.shift();
         SPH.lens.open=true; SPH.lens.target=1;
         SPH.snap.tx=0; SPH.snap.ty=0;
       }
@@ -3982,6 +3814,9 @@ function sphereMount(){
       const d=drag; drag=null; SPH.dragging=false;
       if(tap && d.centerTap){
         sphereOpenCenter();
+      } else if(!tap && sphereInertiaStart(...(()=>{ const v=sphereVelFromSamples(d.samples,performance.now()); return [v.x,v.y]; })())){
+        /* 弾いたら慣性で転がり続ける。止まったら吸着して確定 */
+        SPH.lens.open=true; SPH.lens.target=1;
       } else {
         SPH.lens.open=true; SPH.lens.target=1;
         /* 吸着: 参照座標を最寄りポスター中心へ（レンズ位置は動かさない） */
@@ -3996,7 +3831,7 @@ function sphereMount(){
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', e=>{
       if(!drag || e.pointerId!==drag.id) return;
-      const d=drag; drag=null; SPH.dragging=false;
+      const d=drag; drag=null; SPH.dragging=false; sphereInertiaCancel();
       SPH.lens.open=d.wasOpen; SPH.lens.target=d.wasOpen?1:0;
       sphereStart();
     });
@@ -4005,7 +3840,6 @@ function sphereMount(){
   sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
-  sphereRouletteButton();
   /* 壁枠の寸法が後から付いた/変わったら描き直す（高さ0で固まらない） */
   const wrapEl=cv.parentElement;
   if(wrapEl && window.ResizeObserver && !wrapEl._sphereRO){
@@ -4397,7 +4231,7 @@ let searchMode='home';
 let searchProvider=null; /* {id,name,logo,mon:'flatrate'|'rentbuy'} */
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
-const LS_SEARCH_PROVIDERS='movie.searchproviders.v1';
+const LS_SEARCH_PROVIDERS='movie.searchproviders.v2'; /* v2: 日本で使えるものだけ */
 const LS_NOWUP='movie.nowup.v1';
 const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','アメリカ','en'],
   ['GB','イギリス','en'],['FR','フランス','fr'],['IT','イタリア','it'],
@@ -6082,6 +5916,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.48', d:'2026年12月23日', notes:[
+    '配信サービスのアイコン下の文字を消してアイコンだけにした。日本で使えないサブスクは一覧に入れないようにした',
+    '壁のルーレットボタンを消した。代わりに、膨らみを指で弾くと離した時の勢いのまま慣性で転がり続け、ゆっくり減速して止まった映画で確定する。壁の端では跳ね返る。ゆっくり動かして離した時はその場で確定する',
+  ]},
   { v:'3.9.47', d:'2026年12月23日', notes:[
     '検索画面をFilmarksの形にした。トップは検索欄・カテゴリ（映画／ドラマ／アニメ）・動画配信サービスで、検索欄を押すとキャンセル付きの入力画面になって種類タブと検索履歴が出る。履歴は入力画面で題名が空の時だけ出て、トップや結果表示中には出ない',
     '動画配信サービスのアイコンで検索できるようにした。見放題／レンタル・購入を切り替えてアイコンを押すと、そのサブスクで観られる作品が出る（下までスクロールで続きも出る）',
@@ -6691,9 +6529,11 @@ async function loadSearchProviders(){
       if(r.status!=='fulfilled') return;
       (r.value.results||[]).forEach(pr=>{
         if(!pr || !pr.provider_id || !pr.logo_path) return;
-        const pri=(pr.display_priorities && typeof pr.display_priorities.JP==='number')
-          ? pr.display_priorities.JP
-          : (typeof pr.display_priority==='number' ? pr.display_priority : 999);
+        /* 日本で使えるサービスだけ（本人2026-12-23「日本で見れない
+           サブスクは入れなくていい」）: JPの表示優先度が無いものは
+           日本向けではないので入れない。全体優先度への代替はしない */
+        if(!pr.display_priorities || typeof pr.display_priorities.JP!=='number') return;
+        const pri=pr.display_priorities.JP;
         const cur=byId[pr.provider_id];
         if(!cur || pri<cur.pri)
           byId[pr.provider_id]={ id:pr.provider_id, name:pr.provider_name||'', logo:pr.logo_path, pri:pri };
@@ -6738,7 +6578,7 @@ function searchHomeHTML(){
     h+='<div class="svcgrid">'+searchProviders.map(pr=>
       '<button type="button" class="svcbtn" aria-label="'+escA(pr.name)+'で検索" onclick="openSearchProvider('+pr.id+')">'
       +'<img src="https://image.tmdb.org/t/p/w92'+escA(pr.logo)+'" alt="" loading="lazy">'
-      +'<span class="svcn">'+esc(pr.name)+'</span></button>').join('')+'</div>';
+      +'</button>').join('')+'</div>'; /* アイコンだけ、文字なし（本人2026-12-23「前にも言ったけど文字いらないよ」） */
   } else {
     h+='<div class="note">読み込み中…</div>';
     setTimeout(loadSearchProviders, 0);
@@ -7366,7 +7206,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.47';
+const APP_VERSION='3.9.48';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
