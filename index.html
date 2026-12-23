@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.6">
+<meta name="app-version" content="3.9.7">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -101,7 +101,7 @@ input, textarea, select{ -webkit-touch-callout:default; -webkit-user-select:text
 /* ---------- カード形式（Musilabo v3.274 の型を移植：figure.work＋.grid 5段階＋modebar＋1行マーキー） ----------
    型の出自は図鑑トップ（Musilabo v3.107/v3.158 で移植済みの形）。差し替えは
    ポスター比率（4:3→2:3）とデータの差し込み口だけ。 */
-figure.work{ margin:0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:6px; overflow:hidden; }
+figure.work{ margin:0; background:var(--panel); border:none; border-radius:14px; padding:6px; overflow:hidden; }
 figure.work .ph{ position:relative; aspect-ratio:2/3; background:var(--panel2); overflow:hidden; border-radius:9px; }
 figure.work .ph .poster{ width:100%; height:100%; border:none; border-radius:9px; }
 figure.work figcaption{ padding:7px 4px 3px; }
@@ -350,7 +350,8 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
    凸凹ベベル・タスクバー型下部タブ）。形は Filmarks、言語は win95。
    ================================================================ */
 /* ---------- Filmarks形カード: ポスター＋題名1行＋数値帯 ---------- */
-figure.work{ padding:0; border-radius:8px; cursor:pointer; }
+/* カードに細い黒枠は付けない（本人2026-12-23「カード細い黒枠つけてる？いらないよ」全画面） */
+figure.work{ padding:0; border:none; box-shadow:none; border-radius:8px; cursor:pointer; }
 figure.work .ph{ border-radius:0; }
 figure.work .ph .poster{ border:none; border-radius:0; }
 figure.work figcaption{ padding:5px 6px 0; }
@@ -669,10 +670,15 @@ body.win95 input[type=range]::-webkit-slider-thumb{
 }
 /* 情報＝平らなパネル */
 body.win95 .card, body.win95 .groupcard, body.win95 .histitem, body.win95 .empty,
-body.win95 figure.work, body.win95 .scorebox{
+body.win95 .scorebox{
   background:var(--panel); color:var(--wfacetx); border-radius:0;
   border:1px solid var(--wdark);
   box-shadow:inset 1px 1px 0 var(--wlight);
+}
+/* 映画・人物カードは枠なし（本人2026-12-23）: ポスターと帯がそのまま面になる */
+body.win95 figure.work{
+  background:var(--panel); color:var(--wfacetx); border-radius:0;
+  border:none; box-shadow:none;
 }
 body.win95 .card{ padding:10px; margin-bottom:8px; }
 body.win95 figure.work .nm{ font-family:var(--wfont); }
@@ -4719,6 +4725,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.7', d:'2026年12月23日', notes:[
+    'カードの細い黒枠を消した。おすすめ・検索・記録・似ている作品・人物カード全部、ポスターと帯がそのまま面になる']},
   { v:'3.9.6', d:'2026年12月23日', notes:[
     'あらすじの書き方を変えた。TMDbの文をそのまま出さず、キャッチコピーと物語の入口だけを残してネタバレ部分を切り、魅力が伝わる形にした。事実は実データの範囲だけ',
     '日本映画の役名は日本語で表示する。日本語データが無い役名は英語のまま出さず、省略する']},
@@ -5611,7 +5619,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.6';
+const APP_VERSION='3.9.7';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
