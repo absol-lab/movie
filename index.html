@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.2">
+<meta name="app-version" content="3.9.3">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -424,12 +424,14 @@ figure.work .ph{ position:relative; }
    人物名が「デヴィッド・リ…」と省略されていた。Filmarksの詳細を型に
    px寸法で締める: 題名20／メタ12／人物名13.5（省略せず折り返す）／
    ポスター118で右列を広く取る。行間はシート内で1.45に固定。 */
-#lightbox .lbcard{ max-width:560px; max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px); text-align:left; padding:18px 14px 16px; line-height:1.45; filter:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#lightbox .lbcard{ width:100%; max-width:min(560px,100%); min-width:0; overflow-x:hidden; overscroll-behavior-x:none; /* v3.9.3 本人「横スク廃止して」: 詳細シートは横スクロール禁止・全部画面幅に収める */ max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px); text-align:left; padding:18px 14px 16px; line-height:1.45; filter:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#lbbody{ min-width:0; max-width:100%; overflow-x:hidden; }
+#lbbody *{ max-width:100%; }
 #lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em; padding-right:40px; filter:none; text-shadow:none; }
 #lightbox .dttl .dyr{ color:var(--sub); font-weight:600; font-size:14px; white-space:nowrap; }
-#lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; }
-#lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; }
-.dtop{ display:flex; gap:12px; margin-top:12px; align-items:flex-start; }
+#lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; overflow-wrap:anywhere; }
+#lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; overflow-wrap:anywhere; }
+.dtop{ display:flex; gap:12px; margin-top:12px; align-items:flex-start; max-width:100%; }
 .dpostercol{ flex:none; width:124px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督/脚本/キャスト灰色行 */
 .dposter{ position:relative; width:124px; }
 .dposter img{ width:124px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
@@ -451,7 +453,7 @@ button.dprow{ cursor:pointer; }
 .dvote .vsub{ color:var(--sub); font-size:10.5px; width:100%; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
 .dtoggle{ display:flex; gap:0; margin-top:12px; } /* Filmarksの黄色ボタンは右列幅で2分割・隙間なし */
-.dtoggle button{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+.dtoggle button{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   min-height:56px; padding:8px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
   font:inherit; font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; line-height:1.3;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
@@ -472,7 +474,7 @@ button.dprow{ cursor:pointer; }
 .dactgrid{ display:grid; grid-template-columns:1fr 1.25fr; gap:8px; }
 .dactgrid label{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.05em; line-height:1.3; min-width:0; }
 .dactions select.selin, .dactions input[type="date"], .dactions input[type="text"].memo{
-  width:100%; min-width:0; height:40px; padding:6px 8px; border-radius:8px;
+  width:100%; max-width:100%; min-width:0; height:40px; padding:6px 8px; border-radius:8px;
   background:#17140f; border:1px solid var(--line); color:var(--tx);
   font-size:max(16px,1em); color-scheme:dark; }
 body.win95 #lightbox .dactions select.selin, body.win95 #lightbox .dactions input[type="date"],
@@ -489,7 +491,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provrow{ display:flex; gap:8px; padding:3px 0; line-height:1.5; }
 .provrow .pl{ flex:none; width:60px; color:var(--sub); font-size:12px; }
 /* 観る=Filmarks形式: 見放題/レンタル/購入タブ＋サービスロゴ */
-.provtabs{ display:flex; gap:16px; border-bottom:1px solid var(--line); }
+.provtabs{ display:flex; flex-wrap:wrap; gap:16px; border-bottom:1px solid var(--line); max-width:100%; }
 .provtab{ background:none; border:none; font:inherit; font-size:13.5px; font-weight:700; color:var(--sub);
   padding:5px 2px 7px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; line-height:1.35;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
@@ -504,7 +506,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .provnone{ color:var(--sub); font-size:13px; }
 .provsrc{ color:var(--sub); font-size:11px; margin-top:4px; line-height:1.45; }
-.doverview{ font-size:13.5px; line-height:1.7; }
+.doverview{ font-size:13.5px; line-height:1.7; overflow-wrap:anywhere; }
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
 .searchkinds{ display:flex; gap:6px; margin:10px 0 4px; overflow-x:auto; }
 .searchkinds .tagchip{ flex:1; white-space:nowrap; }
@@ -515,7 +517,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .histrow .hk{ color:var(--sub); font-size:.78em; flex:none; }
 .histdel{ color:var(--sub); font-size:.85em; background:none; border:none; font:inherit; cursor:pointer; padding:4px; }
 #v-search .searchbodyhide .searchrow{ display:none; }
-.dsimrow{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; overscroll-behavior-x:contain; }
+.dsimrow{ display:flex; flex-wrap:wrap; gap:8px; overflow-x:hidden; padding-bottom:6px; max-width:100%; } /* v3.9.3 横スク廃止: 似ている作品も折り返す */
 .dsimrow figure.work{ flex:none; width:92px; }
 /* v3.6.8: 詳細シートは #lightbox 内にあり、#lightbox img の max-width:78% が
    似ている作品カードのポスターまで縮めていた（内枠が見える壊れ方）。
@@ -4550,6 +4552,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.3', d:'2026年12月23日', notes:[
+    '詳細シートの横スクロールを廃止した。シートが画面より広がって右が切れていたのを直し、全部画面幅に収まるようにした。似ている作品も横スクロールではなく折り返して並ぶ']},
   { v:'3.9.2', d:'2026年12月23日', notes:[
     '詳細の観た／観たいボタンの位置をFilmarksと同じにした。左ポスターの下から、右側のキャスト欄の下（もっと見るの近く）へ移した']},
   { v:'3.9.1', d:'2026年12月23日', notes:[
@@ -5429,7 +5433,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.2';
+const APP_VERSION='3.9.3';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
