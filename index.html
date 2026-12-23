@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.54">
+<meta name="app-version" content="3.9.55">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1755,7 +1755,9 @@ function renderDetail(){
      観る・サントラ・似ている作品などは出さない（取得もしない）。 */
   if(ctx.trailerDetailOnly){
     const ovHtml=detailSynopsisHTML(ctx,null);
-    $('lbbody').innerHTML='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>'
+    const rd=String(ctx.releaseDate||'').split('-');
+    const dateLine=(rd.length===3)?'<div class="dmeta1">'+rd[0]+'年'+parseInt(rd[1],10)+'月'+parseInt(rd[2],10)+'日公開</div>':'';
+    $('lbbody').innerHTML='<div class="dttl">'+esc(ctx.title||'')+'</div>'+dateLine
       +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">紹介文</div><div class="doverview">'+ovHtml+'</div></div>'
       +'<div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false,true)+'</div>';
     if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
@@ -6106,6 +6108,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.55', d:'2026年12月23日', notes:[
+    '予告タブとその詳細で、年だけでなく公開日（日にち）も出すようにした',
+  ]},
   { v:'3.9.54', d:'2026年12月23日', notes:[
     '予告タブで「詳細」を押した時は、紹介文とキャストだけ出るようにした',
   ]},
@@ -7079,7 +7084,8 @@ function renderTrailer(){
 }
 function trailerSlideHTML(m,i){
   const title=m.title||m.original_title||'';
-  const year=m.release_date?m.release_date.slice(0,4):'';
+  const _rd=String(m.release_date||'').split('-');
+  const year=(_rd.length===3)?_rd[0]+'年'+parseInt(_rd[1],10)+'月'+parseInt(_rd[2],10)+'日':(m.release_date?m.release_date.slice(0,4):'');
   const genres=(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean).slice(0,3).join('・');
   const lib=filmByTmdbId(m.id);
   const watched=lib&&lib.status==='watched', want=lib&&lib.status==='want';
@@ -7237,7 +7243,7 @@ function trailerOpenDetail(i){
   trailerStop(); /* 詳細の裏で予告が鳴り続けない。閉じたら再開 */
   openFilmDetail({ kind:'trailer', trailerDetailOnly:true, tmdbId:m.id, title:m.title||'',
     titleOrig:m.original_title||'',
-    year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+    year:m.release_date?parseInt(m.release_date.slice(0,4),10):null, releaseDate:m.release_date||'',
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
     overview:m.overview||'', vote:m.vote_average });
@@ -7633,7 +7639,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.54';
+const APP_VERSION='3.9.55';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
