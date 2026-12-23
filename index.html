@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.7">
+<meta name="app-version" content="3.9.8">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -381,7 +381,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .fmband .fm{ flex:1 1 0; min-width:0; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3px; padding:5px 1px 6px; background:none; border:none; color:var(--sub); font:inherit; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .fmband .fm svg{ width:19px; height:19px; display:block; }
 .fmband .fml{ font-size:10px; font-weight:700; line-height:1.2; white-space:nowrap; }
-.fmband .fm.on{ background:#ffe600; color:#190A05; }
+.fmband .fm.on{ background:#D99A16; color:#190A05; } /* v3.9.8 本人「フィルマークスと同じ黄色使ったるよね。このアプリに合わせてほしい」: ONはPopcornのマスタード */
 .fmband .fm-rate{ cursor:default; color:#e8a020; }
 .fmband .fm-rate.dim{ color:var(--sub); }
 .grid.mini .fmband .fm svg{ width:16px; height:16px; } .grid.mini .fmband .fml{ font-size:9px; }
@@ -399,10 +399,10 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .profstats{ margin-left:auto; flex:none; width:40px; height:40px; background:none; border:none; color:var(--sub); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none; }
 .profstats svg{ width:24px; height:24px; }
 .mytabs{ display:flex; margin:0 0 14px; width:100%; }
-.mytab{ flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:9px 2px 10px; border:none; font:inherit; cursor:pointer; color:#8a6d00; background:#fff3b0; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.mytab{ flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:9px 2px 10px; border:none; font:inherit; cursor:pointer; color:#6B4E00; background:#EAD9A8; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .mytab svg{ width:24px; height:24px; display:block; }
 .mytab .myn{ font-size:15px; font-weight:800; line-height:1.2; }
-.mytab.on{ background:#ffe600; color:#190A05; }
+.mytab.on{ background:#D99A16; color:#190A05; }
 .mytab.fan{ background:#ffe3d3; color:#c65a1e; }
 .mytab.fan.on{ background:#ff7a1a; color:#fff; }
 .fanbtn{ display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex:none; padding:7px 14px; border-radius:6px; border:1px solid #ff7a1a; background:none; color:#ff7a1a; font:inherit; font-weight:800; font-size:13px; cursor:pointer; -webkit-touch-callout:none; user-select:none; }
@@ -422,7 +422,7 @@ body{ padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
 figure.work .ph{ position:relative; }
 .pflag{ position:absolute; left:0; top:0; z-index:3; padding:6px 3px; font-size:10px; font-weight:800; writing-mode:vertical-rl; letter-spacing:.22em; line-height:1; pointer-events:none; }
 .pflag.now{ background:#c8102e; color:#fff; }
-.pflag.soon{ background:#f5c518; color:#190A05; writing-mode:horizontal-tb; letter-spacing:0; padding:3px 5px; font-size:9.5px; line-height:1.3; text-align:center; }
+.pflag.soon{ background:#D99A16; color:#190A05; writing-mode:horizontal-tb; letter-spacing:0; padding:3px 5px; font-size:9.5px; line-height:1.3; text-align:center; }
 .dposter{ position:relative; }
 /* ---------- 詳細シート（Filmarks構造、v3.9.0 締め直し） ----------
    本人判定 2026-12-23「ダボすぎ」: em寸法＋win95の行間1.7継承で間延びし、
@@ -457,13 +457,13 @@ button.dprow{ cursor:pointer; }
 .dvote .vnum{ font-weight:800; font-size:15px; }
 .dvote .vsub{ color:var(--sub); font-size:10.5px; width:100%; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
-.dtoggle{ display:flex; gap:0; margin-top:8px; } /* Filmarksの黄色ボタンは右列幅で2分割・隙間なし */
+.dtoggle{ display:flex; gap:0; margin-top:8px; } /* 観た/観たいボタンは右列幅で2分割・隙間なし（色はPopcornのマスタード） */
 .dtoggle button{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   min-height:48px; padding:6px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
   font:inherit; font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; line-height:1.3;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dtoggle button svg{ width:20px; height:20px; display:block; flex:none; }
-.dtoggle button.on{ background:#ffe600; color:#190A05; } /* 観た/観たい黄色（Filmarks形、人数は捏造せず自分のトグル） */
+.dtoggle button.on{ background:#D99A16; color:#190A05; } /* 観た/観たいONはマスタード（形はFilmarks、色はPopcorn。人数は捏造せず自分のトグル） */
 .dtoggle button:first-child{ border-radius:8px 0 0 8px; }
 .dtoggle button:last-child{ border-radius:0 8px 8px 0; }
 /* 予告編は1枠だけ: 検索リンク→（公式が見つかれば）再生ボタン→再生画面 */
@@ -493,7 +493,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 /* 自分の評価=星5つタップ（本人2026-12-23「自分の評価は星で付ける形に。星5つで」ドロップダウン廃止） */
 .dstars{ display:flex; gap:2px; align-items:center; min-height:40px; }
 .dstars button{ background:none; border:none; padding:2px; font-size:26px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.dstars button.on{ color:#f5c518; }
+.dstars button.on{ color:#D99A16; }
 .dstars button.half{ color:#b98a1e; }
 .dsect{ margin-top:12px; }
 .dsecttl{ font-weight:800; font-size:15px; letter-spacing:.04em; margin-bottom:4px; line-height:1.35; }
@@ -4725,6 +4725,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.8', d:'2026年12月23日', notes:[
+    '観た／観たいの黄色をFilmarksの黄色から、このアプリのマスタード色に合わせた。カード下の帯、詳細のボタン、記録の大きなタブ、上映予定の旗、星の評価まで全部同じマスタード']},
   { v:'3.9.7', d:'2026年12月23日', notes:[
     'カードの細い黒枠を消した。おすすめ・検索・記録・似ている作品・人物カード全部、ポスターと帯がそのまま面になる']},
   { v:'3.9.6', d:'2026年12月23日', notes:[
@@ -5619,7 +5621,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.7';
+const APP_VERSION='3.9.8';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
