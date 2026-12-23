@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.38">
+<meta name="app-version" content="3.9.39">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4602,17 +4602,30 @@ function tmdbResultsHTML(){
     return h;
   }
   if(tmdbResults.length) h+=gridHTML(tmdbResults.map((m,i)=>tmdbRowHTML(m,i)).join(''));
+  /* v3.9.39 本人「もっと見るボタンいらない。なしでずっと下まで表示する。
+     最初から全部表示すると重くなるから、スクロールしたところを表示する」:
+     ボタンは無し。末尾の見張りが画面に近づいたら次のページを読み足す。 */
   if(tmdbMode==='search' && !searchFilterActive() && tmdbPage>0 && tmdbPage<tmdbTotalPages){
-    h+='<div class="btnrow" style="justify-content:center"><button class="btn" onclick="loadMoreTmdb()"'+(tmdbSearching?' disabled':'')+'>'
-      + (tmdbSearching?'読み込み中…':'もっと見る（'+tmdbPage+' / '+tmdbTotalPages+'ページ）')+'</button></div>';
+    h+='<div id="tmdbmore" style="height:1px"></div>'
+      +(tmdbSearching?'<div class="note">読み込み中…</div>':'');
   }
   return h;
 }
+let tmdbMoreObserver=null;
 function updateTmdbResults(){
   const el=$('tmdbresults'); if(!el) return;
   el.innerHTML=tmdbResultsHTML();
   scanProviders();
   wireCardMarqueesIn(el);
+  /* v3.9.39: 末尾までスクロールしたら自動で次のページ（ボタン無し） */
+  if(tmdbMoreObserver){ tmdbMoreObserver.disconnect(); tmdbMoreObserver=null; }
+  const sentinel=$('tmdbmore');
+  if(sentinel && typeof IntersectionObserver==='function'){
+    tmdbMoreObserver=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting)) loadMoreTmdb();
+    },{ rootMargin:'600px 0px' });
+    tmdbMoreObserver.observe(sentinel);
+  }
 }
 
 function catalogListHTML(){
@@ -5883,6 +5896,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.39', d:'2026年12月23日', notes:[
+    '検索結果の「もっと見る」ボタンを無くした。下までスクロールすると自動で続きを読み足して、ずっと下まで表示する。最初から全部は出さないので重くならない',
+    '検索履歴が出っぱなしになっていたのを直した。履歴は検索タブを押した時だけ、題名が入っていない時だけ表示する',
+  ]},
   { v:'3.9.38', d:'2026年12月23日', notes:[
     '検索精度を上げた。「スリービルボード」のように中黒を省いて繋げて打っても当たるよう、良い一致が無い時は語の断片で引き直して統合する形にした。ドラマ・アニメ・監督・キャストも同じ',
   ]},
@@ -6382,7 +6399,10 @@ function renderSearchHead(){
   h+=searchFilterBarHTML(); /* v3.9.37 ジャンル・年・国の絞り込み */
   /* v3.9.29: 履歴は入力欄と分離した入れ物に入れ、表示/非表示はその場で
      切り替える。入力中に検索欄ごと差し替えるとIME合成（濁点等）が壊れる。 */
-  const hist=searchHistArmed ? searchHistLoad() : [];
+  /* v3.9.39 本人「検索履歴でっぱなし」: タブ押下で armed でも、題名が
+     入っている（結果が出ている）時は履歴を出さない。従来は検索欄を
+     描き直すたび armed のまま履歴が再表示され、出っぱなしになった。 */
+  const hist=(searchHistArmed && !String(q||'').trim()) ? searchHistLoad() : [];
   if(hist.length){
     h+='<div id="searchhist">'
       +'<div class="secttl" style="display:flex;align-items:center">検索履歴'
@@ -6436,9 +6456,12 @@ function renderSearchHeadKeepFocus(v){
      中の入力欄が消えて濁点（は＋゛→ば）の合成が壊れていた。履歴の
      入れ物の表示だけをその場で切り替え、入力欄には触れない。
      合成中は切り替え自体も compositionend まで遅らせる。 */
-  if(searchComposing) return;
   const hist=$('searchhist'); if(!hist) return;
-  hist.style.display = (searchHistArmed && !v.trim()) ? '' : 'none';
+  /* 入力中は合成中でも履歴だけは即隠す（入力欄自体には触れないので
+     IME合成は壊れない）。空の時の再表示だけ合成終了まで待つ。 */
+  if(v.trim()){ hist.style.display='none'; return; }
+  if(searchComposing) return;
+  hist.style.display = searchHistArmed ? '' : 'none';
 }
 function doSearchSubmit(){
   searchHistArmed=false;
@@ -6597,7 +6620,8 @@ function showView(name, fromTab){
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
-  searchHistArmed = (name==='search' && fromTab===true);
+  searchHistArmed = (name==='search' && fromTab===true
+    && !String(searchQueryOf()||'').trim()); /* v3.9.39 結果表示中は履歴を出さない */
   if(name!=='rec') sphereStop();
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
@@ -6940,7 +6964,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.38';
+const APP_VERSION='3.9.39';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
