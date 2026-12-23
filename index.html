@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.24">
+<meta name="app-version" content="3.9.25">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -415,32 +415,39 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .mytab.fan.on{ background:#ff7a1a; color:#fff; }
 
 /* 記録右下の浮かぶピル（v3.9.9、Filmarks形・色はPopcorn） */
-.recfloat{ position:fixed; right:14px; bottom:calc(82px + env(safe-area-inset-bottom, 0px)); z-index:29; display:flex; align-items:center; background:#ECE0CC; color:#26324E; border:2px solid #D99A16; border-radius:999px; padding:5px 6px; box-shadow:0 8px 22px rgba(0,0,0,.38); }
-.recfloat .rfbtn{ background:none; border:none; font:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; min-width:46px; height:44px; padding:0 8px; border-radius:999px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.recfloat .rfbtn svg{ width:23px; height:23px; display:block; }
+.recfloat{ position:fixed; right:12px; bottom:calc(80px + env(safe-area-inset-bottom, 0px)); z-index:29; display:flex; align-items:center; background:#ECE0CC; color:#26324E; border:1.5px solid #D99A16; border-radius:999px; padding:3px 5px; box-shadow:0 6px 18px rgba(0,0,0,.38); } /* v3.9.25 本人「右下のピルがデカすぎ」: Filmarks実寸（本人のスクショ実測 約143x50pt）に合わせ縮小。旧は約162x58pt */
+.recfloat .rfbtn{ background:none; border:none; font:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; min-width:38px; height:36px; padding:0 6px; border-radius:999px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recfloat .rfbtn svg{ width:20px; height:20px; display:block; }
 .recfloat .rfbtn.on{ background:#D99A16; color:#190A05; }
-.recfloat .rfmedia{ font-size:14px; font-weight:800; white-space:nowrap; }
+.recfloat .rfmedia{ font-size:13px; font-weight:800; white-space:nowrap; }
 .recpickwrap{ position:fixed; inset:0; z-index:40; background:rgba(10,6,2,.48); }
-.recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:10px 18px calc(18px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; }
+.recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; }
 @keyframes recpickup{ from{ transform:translateY(46px); opacity:.4; } to{ transform:none; opacity:1; } }
-.recpick .rpgrab{ width:44px; height:5px; border-radius:999px; background:#D99A16; margin:2px auto 10px; }
-.recpick h3{ margin:4px 0 8px; font-size:16px; }
-.recpick .rpopt{ display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; border-bottom:1px solid rgba(38,50,78,.16); font:inherit; font-size:15px; color:inherit; text-align:left; padding:14px 4px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
+.recpick h3{ margin:2px 0 4px; font-size:14px; } /* v3.9.25 本人「これもデカい」並び替え/表示設定シートをコンパクトに */
+.recpick .rpopt{ display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; border-bottom:1px solid rgba(38,50,78,.16); font:inherit; font-size:13.5px; color:inherit; text-align:left; padding:9px 2px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recpick .rpopt.on{ font-weight:800; color:#8A5E00; }
 .recpick .rpopt .rpcheck{ color:#D99A16; font-weight:900; }
-.recpick .rpchips{ display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 4px; }
-.recpick .rpchip{ background:#fff8ea; color:#26324E; border:1.5px solid rgba(38,50,78,.35); border-radius:999px; font:inherit; font-size:13.5px; font-weight:700; padding:8px 14px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .rpchips{ display:flex; flex-wrap:wrap; gap:6px; padding:4px 0 2px; }
+.recpick .rpchip{ background:#fff8ea; color:#26324E; border:1.5px solid rgba(38,50,78,.35); border-radius:999px; font:inherit; font-size:12.5px; font-weight:700; padding:6px 11px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recpick .rpchip.on{ background:#D99A16; border-color:#D99A16; color:#190A05; }
 
 .recpick .rphead{ display:flex; align-items:center; justify-content:space-between; }
 .recpick .rplayout{ display:flex; gap:4px; background:rgba(38,50,78,.10); border-radius:10px; padding:3px; }
-.recpick .rplayout button{ background:none; border:none; font:inherit; color:#26324E; width:44px; height:36px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none; }
-.recpick .rplayout button svg{ width:21px; height:21px; display:block; }
+.recpick .rplayout button{ background:none; border:none; font:inherit; color:#26324E; width:38px; height:30px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none; }
+.recpick .rplayout button svg{ width:18px; height:18px; display:block; }
 .recpick .rplayout button.on{ background:#D99A16; color:#190A05; }
-.recpick .rpradio{ width:21px; height:21px; flex:none; border-radius:50%; border:2px solid rgba(38,50,78,.45); display:inline-flex; align-items:center; justify-content:center; margin-right:12px; }
+.recpick .rpradio{ width:18px; height:18px; flex:none; border-radius:50%; border:2px solid rgba(38,50,78,.45); display:inline-flex; align-items:center; justify-content:center; margin-right:9px; }
 .recpick .rpopt.on .rpradio{ border-color:#D99A16; }
-.recpick .rpopt.on .rpradio::after{ content:''; width:11px; height:11px; border-radius:50%; background:#D99A16; }
+.recpick .rpopt.on .rpradio::after{ content:''; width:9px; height:9px; border-radius:50%; background:#D99A16; }
 .recpick .rpopt .rpleft{ display:flex; align-items:center; }
+.recpick .rpdone{ background:none; border:none; font:inherit; font-size:14px; font-weight:800; color:#8A5E00; cursor:pointer; padding:4px 2px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .rpwheelwrap{ position:relative; margin-top:2px; }
+.recpick .rpband{ position:absolute; left:0; right:0; top:72px; height:36px; border-top:1.5px solid #D99A16; border-bottom:1.5px solid #D99A16; pointer-events:none; }
+.recpick .rpwheel{ height:180px; overflow-y:auto; scroll-snap-type:y mandatory; padding:72px 0; box-sizing:border-box; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.recpick .rpwheel::-webkit-scrollbar{ display:none; }
+.recpick .rpwitem{ height:36px; scroll-snap-align:center; display:flex; align-items:center; justify-content:center; font-size:14px; color:rgba(38,50,78,.55); cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .rpwitem.on{ font-size:15px; font-weight:800; color:#8A5E00; }
 .reclist{ display:flex; flex-direction:column; }
 .rlrow{ display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; border-bottom:1px solid rgba(128,128,128,.25); font:inherit; color:inherit; text-align:left; padding:8px 2px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .rlrow .rlposter{ width:46px; height:69px; aspect-ratio:2/3; flex:none; overflow:hidden; background:rgba(128,128,128,.3); display:flex; align-items:center; justify-content:center; font-size:10px; padding:0; text-align:center; } /* v3.9.12: padding:2pxだと内側42x65で比率がずれる */
@@ -1659,8 +1666,8 @@ function ytSignIn(){
       callback: function(resp){
         if(resp && resp.access_token){
           rememberYtSignedIn();
-          ytSignInNote('サインイン済みです。一度サインインすれば記憶するので、次回以降は毎回ログインしなくて大丈夫です。');
-          const b=$('ytsigninbtn'); if(b) b.textContent='YouTubeにサインイン済み（もう一度）';
+          ytSignInNote('Googleサインイン済みです。広告が残る時は「YouTubeにログイン」で開いた画面の中でログインしてください。');
+          const b=$('ytsigninbtn'); if(b) b.textContent='Googleサインイン済み（もう一度）';
           /* 再生中の埋め込みはサインイン前に生まれている。作り直して
              サインイン済みの保存領域で生まれた埋め込みにする。 */
           if(LB && LB._trailerPlaying && LB._trailerKey) detailPlayTrailer(LB._trailerKey);
@@ -3513,7 +3520,14 @@ function renderRecFloat(){
   if(recPick){
     h+='<div class="recpickwrap" onclick="if(event.target===this)closeRecPick()"><div class="recpick"><div class="rpgrab"></div>';
     if(recPick==='sort'){
-      h+='<h3>並び替え</h3>'+REC_SORTS.map(k=>'<button type="button" class="rpopt'+(UI.recSort===k?' on':'')+'" onclick="setRecSort(\''+k+'\')"><span>'+REC_SORT_LABELS[k]+'</span>'+(UI.recSort===k?'<span class="rpcheck">✓</span>':'')+'</button>').join('');
+      /* v3.9.25 本人「こういうふうにできない。」Filmarksと同じ
+         ホイールピッカー（下から出る回転ドラム、中央が選択中、
+         右上に完了）。回して中央に来た項目が選択中で、完了で確定。 */
+      const sel=recWheelSel||UI.recSort;
+      h+='<div class="rphead"><h3>並び替え</h3><button type="button" class="rpdone" onclick="doneRecWheel()">完了</button></div>'
+        +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="rpwheel">'
+        +REC_SORTS.map(k=>'<div class="rpwitem'+(sel===k?' on':'')+'" data-k="'+k+'" onclick="tapRecWheel(\''+k+'\')">'+REC_SORT_LABELS[k]+'</div>').join('')
+        +'</div></div>';
     } else if(recPick==='media'){
       h+='<h3>種類</h3>'+['all','movie','tv','anime'].map(k=>'<button type="button" class="rpopt'+(UI.recMedia===k?' on':'')+'" onclick="setRecMedia(\''+k+'\')"><span>'+REC_MEDIA_LABELS[k]+'</span>'+(UI.recMedia===k?'<span class="rpcheck">✓</span>':'')+'</button>').join('');
     } else {
@@ -3538,9 +3552,24 @@ function renderRecFloat(){
     h+='</div></div>';
   }
   wrap.innerHTML=h;
+  if(recPick==='sort'){
+    const w=$('rpwheel');
+    if(w){
+      const idx=Math.max(0,REC_SORTS.indexOf(recWheelSel||UI.recSort));
+      w.scrollTop=idx*36;
+      w.addEventListener('scroll',()=>{
+        const i2=Math.max(0,Math.min(REC_SORTS.length-1,Math.round(w.scrollTop/36)));
+        recWheelSel=REC_SORTS[i2];
+        w.querySelectorAll('.rpwitem').forEach(el=>el.classList.toggle('on',el.dataset.k===recWheelSel));
+      },{passive:true});
+    }
+  }
 }
-function openRecPick(k){ recPick=k; renderRecFloat(); }
-function closeRecPick(){ recPick=null; renderRecFloat(); }
+let recWheelSel=null;
+function tapRecWheel(k){ const w=$('rpwheel'); const i=REC_SORTS.indexOf(k); if(w&&i>=0) w.scrollTo({top:i*36,behavior:'smooth'}); }
+function doneRecWheel(){ const k=recWheelSel||UI.recSort; recWheelSel=null; setRecSort(k); }
+function openRecPick(k){ recPick=k; if(k==='sort') recWheelSel=UI.recSort; renderRecFloat(); }
+function closeRecPick(){ recPick=null; recWheelSel=null; renderRecFloat(); }
 function recListChanged(){ saveUI(); delete renderedRev.recordsHead; renderRecordsHead(); renderRecFloat(); }
 function setRecSort(k){ if(REC_SORTS.indexOf(k)<0) return; UI.recSort=k; recPick=null; recListChanged(); }
 function setRecMedia(k,keepOpen){ if(['all','movie','tv','anime'].indexOf(k)<0) return; UI.recMedia=k; if(!keepOpen) recPick=null; recListChanged(); }
@@ -5019,6 +5048,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.25', d:'2026年12月23日', notes:[
+    '記録画面の右下ピルを小さくした。Filmarksの実寸に合わせた。表示設定のシートも行と文字をコンパクトにした',
+    '並び替えをFilmarksと同じホイールピッカーにした。下から出る回転ドラムで、中央が選択中、右上の完了で確定する',
+    '設定のYouTubeの表示を正直にした。Googleサインイン済みでもYouTube本体にログインできているとは限らないので、その表示に変えた'] },
   { v:'3.9.24', d:'2026年12月23日', notes:[
     '予告編に広告が出る件、Arcanum・33RPMと突き合わせて差を特定した。埋め込みの形は同じで、違ったのはログインの作り方。Arcanumで効いた「YouTubeにログイン」（開いた画面の中でYouTube本体にログインする形）を設定のYouTubeに追加した。開いた画面でログインして閉じてから予告編を再生してほしい。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログイン'] },
   { v:'3.9.23', d:'2026年12月23日', notes:[
@@ -5242,7 +5275,7 @@ function renderSettings(){
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
     + setRow(SR_ICONS.snd,'サウンド', UI.sndOn ? 'オン' : 'オフ', "openPanel('sound')")
     + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
-    + setRow(SR_ICONS.about,'YouTube', ytSignedInSession ? 'サインイン済み' : '未サインイン', "openPanel('youtube')")
+    + setRow(SR_ICONS.about,'YouTube', ytSignedInSession ? 'Googleサインイン済み' : '未ログイン', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
@@ -5961,7 +5994,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.24';
+const APP_VERSION='3.9.25';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
