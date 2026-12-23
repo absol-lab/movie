@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.53">
+<meta name="app-version" content="3.9.54">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1490,7 +1490,7 @@ function detailMeta1(ctx, d){
   if(genres.length) parts.push(genres.join('・'));
   return parts.join('／');
 }
-function detailPeopleHTML(ctx, d, showAll){
+function detailPeopleHTML(ctx, d, showAll, castOnly){
   /* ルビ規則（本人2026-12-23「日本人はルビいらん。日本人の名前には
      フリガナ／ルビを付けない。外国人の名前だけ」）: 人物名にルビは
      付けない。日本人名は漢字のまま、外国人名はカタカナ表記のまま出す。 */
@@ -1504,11 +1504,11 @@ function detailPeopleHTML(ctx, d, showAll){
   };
   if(d && d.credits){
     const crew=d.credits.crew||[], cast=(d.credits.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99));
-    const dirs=crew.filter(c=>c.job==='Director').slice(0,2);
+    const dirs=castOnly?[]:crew.filter(c=>c.job==='Director').slice(0,2);
     if(dirs.length){ rows+='<div class="dphead">監督</div>';
       dirs.forEach(c=>{ rows+=row(c.name,'','directors',c.id); }); }
     const seenW={};
-    const writers=crew.filter(c=>['Screenplay','Writer','Novel','Story'].indexOf(c.job)>=0)
+    const writers=(castOnly?[]:crew.filter(c=>['Screenplay','Writer','Novel','Story'].indexOf(c.job)>=0))
       .filter(c=>!seenW[c.id] && (seenW[c.id]=1)).slice(0,2);
     if(writers.length){ rows+='<div class="dphead">脚本</div>';
       writers.forEach(c=>{ rows+=row(c.name,'','directors',c.id); }); }
@@ -1561,7 +1561,7 @@ function lbToggleStatus(status){
 }
 function detailShowAllCast(){
   if(!LB || !LB._d) return;
-  const el=$('dpeople'); if(el) el.innerHTML=detailPeopleHTML(LB, LB._d, true);
+  const el=$('dpeople'); if(el) el.innerHTML=detailPeopleHTML(LB, LB._d, true, LB.trailerDetailOnly);
 }
 function detailPerson(kind, id, name){
   closeLightbox();
@@ -1750,6 +1750,17 @@ async function fillSoundtrack(ctx){
 }
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
+  /* v3.9.54 本人「詳細押したら紹介文とキャストだけ出るようにして」:
+     予告タブの詳細は題名＋紹介文＋キャストだけ。ポスター・予告編・
+     観る・サントラ・似ている作品などは出さない（取得もしない）。 */
+  if(ctx.trailerDetailOnly){
+    const ovHtml=detailSynopsisHTML(ctx,null);
+    $('lbbody').innerHTML='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>'
+      +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">紹介文</div><div class="doverview">'+ovHtml+'</div></div>'
+      +'<div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false,true)+'</div>';
+    if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
+    return;
+  }
   const poster=ctx.adult ? null : confirmedPosterUrl(ctx.tmdbId, ctx.mediaType||'movie', ctx.poster ? enlargeUrl(ctx.poster) : null, 'w500'); /* P級は出さない。未確定はプレートのまま確定した1枚だけ */
   let h='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
   if(ctx.titleOrig && ctx.titleOrig!==ctx.title) h+='<div class="dorig">'+esc(ctx.titleOrig)+'</div>';
@@ -1866,12 +1877,13 @@ async function detailFetch(ctx){
     }
   }catch(e){}
   const m1=$('dmeta1'); if(m1) m1.textContent=detailMeta1(ctx,d);
-  const pp=$('dpeople'); if(pp) pp.innerHTML=detailPeopleHTML(ctx,d,false);
+  const pp=$('dpeople'); if(pp) pp.innerHTML=detailPeopleHTML(ctx,d,false,ctx.trailerDetailOnly);
   const vv=$('dvote'); if(vv) vv.innerHTML=detailVoteHTML(ctx,d);
   if(d.overview || d.tagline){
     const ov=$('doverview');
     if(ov){ ov.style.display=''; ov.querySelector('.doverview').innerHTML=detailSynopsisHTML(ctx,d); }
   }
+  if(ctx.trailerDetailOnly) return; /* 紹介文とキャストだけ。他欄は取得も表示もしない */
   const kws=((d.keywords && d.keywords.keywords)||[]).map(k=>k.name).filter(Boolean);
   if(kws.length){
     $('dkeywords').style.display='';
@@ -6094,6 +6106,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.54', d:'2026年12月23日', notes:[
+    '予告タブで「詳細」を押した時は、紹介文とキャストだけ出るようにした',
+  ]},
   { v:'3.9.53', d:'2026年12月23日', notes:[
     '設定の「YouTubeにログイン」が400エラーで開けなかったのを直した。ログイン先の戻り先指定がGoogleに弾かれていたので、開いた画面の中でYouTube本体にログインできる形にした（YouTubeアプリには飛ばない）。ログインして画面を閉じてから予告編を再生すると、Premiumで広告なしになる',
     '予告タブの「音を出す」ボタンを消して、最初から音ありで流れるようにした',
@@ -7220,7 +7235,7 @@ function trailerToggle(i,status){
 function trailerOpenDetail(i){
   const m=TR.items[i]; if(!m) return;
   trailerStop(); /* 詳細の裏で予告が鳴り続けない。閉じたら再開 */
-  openFilmDetail({ kind:'trailer', tmdbId:m.id, title:m.title||'',
+  openFilmDetail({ kind:'trailer', trailerDetailOnly:true, tmdbId:m.id, title:m.title||'',
     titleOrig:m.original_title||'',
     year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
@@ -7618,7 +7633,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.53';
+const APP_VERSION='3.9.54';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
