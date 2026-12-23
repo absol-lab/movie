@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.72">
+<meta name="app-version" content="3.9.73">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1567,6 +1567,47 @@ function posterTap(el){
 function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/').replace('/t/p/w500/','/t/p/w780/') : url; }
 /* v3.9.72 ポスター拡大＋バリアント横並び（横スクロール、押すと切替） */
 let PZSEQ=0, PZCTX=null;
+/* v3.9.73 本人「ポスター選択、表示されるの遅い」: バリアント一覧は
+   詳細を開いた時点で裏で先読みして端末に残す。拡大を開いた時は
+   キャッシュから即出し、裏で新しい一覧に差し替える。 */
+const LS_PZVAR='movie.postervariants.v1';
+let pzVarCache=null;
+function pzVarLoad(){ if(!pzVarCache){ try{ pzVarCache=JSON.parse(storeGet(LS_PZVAR)||'{}')||{}; }catch(e){ pzVarCache={}; } } return pzVarCache; }
+function pzVarSave(){ try{ const c=pzVarLoad(), keys=Object.keys(c);
+  if(keys.length>120){ keys.sort((a,b)=>(c[a].at||0)-(c[b].at||0)); keys.slice(0,keys.length-120).forEach(k=>delete c[k]); }
+  storeSet(LS_PZVAR, JSON.stringify(c)); }catch(e){} }
+function fetchPosterVariants(ctx){
+  const base=(ctx.mediaType==='tv'||ctx.mediaType==='anime')?'tv':'movie';
+  const originP=ctx.originLang ? Promise.resolve(ctx.originLang)
+    : tmdbFetch('/'+base+'/'+ctx.tmdbId+'?language=ja-JP')
+        .then(d=>(d && (d.original_language||null)) || null).catch(()=>null);
+  return originP.then(origin=>{
+    const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
+    return tmdbFetch('/'+base+'/'+ctx.tmdbId+'/images?include_image_language='+langs.join(','))
+      .then(j=>{ const seen={}, list=[];
+        sortPosters((j && j.posters)||[], origin).forEach(pp=>{
+          if(seen[pp.file_path]) return; seen[pp.file_path]=1; list.push(pp.file_path); });
+        return list.slice(0,40); });
+  });
+}
+function prefetchPosterVariants(ctx){
+  if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
+  const key=(ctx.mediaType||'movie')+':'+ctx.tmdbId;
+  const c=pzVarLoad()[key];
+  if(c && Date.now()-(c.at||0)<7*24*3600*1000) return;
+  fetchPosterVariants(ctx).then(list=>{
+    if(list.length){ pzVarLoad()[key]={ paths:list, at:Date.now() }; pzVarSave(); }
+  }).catch(()=>{});
+}
+function renderPzRow(row, list, curPath){
+  const paths=list.slice();
+  if(curPath && paths.indexOf(curPath)<0) paths.unshift(curPath);
+  row.innerHTML=paths.slice(0,40).map((path,i)=>
+    '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w92'+escA(path)+'" alt="" decoding="async" '+(i<10?'':'loading="lazy" ')+'onerror="this.parentNode.remove()"></button>'
+  ).join('');
+  const on=row.querySelector('.pzthumb.on');
+  if(on && on.scrollIntoView) on.scrollIntoView({ block:'nearest', inline:'center' });
+}
 function posterPathOf(url){ const m=String(url||'').match(/\/t\/p\/[^/]+(\/[^?#]+)/); return m?m[1]:null; }
 function openPosterZoom(el){
   const img=el && el.querySelector ? el.querySelector('img') : null;
@@ -1575,40 +1616,34 @@ function openPosterZoom(el){
   PZCTX=LB ? { tmdbId:LB.tmdbId||null, mediaType:LB.mediaType||'movie' } : null;
   const cur=img.getAttribute('src');
   const pz=$('posterzoom'), main=$('pzimg'), row=$('pzrow');
-  main.src=enlargeUrl(cur);
-  main.onerror=()=>{ if(main.getAttribute('src')!==cur) main.src=cur; };
+  /* 手持ちの大きさを即出し、大きい版が届いたら差し替える（空白を作らない） */
+  main.onerror=null; main.src=cur;
+  const big=enlargeUrl(cur);
+  if(big!==cur){ const pre=new Image(); pre.onload=()=>{ if(seq===PZSEQ && pz.classList.contains('open') && posterPathOf(main.getAttribute('src'))===posterPathOf(cur)) main.src=big; }; pre.src=big; }
   row.innerHTML='';
   pz.classList.add('open');
   const ctx=LB;
   if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
-  const base=(ctx.mediaType==='tv'||ctx.mediaType==='anime')?'tv':'movie';
-  const originP=ctx.originLang ? Promise.resolve(ctx.originLang)
-    : tmdbFetch('/'+base+'/'+ctx.tmdbId+'?language=ja-JP')
-        .then(d=>(d && (d.original_language||null)) || null).catch(()=>null);
-  originP.then(origin=>{
-    const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
-    return tmdbFetch('/'+base+'/'+ctx.tmdbId+'/images?include_image_language='+langs.join(','))
-      .then(j=>({ posters:(j && j.posters)||[], origin:origin }));
-  }).then(({posters,origin})=>{
-    if(seq!==PZSEQ || !pz.classList.contains('open')) return;
-    const seen={}, list=[];
-    sortPosters(posters, origin).forEach(pp=>{
-      if(seen[pp.file_path]) return; seen[pp.file_path]=1; list.push(pp.file_path);
-    });
-    const curPath=posterPathOf(cur);
-    if(curPath && !seen[curPath]) list.unshift(curPath);
-    row.innerHTML=list.slice(0,40).map(path=>
-      '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w185'+escA(path)+'" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>'
-    ).join('');
-    const on=row.querySelector('.pzthumb.on');
-    if(on && on.scrollIntoView) on.scrollIntoView({ block:'nearest', inline:'center' });
+  const curPath=posterPathOf(cur);
+  const key=(ctx.mediaType||'movie')+':'+ctx.tmdbId;
+  const cached=pzVarLoad()[key];
+  if(cached && cached.paths && cached.paths.length) renderPzRow(row, cached.paths, curPath);
+  if(cached && Date.now()-(cached.at||0)<7*24*3600*1000) return;
+  fetchPosterVariants(ctx).then(list=>{
+    if(list.length){ pzVarLoad()[key]={ paths:list, at:Date.now() }; pzVarSave(); }
+    if(seq!==PZSEQ || !pz.classList.contains('open') || !list.length) return;
+    renderPzRow(row, list, posterPathOf(main.getAttribute('src'))||curPath);
   }).catch(()=>{});
 }
 function selectPosterVariant(el){
   const path=el.getAttribute('data-path'); if(!path) return;
   const main=$('pzimg');
   main.onerror=null;
-  main.src='https://image.tmdb.org/t/p/w780'+path;
+  /* 小さい版を即出し、大きい版が届いたら差し替える */
+  main.src='https://image.tmdb.org/t/p/w342'+path;
+  const pre=new Image();
+  pre.onload=()=>{ if(posterPathOf(main.getAttribute('src'))===path) main.src='https://image.tmdb.org/t/p/w780'+path; };
+  pre.src='https://image.tmdb.org/t/p/w780'+path;
   document.querySelectorAll('#pzrow .pzthumb').forEach(b=>b.classList.toggle('on', b===el));
   /* v3.9.72 本人「カードに表示するポスターを選べるように」
      「最後に拡大表示したポスターがカードのサムネになる」:
@@ -1632,7 +1667,7 @@ function closeLightbox(){ closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.
 let LB=null;
 const DCache={};
 let SIMITEMS=[];
-function openFilmDetail(ctx){ LB=ctx; renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
+function openFilmDetail(ctx){ LB=ctx; prefetchPosterVariants(ctx); renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
 function detailMeta1(ctx, d){
   const parts=[];
   const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
@@ -1716,11 +1751,15 @@ function lbToggleStatus(status){
     : (ctx.key ? filmByCatalogKey(ctx.key)
     : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null));
   if(lib){
-    if(lib.status===status){ /* 同じ状態をもう一度押したら解除 */
-      lib.status='none'; touch(); renderAll(); renderDetail(); return;
-    }
-    lib.status=status; touch(); renderAll(); renderDetail();
-    if(status==='watched') openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
+    lib.status=(lib.status===status) ? 'none' : status; /* 同じ状態をもう一度押したら解除 */
+    touch();
+    /* v3.9.73 点滅防止: 詳細全体と裏の画面を描き直さず、その場で塗る */
+    document.querySelectorAll('.dtoggle button').forEach((b,i)=>{
+      b.classList.toggle('on', lib.status===(i===0?'watched':'want'));
+    });
+    const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(ctx);
+    if(status==='watched' && lib.status==='watched') openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
+    scheduleRenderAll();
     return;
   }
   lbAdd(status);
@@ -1751,7 +1790,7 @@ function detailStarsHTML(rating){
   for(let i=1;i<=5;i++){
     const cls=(typeof rating==='number' && rating>=i) ? 'on'
       : (typeof rating==='number' && rating>=i-0.5) ? 'half' : '';
-    h+='<button type="button" class="'+cls+'" aria-label="星'+i+'" onclick="lbStarTap('+i+')">★</button>';
+    h+='<button type="button" class="'+cls+'" aria-label="星'+i+'" onclick="lbStarTap('+i+',event)">★</button>';
   }
   return h+'</div>';
 }
@@ -1768,11 +1807,12 @@ function detailActionsHTML(ctx){
   }
   return '<div class="dactgrid"><label>自分の評価'+detailStarsHTML(ctx._rating)+'</label></div>';
 }
-function lbStarTap(n){
+function lbStarTap(n, ev){
   if(!LB) return;
+  const v=starTapValue(n, ev); /* v3.9.73 0.5刻み（左半分で0.5） */
   const cur=(typeof LB._rating==='number')?LB._rating:null;
-  LB._rating=(cur===n)?null:n; /* 同じ星をもう一度押したら消える */
-  if(LB.libId){ onLibRating(LB.libId, LB._rating); renderAll(); }
+  LB._rating=(cur===v)?null:v; /* 同じ星をもう一度押したら消える */
+  if(LB.libId){ onLibRating(LB.libId, LB._rating); scheduleRenderAll(); }
   const el=$('dactions'); if(el) el.innerHTML=detailActionsHTML(LB);
 }
 function lbRatingVal(){ return (LB && typeof LB._rating==='number') ? LB._rating : null; }
@@ -1780,25 +1820,26 @@ function lbAdd(status){
   if(!LB) return;
   const ctx=LB, rating=lbRatingVal();
   closeLightbox();
-  if(ctx.kind==='catalog' && ctx.key) addCatalogFilm(ctx.key, status, status==='watched'?rating:null);
-  else if(ctx.kind==='tmdb') registerTmdb(ctx.idx, status, rating);
-  else if(ctx.kind==='personwork') addPersonWork(ctx.idx, status, rating);
-  else if(ctx.kind==='castwork') addCastWork(ctx.idx, status, rating);
-  else if(ctx.kind==='tv') addTvFilm(ctx, status, rating);
-  else if(ctx.tmdbId) addTmdbFilmById(ctx, status, rating);
+  const quiet=(status==='watched'); /* v3.9.73 シートを開く前に描き直して点滅させない */
+  if(ctx.kind==='catalog' && ctx.key) addCatalogFilm(ctx.key, status, status==='watched'?rating:null, quiet);
+  else if(ctx.kind==='tmdb') registerTmdb(ctx.idx, status, rating, quiet);
+  else if(ctx.kind==='personwork') addPersonWork(ctx.idx, status, rating, quiet);
+  else if(ctx.kind==='castwork') addCastWork(ctx.idx, status, rating, quiet);
+  else if(ctx.kind==='tv') addTvFilm(ctx, status, rating, quiet);
+  else if(ctx.tmdbId) addTmdbFilmById(ctx, status, rating, quiet);
   if(status==='watched'){ /* v3.9.71 登録直後でも星ポップアップ（登録は同期で済む） */
     const f=ctx.key ? filmByCatalogKey(ctx.key)
       : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null);
     if(f) openRateSheet(f);
   }
 }
-async function addTvFilm(ctx, status, rating){
+async function addTvFilm(ctx, status, rating, quiet){
   if(DB.films.some(f=>effectiveTmdbId(f)===ctx.tmdbId && (f.mediaType||'movie')!=='movie')) return;
   DB.films.push({ id:genId(), catalogKey:null, tmdbId:ctx.tmdbId,
     mediaType:ctx.mediaType||'tv', title:ctx.title||'', titleOrig:ctx.titleOrig||'',
     year:ctx.year||null, director:'', runtime:null, poster:ctx.poster||null,
     status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null });
-  touch(); renderAll();
+  touch(); if(quiet) scheduleRenderAll(); else renderAll();
 }
 async function addTmdbFilmById(ctx, status, rating, quiet){
   if(filmByTmdbId(ctx.tmdbId)) return;
@@ -2385,10 +2426,19 @@ function movieBandHTML(m){
    （横スクロール位置が先頭に戻り、詳細の再取得まで走る）。
    帯のボタンだけその場で切り替え、裏の画面の描き直しは遅らせる。
    詳細は描き直さないので横スクロール位置が保たれる。 */
-let renderAllTimer=null;
+let renderAllTimer=null, renderAllPending=false;
 function scheduleRenderAll(){
+  /* v3.9.73 本人「星ポップアップを開く時に画面が点滅する」:
+     シート表示中（開く直前〜表示中）に裏の画面を描き直すと
+     ポスター等が一瞬消えて点滅して見える。シートが閉じるまで
+     描き直しを保留し、閉じた時にまとめて反映する。 */
+  if(typeof RATE!=='undefined' && RATE){ renderAllPending=true; return; }
   if(renderAllTimer) clearTimeout(renderAllTimer);
-  renderAllTimer=setTimeout(()=>{ renderAllTimer=null; renderAll(); }, 400);
+  renderAllTimer=setTimeout(()=>{
+    renderAllTimer=null;
+    if(typeof RATE!=='undefined' && RATE){ renderAllPending=true; return; }
+    renderAll();
+  }, 400);
 }
 function bandPaint(ev, kind, on){
   const btn=ev&&ev.currentTarget; if(!btn) return;
@@ -2430,7 +2480,10 @@ function openRateSheet(film){
   RATE={ filmId:film.id };
   renderRateSheet();
 }
-function closeRateSheet(){ RATE=null; const el=$('ratesheet'); if(el) el.innerHTML=''; }
+function closeRateSheet(){
+  RATE=null; const el=$('ratesheet'); if(el) el.innerHTML='';
+  if(renderAllPending){ renderAllPending=false; renderAll(); } /* v3.9.73 保留していた描き直しを閉じた時に反映 */
+}
 function renderRateSheet(){
   const el=$('ratesheet'); if(!el) return;
   const f=RATE ? filmById(RATE.filmId) : null;
@@ -2440,7 +2493,7 @@ function renderRateSheet(){
   for(let i=1;i<=5;i++){
     const cls=(rating!=null && rating>=i) ? 'on'
       : (rating!=null && rating>=i-0.5) ? 'half' : '';
-    stars+='<button type="button" class="'+cls+'" aria-label="星'+i+'" onclick="rateStarTap('+i+')">★</button>';
+    stars+='<button type="button" class="'+cls+'" aria-label="星'+i+'" onclick="rateStarTap('+i+',event)">★</button>';
   }
   el.innerHTML='<div class="recpickwrap ratesheetwrap" onclick="if(event.target===this)closeRateSheet()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
@@ -2450,12 +2503,29 @@ function renderRateSheet(){
     +'<div class="rateval">'+(rating!=null ? '★ '+fmt1(rating) : '')+'</div>'
     +'</div></div>';
 }
-function rateStarTap(n){
+function starTapValue(n, ev){
+  /* v3.9.73 本人「星は0.5刻みまでつけられるように」:
+     星の左半分を押すと0.5、右半分で整数 */
+  if(ev && ev.currentTarget && typeof ev.offsetX==='number'
+     && ev.offsetX < ev.currentTarget.offsetWidth/2) return n-0.5;
+  return n;
+}
+function rateStarTap(n, ev){
   const f=RATE ? filmById(RATE.filmId) : null;
   if(!f) return;
+  const v=starTapValue(n, ev);
   const cur=(typeof f.rating==='number') ? f.rating : null;
-  f.rating=(cur===n) ? null : n; /* 同じ星をもう一度押したら消える（詳細と同じ） */
-  touch(); scheduleRenderAll(); renderRateSheet();
+  f.rating=(cur===v) ? null : v; /* 同じ星をもう一度押したら消える（詳細と同じ） */
+  touch(); scheduleRenderAll();
+  /* v3.9.73 点滅防止: シート全体を作り直すと出るアニメーションが
+     最初から再生されて点滅する。星と数値だけその場で塗る */
+  document.querySelectorAll('#ratesheet .ratestars button').forEach((b,i)=>{
+    const r=f.rating;
+    b.classList.toggle('on', typeof r==='number' && r>=i+1);
+    b.classList.toggle('half', typeof r==='number' && r<i+1 && r>=i+0.5);
+  });
+  const rv=document.querySelector('#ratesheet .rateval');
+  if(rv) rv.textContent=(typeof f.rating==='number') ? '★ '+fmt1(f.rating) : '';
   if(typeof LB!=='undefined' && LB){ /* 詳細が下にある時は評価欄だけ追従（横スクロールを戻さない） */
     LB._rating=f.rating;
     const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(LB);
@@ -4022,7 +4092,7 @@ async function sphereAdd(status){
   const it=sphereCenterItem(); if(!it || SPH.adding) return;
   if(it.key){
     const ex=filmByCatalogKey(it.key);
-    addCatalogFilm(it.key, status, null);
+    addCatalogFilm(it.key, status, null, status==='watched'); /* v3.9.73 点滅防止 */
     if(status==='watched' && !(ex && ex.status==='watched')){
       const f=filmByCatalogKey(it.key); if(f) openRateSheet(f);
     }
@@ -4037,7 +4107,7 @@ async function sphereAdd(status){
     poster:it.poster?it.poster.replace('/t/p/w185/','/t/p/w342/'):null,
     status:(status==='want'?'want':'watched'), rating:null, memo:null, watchedDate:null };
   DB.films.push(film);
-  touch(); renderAll();
+  touch(); scheduleRenderAll(); /* v3.9.73 点滅防止 */
   if(status==='watched') openRateSheet(film);
   SPH.adding=true;
   try{
@@ -5401,7 +5471,7 @@ function loadMoreTmdb(){
   runTmdbSearch(tmdbQuery.trim(), tmdbPage+1, true);
 }
 
-async function registerTmdb(i, status, ratingArg){
+async function registerTmdb(i, status, ratingArg, quiet){
   const m=tmdbResults[i]; if(!m) return;
   /* v3.9.35 本人「これうざい」: 登録・登録済みのダイアログは出さない。
      結果は帯のチェック表示で分かる。 */
@@ -5415,7 +5485,7 @@ async function registerTmdb(i, status, ratingArg){
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
     status:(status==='want'?'want':'watched'), rating:(status==='want'?null:rating), memo:null, watchedDate:null };
   DB.films.push(film);
-  touch(); renderAll();
+  touch(); if(quiet) scheduleRenderAll(); else renderAll();
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -6037,7 +6107,7 @@ function personDetailHTML(kind){
   else h+='<div class="empty">見つかりませんでした</div>';
   return h;
 }
-async function addPersonWork(i, status, rating){
+async function addPersonWork(i, status, rating, quiet){
   if(!personDetail) return;
   const m=personDetail.works[i]; if(!m) return;
   if(filmByTmdbId(m.id)) return;
@@ -6049,7 +6119,7 @@ async function addPersonWork(i, status, rating){
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
     status:status, rating:(status==='watched'&&typeof rating==='number')?rating:null, memo:null, watchedDate:null };
   DB.films.push(film);
-  touch(); renderAll();
+  touch(); if(quiet) scheduleRenderAll(); else renderAll();
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -6247,7 +6317,7 @@ async function loadCastWorks(personId){
   }catch(e){ castWorks=[]; }
   if(castDetail===personId){ renderCast(); }
 }
-async function addCastWork(i, status, rating){
+async function addCastWork(i, status, rating, quiet){
   const m=castWorks[i]; if(!m) return;
   if(filmByTmdbId(m.id)) return;
   /* v3.9.71: 先に登録し監督/時間は裏で補う（観たの星ポップアップを即出すため） */
@@ -6259,7 +6329,7 @@ async function addCastWork(i, status, rating){
     status:status, rating:(status==='watched'&&typeof rating==='number')?rating:null, memo:null, watchedDate:null };
   DB.films.push(film);
   castWorks=castWorks.filter(x=>x.id!==m.id);
-  touch(); renderAll();
+  touch(); if(quiet) scheduleRenderAll(); else renderAll();
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -6365,6 +6435,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.73', d:'2026年12月23日', notes:[
+    '観たの星ポップアップを開く時に画面が点滅するのを直した。星は0.5刻みまで付けられるようにした（星の左半分を押すと0.5）。アプデはアプリを開いた時だけにした（使っている途中に再読み込みしない）。ポスター選択の表示を速くした（詳細を開いた時点で裏で先読み）',
+  ]},
   { v:'3.9.72', d:'2026年12月23日', notes:[
     '詳細のポスターを押したら拡大表示するようにした。拡大の下にはバリアントポスターを小さく横並びにし、多い時は横スクロール、押したらそれが拡大表示され、最後に拡大表示したポスターがカードのサムネになる',
   ]},
@@ -7985,7 +8058,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.72';
+const APP_VERSION='3.9.73';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
@@ -8031,14 +8104,11 @@ function checkForUpdate(force){
     location.replace(location.pathname+'?uv='+latest+'&u='+now);
   }).catch(()=>{ splashGo(); });
 }
-/* v3.9.34: 開き直すたび最新版。画面に戻ったら隠れていた時間によらず毎回確認する
-   （旧: 60秒以上隠れていた時だけ）。bfcache復帰（pageshow）でも確認する。 */
-document.addEventListener('visibilitychange', ()=>{
-  if(!document.hidden) checkForUpdate();
-});
+/* v3.9.73 本人「アプデはアプリ開いた時にして」: 新版の確認と取り直しは
+   アプリを開いた時（起動時＋bfcache復帰）だけ。使っている途中の
+   定期確認・画面復帰での再読み込みは画面が点滅するのでやめる
+   （v3.9.34の「すぐにアプデ」は開いた時の即取り直しで満たす）。 */
 window.addEventListener('pageshow', e=>{ if(e.persisted) checkForUpdate(true); });
-/* 開いたままの間も1分ごとに新版を確認する（旧: 3分ごと） */
-setInterval(()=>{ if(!document.hidden && !updEditing()) checkForUpdate(); }, 60*1000);
 /* iOS :active support */
 document.addEventListener('touchstart', function(){}, { passive:true });
 
