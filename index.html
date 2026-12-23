@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.64">
+<meta name="app-version" content="3.9.65">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1836,7 +1836,7 @@ function renderDetail(){
        シート内は紹介文だけ */
     const ovHtml=detailSynopsisHTML(ctx,null);
     $('lbbody').innerHTML='<div class="rpgrab"></div><div class="rphead"><h3>詳細</h3><button type="button" class="rpdone" onclick="closeLightbox()">完了</button></div>'
-      +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">紹介文</div><div class="doverview">'+ovHtml+'</div></div>';
+      +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
     if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
     return;
   }
@@ -6193,6 +6193,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.65', d:'2026年12月23日', notes:[
+    '予告タブの詳細の見出しを「紹介文」から「あらすじ」に変えた',
+  ]},
   { v:'3.9.64', d:'2026年12月23日', notes:[
     '予告タブの詳細は紹介文だけにした（タイトルやキャストは外の画面にあるため）。ポップアップがかぶるのは映画タイトルの下までにし、はみ出た紹介文はポップアップ内の縦スクロールで見れるようにした',
   ]},
@@ -7788,7 +7791,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.64';
+const APP_VERSION='3.9.65';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
