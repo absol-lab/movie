@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.52">
+<meta name="app-version" content="3.9.53">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -705,7 +705,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 /* v3.9.52 本人「TikTokみたいな予告編を見れるピルタブ作って、
    おすすめと検索の間に」: 縦スライドで1本ずつ予告編が自動再生される
    フィード。動画は切らず16:9全体を中央に置き、背景はポスター。
-   最初は無音（他アプリの音楽を止めない）、音ボタンで音を出す。 */
+   音は最初から出す（本人2026-12-23「予告の音を出すボタンいらない。デフォルトで音ありで」）。 */
 body:has(#v-trailer.on){ display:flex; flex-direction:column; height:calc(var(--wallh,100dvh) + 1px); padding-bottom:0; overscroll-behavior:none; }
 body:has(#v-trailer.on) header{ flex:none; }
 body:has(#v-trailer.on) main{ flex:1 1 auto; min-height:0; width:100%; max-width:none; display:flex; flex-direction:column; padding:0; }
@@ -737,10 +737,6 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .trrail button svg{ width:21px; height:21px; }
 .trrail button.on{ background:#D99A16; color:#190A05; border-color:#D99A16; }
-.trsound{ position:absolute; top:12px; right:12px; z-index:3; min-height:34px; padding:4px 12px;
-  border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(20,20,20,.62);
-  color:#fff; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer;
-  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .trailerempty{ padding:28px 18px; color:var(--tx); }
 /* ================================================================
    win95 層（33RPM v3.364 body.win95 の移植。セレクタは Cinelabo の
@@ -6098,6 +6094,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.53', d:'2026年12月23日', notes:[
+    '設定の「YouTubeにログイン」が400エラーで開けなかったのを直した。ログイン先の戻り先指定がGoogleに弾かれていたので、開いた画面の中でYouTube本体にログインできる形にした（YouTubeアプリには飛ばない）。ログインして画面を閉じてから予告編を再生すると、Premiumで広告なしになる',
+    '予告タブの「音を出す」ボタンを消して、最初から音ありで流れるようにした',
+  ]},
   { v:'3.9.52', d:'2026年12月23日', notes:[
     'おすすめと検索の間に「予告」タブを作った。TikTokみたいに縦にスライドすると、今公開中・公開予定・人気・高評価の映画の予告編が1本ずつ自動で流れる。最初は無音で、音ボタンで音が出る。右のボタンで観たい・観た・詳細へ行ける。下へ行くほど続きを読み足す',
     '壁で転がっている間も、どんなに速くても中心の映画の名前を常に出すようにした',
@@ -6477,11 +6477,18 @@ function renderPanel(){
     h='<div class="card"><div style="font-weight:700">YouTube</div>'
       /* v3.9.33 本人「YouTubeにログインを押すとYouTubeアプリに飛んじゃう」:
          youtube.com への素のリンクはiOSのユニバーサルリンクでアプリが開く。
-         accounts.google.com（service=youtube）でログインし、戻り先はこのアプリ。
-         youtube.com を直接踏まないのでアプリに飛ばない。 */
-      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fabsol-lab.github.io%2Fmovie%2F">YouTubeにログイン</a>'
+         v3.9.53 本人「広告消したい」「ログイン押したら」400エラー:
+         v3.9.33 の戻り先（continue=このアプリ）は service=youtube では
+         Googleに弾かれて400になる（実測）。戻り先は youtube.com 本体で
+         なければならない。ただし押す先自体は accounts.google.com の
+         素のリンク（targetなし）なので、アプリ内ブラウザのシートで開き、
+         ログイン後の youtube.com への移動はシートの中で起きる。
+         youtube.com を直接踏まないのでYouTubeアプリに飛ばず、シート内で
+         YouTube本体の第一者セッションが作れる（Arcanum実機解決形
+         2026-11-17と同じ土台＋トラッキング防止オフで埋め込み広告なし）。 */
+      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F">YouTubeにログイン</a>'
       +'<button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'サインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">「YouTubeにログイン」で開いた画面の中でログインすると、このアプリに戻ります。その後で予告編を再生してください。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">「YouTubeにログイン」で開いた画面の中でログインし、YouTubeの画面が出たら左上の✕で閉じてから予告編を再生してください。Premiumのアカウントなら広告なしになります。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -7013,11 +7020,11 @@ function openTvDetail(i){
 /* ================= 予告フィード（TikTok形、v3.9.52） =================
    本人「TikTokみたいな予告編を見れるピルタブ作って、おすすめと
    検索の間に」。縦スライドで1本ずつ、今いる1本だけ自動再生する
-   （最初は無音で他アプリの音楽を止めない。音ボタンで音を出す）。
+   （音は最初から出す。本人「音を出すボタンいらない。デフォルトで音ありで」）。
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  muted:true, observer:null, seq:0, msg:'' };
+  observer:null, seq:0, msg:'' };
 function trailerPickKey(vids){
   const list=(vids||[]).filter(v=>v.site==='YouTube' && v.key);
   const tr=list.filter(v=>v.type==='Trailer').sort((a,b)=>(b.official?1:0)-(a.official?1:0))[0]
@@ -7066,7 +7073,6 @@ function trailerSlideHTML(m,i){
     +(poster?'<img class="trbg" src="'+poster+'" alt="">':'')
     +'<div class="trvideo" id="trvideo-'+i+'">'
     +(poster?'<img class="trposter" src="'+poster+'" alt="">':'')+'</div>'
-    +'<button type="button" class="trsound" onclick="toggleTrailerSound()">'+(TR.muted?'音を出す':'音を消す')+'</button>'
     +'<div class="trmeta"><div class="trttl">'+esc(title)+'</div>'
     +'<div class="trsub">'+esc([year,genres,(typeof m.vote_average==='number'&&m.vote_average>0)?'★'+(m.vote_average/2).toFixed(1):''].filter(Boolean).join('　'))+'</div>'
     +(m.overview?'<div class="trov">'+esc(m.overview)+'</div>':'')+'</div>'
@@ -7153,25 +7159,28 @@ function trailerSyncCurrent(){
   TR.items.forEach((m,i)=>{
     const slot=$('trvideo-'+i); if(!slot) return;
     if(i===TR.idx && currentView==='trailer'){
-      if(!slot.querySelector('iframe')) slot.innerHTML=trailerIframeHTML(m);
+      try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+      if(!slot.querySelector('iframe')){
+        slot.innerHTML=trailerIframeHTML(m);
+        const fr=slot.querySelector('iframe');
+        if(fr) fr.addEventListener('load',()=>{
+          try{
+            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
+            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
+            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
+          }catch(e){}
+        });
+      }
     } else if(slot.querySelector('iframe')){
       slot.innerHTML=m.poster_path
         ? '<img class="trposter" src="https://image.tmdb.org/t/p/w342'+m.poster_path+'" alt="">' : '';
     }
   });
-  document.querySelectorAll('.trsound').forEach(b=>{ b.textContent=TR.muted?'音を出す':'音を消す'; });
 }
 function trailerIframeHTML(m){
   return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
-    +'?autoplay=1&mute='+(TR.muted?1:0)+'&playsinline=1&rel=0&controls=0&loop=1&playlist='
+    +'?autoplay=1&mute=0&enablejsapi=1&playsinline=1&rel=0&controls=0&loop=1&playlist='
     +encodeURIComponent(m._trailerKey)+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
-}
-function toggleTrailerSound(){
-  TR.muted=!TR.muted;
-  try{ if(navigator.audioSession) navigator.audioSession.type=TR.muted?'ambient':'playback'; }catch(e){}
-  const slot=$('trvideo-'+TR.idx), m=TR.items[TR.idx];
-  if(slot && m) slot.innerHTML=trailerIframeHTML(m);
-  document.querySelectorAll('.trsound').forEach(b=>{ b.textContent=TR.muted?'音を出す':'音を消す'; });
 }
 function trailerStop(){
   TR.items.forEach((m,i)=>{
@@ -7609,7 +7618,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.52';
+const APP_VERSION='3.9.53';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
