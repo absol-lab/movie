@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.62">
+<meta name="app-version" content="3.9.63">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -747,15 +747,15 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
    ジャンル等→キャスト横スクロール→紹介文の順に詰める。 */
 .trailerslide .trvideo{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
   width:100%; aspect-ratio:16/9; background:#000; }
-.trailerslide .trbelow{ position:absolute; left:0; right:0; top:calc(50% + 28.125vw + 2px); }
+.trailerslide .trbelow{ position:absolute; left:0; right:0; top:calc(50% + 28.125vw); } /* v3.9.63 本人「キャストの名前切れてるから映画タイトルごと動画に寄せて」「動画は真ん中固定ね」: 動画は中央固定のまま下の塊だけ動画へ寄せる */
 .trailerslide .trvideo iframe{ width:100%; height:100%; border:0; display:block; background:#000; }
 .trailerslide .trposter{ position:absolute; left:50%; top:0; transform:translateX(-50%);
   height:100%; aspect-ratio:2/3; object-fit:cover; }
-.trmeta{ flex:none; padding:10px 76px 0 14px; text-shadow:0 1px 8px rgba(0,0,0,.9); }
+.trmeta{ flex:none; padding:4px 76px 0 14px; text-shadow:0 1px 8px rgba(0,0,0,.9); }
 .trmeta .trttl{ font-size:1.25em; font-weight:800; line-height:1.3; }
 .trmeta .trsub{ font-size:12.5px; opacity:.85; margin-top:3px; }
 .trcastrow{ flex:none; display:flex; gap:10px; overflow-x:auto; overflow-y:hidden;
-  padding:10px 76px 2px 14px; min-height:118px; scrollbar-width:none;
+  padding:6px 76px 4px 14px; min-height:134px; scrollbar-width:none; /* 顔80+名前2行+役名が切れない高さ（旧118pxで名前が下で切れた） */
   -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
 .trcastrow::-webkit-scrollbar{ display:none; }
 .trcastrow.empty{ display:none; }
@@ -768,7 +768,7 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   overflow:hidden; font-size:11px; font-weight:700; line-height:1.3; margin-top:4px; }
 .trcast .trcastch{ display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;
   overflow:hidden; font-size:10px; opacity:.7; line-height:1.3; }
-.trailerslide .trov{ flex:none; padding:6px 76px 0 14px; font-size:13px; line-height:1.55;
+.trailerslide .trov{ flex:none; padding:4px 76px 0 14px; font-size:13px; line-height:1.55;
   display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
   text-shadow:0 1px 8px rgba(0,0,0,.9); }
 .trrail{ position:absolute; right:10px; bottom:16px; z-index:3; display:flex; flex-direction:column; gap:14px; }
@@ -1578,7 +1578,9 @@ function detailPeopleHTML(ctx, d, showAll, castOnly){
               : '<div class="dprow">'+inner+'</div>';
   };
   if(d && d.credits){
-    const crew=d.credits.crew||[], cast=(d.credits.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99));
+    /* v3.9.63 本人「キャスト欄どうなってる？」: order 0（主演）を ||99 で
+       末尾に飛ばしていた。0は有効な順位なので型で判定する */
+    const crew=d.credits.crew||[], cast=(d.credits.cast||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99)));
     const dirs=castOnly?[]:crew.filter(c=>c.job==='Director').slice(0,2);
     if(dirs.length){ rows+='<div class="dphead">監督</div>';
       dirs.forEach(c=>{ rows+=row(c.name,'','directors',c.id); }); }
@@ -5984,7 +5986,7 @@ function renderDirectors(){
    現データにキャスト情報は無いので、TMDb credits を端末トークンで取得し
    ライブラリの映画から集計する。キャッシュは端末ローカルのみ
    （movie.cast.v1、同期対象外）。トークン無し・データ無しは正直な空表示。 */
-const LS_CAST='movie.cast.v2'; /* v2: order/popularity 付き（旧キャッシュは破棄） */
+const LS_CAST='movie.cast.v3'; /* v3: v3.9.63 主演欠けキャッシュ破棄（旧は order0 を末尾化して主演を落としていた） */
 let castDetail=null;       /* TMDb person id */
 let castLoading=false;
 let castError='';
@@ -6010,7 +6012,7 @@ async function ensureCastData(){
     await Promise.all(missing.slice(i,i+4).map(async t=>{
       try{
         const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
-        const cast=(j.cast||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,15)
+        const cast=(j.cast||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99))).slice(0,15)
           .map(c=>({ id:c.id, name:c.name||'', profile:c.profile_path||null, character:c.character||'',
             order:(typeof c.order==='number')?c.order:99,
             pop:(typeof c.popularity==='number')?c.popularity:0 }));
@@ -6191,6 +6193,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.63', d:'2026年12月23日', notes:[
+    'キャスト欄で主演が消えて並びがおかしかったのを直した。クレジット順位0番（主演）を末尾扱いしていたのが原因で、主演が先頭に来る正しい出演順にした（詳細・予告・キャスト集計の全部）',
+    '予告タブでキャストの名前が下で切れていたのを、動画は真ん中固定のまま映画タイトルごと動画に寄せて直した',
+  ]},
   { v:'3.9.62', d:'2026年12月23日', notes:[
     '上映日の旗をFilmarksの形にした（年・月日・上映が大きく読みやすいリボン型、公開中は縦の上映中リボン）。色はPopcornに合わせた（公開予定はマスタード、公開中は深紅）',
   ]},
@@ -7227,7 +7233,7 @@ async function trailerEnsureCast(i){
   m._castLoading=true;
   try{
     const j=await tmdbFetch('/movie/'+m.id+'/credits?language=ja-JP');
-    m._cast=((j&&j.cast)||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,16);
+    m._cast=((j&&j.cast)||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99))).slice(0,16);
   }catch(e){ m._cast=[]; }
   m._castLoading=false;
   const el=$('trcast-'+i);
@@ -7779,7 +7785,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.62';
+const APP_VERSION='3.9.63';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
