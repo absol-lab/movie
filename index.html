@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.19">
+<meta name="app-version" content="3.9.20">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -200,11 +200,18 @@ figure.work select.selin{ max-width:100%; }
    ならない（本人の「スクロール不可」はこの形で満たす）。 */
 body:has(#v-rec.on .spherewrap){ display:flex; flex-direction:column; height:calc(100dvh + 1px); padding-bottom:0; overscroll-behavior:none; }
 body:has(#v-rec.on .spherewrap) header{ flex:none; }
-body:has(#v-rec.on .spherewrap) main{ flex:1 1 auto; min-height:0; width:100%; }
-body:has(#v-rec.on .spherewrap) #v-rec{ height:100%; }
-body:has(#v-rec.on .spherewrap) #recwrap{ height:100%; display:flex; flex-direction:column; }
+/* 高さの受け渡しは%連鎖にしない（v3.9.20 本人「壁画面が真っ白で何も出ない」
+   実機v3.9.18: ジャンルバーだけ見えて壁枠が高さ0に潰れた）。mainはflex項目で
+   明示heightが無く、#v-rec{height:100%}→#recwrap{height:100%} の%連鎖は
+   iOSで切れてautoになり、中身が絶対配置だけの .spherewrap が0に潰れる。
+   body→main→#v-rec→#recwrap→.spherewrap 全部flexで残りを渡す形にし、
+   壁には下限300pxも置いて二度と0にならないようにする。 */
+body:has(#v-rec.on .spherewrap) main{ flex:1 1 auto; min-height:0; width:100%; display:flex; flex-direction:column; }
+body:has(#v-rec.on .spherewrap) #v-rec{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+body:has(#v-rec.on .spherewrap) #recwrap{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
 body:has(#v-rec.on .spherewrap) .recsegrow{ flex:none; }
-body:has(#v-rec.on .spherewrap) .spherewrap{ flex:1 1 auto; min-height:0;
+body:has(#v-rec.on .spherewrap) .spheregenrebar{ flex:none; }
+body:has(#v-rec.on .spherewrap) .spherewrap{ flex:1 1 auto; min-height:300px;
   margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px)); }
 body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .spherehead{ position:absolute; top:0; left:0; right:0; z-index:5; display:flex; align-items:flex-start; gap:10px; padding:14px 16px 4px; pointer-events:none; }
@@ -220,7 +227,7 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .spherering .ringfg{ fill:none; stroke:#fff; stroke-width:4; stroke-linecap:round; }
 .spherering .ringtx{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.92em; color:#fff; }
 .spherering.off{ visibility:hidden; }
-#spherecv{ position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab;
+#spherecv{ position:absolute; inset:0; display:block; width:100%; height:100%; background:#000; touch-action:none; cursor:grab;
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 #spherecv:active{ cursor:grabbing; }
 .sphereactions{ position:absolute; left:0; right:0; bottom:0; z-index:5; display:flex; gap:8px; padding:10px 14px 14px; }
@@ -3174,7 +3181,7 @@ function sphereDraw(){
   const cv=$('spherecv'); if(!cv) return;
   SPH.lastDrawMs=Date.now();
   const w=cv.clientWidth, h=cv.clientHeight;
-  if(!w || !h){ SPH.pending=true; return; }
+  if(!w || !h){ SPH.pending=true; setTimeout(()=>{ if(SPH.pending) sphereDraw(); },120); return; } /* 寸法が付く前に描いたら付いた頃に描き直す */
   SPH.pending=false;
   const L=sphereLayout(w,h);
   const lens=SPH.lens||{x:w/2,y:h/2,tx:w/2,ty:h/2,q:0,target:0};
@@ -3327,6 +3334,12 @@ function sphereMount(){
   sphereDraw();
   sphereUpdateHead();
   sphereRouletteButton();
+  /* 壁枠の寸法が後から付いた/変わったら描き直す（高さ0で固まらない） */
+  const wrapEl=cv.parentElement;
+  if(wrapEl && window.ResizeObserver && !wrapEl._sphereRO){
+    wrapEl._sphereRO=new ResizeObserver(()=>{ sphereDrawSoon(); });
+    wrapEl._sphereRO.observe(wrapEl);
+  }
 }
 function sphereResume(){
   if(recViewMode()!=='sphere') return;
@@ -4904,6 +4917,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.20', d:'2026年12月23日', notes:[
+    '壁画面が真っ白で何も出なかったのを根本から直した。壁枠の高さの受け渡しがiOSで切れて高さ0に潰れていたので、画面の骨組み全部をflexで残りを渡す形に変え、壁に下限の高さも置いた。寸法が後から付いた時も描き直す'] },
   { v:'3.9.19', d:'2026年12月23日', notes:[
     '詳細の記録欄（評価・鑑賞日・メモ）をコンパクトにした。鑑賞日の幅がデカすぎて星とぶつかっていたので、日付が入る幅だけに固定し、星・入力欄・余白も全体に詰めた'] },
   { v:'3.9.18', d:'2026年12月23日', notes:[
@@ -5827,7 +5842,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.19';
+const APP_VERSION='3.9.20';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
