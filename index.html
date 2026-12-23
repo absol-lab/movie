@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.37">
+<meta name="app-version" content="3.9.38">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4818,6 +4818,63 @@ function looseQuery(q){
   return String(q||'').replace(/[\s　・･\-‐ー―–—_＝＆=&、。,.!?！？「」『』()（）]/g,'')
     .replace(/(は|が|を|に|の|へ|と|で|も|や)(?=[ぁ-んァ-ヶ一-龥])/g,'');
 }
+
+/* v3.9.38 本人「スリービルボードで見つかりません。検索精度低い」:
+   TMDb検索は語の単位で当てるため、「スリー・ビルボード」を中黒なしで
+   繋げて打つと0件になる（実API確認: スリービルボード=0件、
+   スリー・ビルボード／ビルボード=1件。ララランド／
+   グランドブダペストホテル／マッドマックス怒りのデスロードも0件）。
+   良い一致が無い時だけ、語の断片（末尾・先頭の部分文字列）で
+   引き直して統合する。並びは正規化一致度（中黒・長音を除いた
+   完全一致が最上位）なので、本命が先頭に来る。 */
+function rescueVariants(q){
+  const base=String(q||'').trim().replace(/[\s　・･]/g,'');
+  const out=[];
+  const push=v=>{ if(v && v!==q && v.length>=2 && out.indexOf(v)<0) out.push(v); };
+  if(base.length>=5){
+    [6,5,4,3].forEach(n=>{ if(n<base.length) push(base.slice(-n)); });
+    [7,6,5,4,3].forEach(n=>{ if(n<base.length) push(base.slice(0,n)); });
+  }
+  push(looseQuery(q));
+  push(kanaSwap(base));
+  return out.slice(0,10);
+}
+async function fetchRescueResults(endpoint, q){
+  const vars=rescueVariants(q);
+  if(!vars.length) return [];
+  const isJp=/[ぁ-んァ-ヶ一-龥]/.test(q);
+  const langs=isJp ? ['ja-JP'] : ['ja-JP','en-US'];
+  const paths=[];
+  vars.forEach(v=>{ langs.forEach(lang=>{
+    paths.push(endpoint+'?language='+lang+'&include_adult=false&page=1&query='+encodeURIComponent(v));
+  });});
+  const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
+  const byId={}, out=[];
+  settled.forEach(r=>{
+    if(r.status!=='fulfilled') return;
+    (r.value.results||[]).forEach(m=>{
+      if(!m || !m.id) return;
+      if(!byId[m.id]){ byId[m.id]=m; out.push(m); }
+      else {
+        const cur=byId[m.id];
+        if(!cur.poster_path && m.poster_path) cur.poster_path=m.poster_path;
+        if(!cur.profile_path && m.profile_path) cur.profile_path=m.profile_path;
+        const ct=cur.title||cur.name, mt=m.title||m.name;
+        if((!ct || ct===(cur.original_title||cur.original_name)) && mt
+          && mt!==(m.original_title||m.original_name)){
+          if(m.title) cur.title=m.title;
+          if(m.name) cur.name=m.name;
+        }
+        if((m.popularity||0)>(cur.popularity||0)) cur.popularity=m.popularity;
+      }
+    });
+  });
+  return out;
+}
+function bestNameScore(results, q, formsOf){
+  const toks=queryToksOf(q), qNorm=normSearch(q);
+  return results.reduce((mx,m)=>Math.max(mx,nameScoreForms(formsOf(m),toks,qNorm)),0);
+}
 function searchBarHTML(id, placeholder, value, inputFn, btnFn){
   return '<div class="searchrow"><input class="textin" id="'+id+'" type="search" placeholder="'+escA(placeholder)+'" value="'+escA(value||'')+'" oninput="'+inputFn+'(this.value)"></div>'; /* v3.9.36: 検索ボタン撤去（入力で自動検索） */
 }
@@ -4926,12 +4983,15 @@ async function runTmdbSearch(q, page, append){
     } else {
       tmdbResults=r.results;
     }
-    if(!append && !r.results.length){
-      const loose=looseQuery(q);
-      if(loose && loose!==q){
-        const r2=await fetchTmdbSearchPage(loose, 1);
-        if(seq!==tmdbSeq) return;
-        if(r2.results.length){ r.results=r2.results; r.totalPages=r2.totalPages; r.totalResults=r2.totalResults; tmdbResults=r.results; }
+    if(!append && bestNameScore(tmdbResults,q,m=>[m.title,m.original_title])<5200000){
+      /* 良い一致が無い時だけ断片で引き直す（v3.9.38） */
+      const rescue=await fetchRescueResults('/search/movie', q);
+      if(seq!==tmdbSeq){ tmdbSearching=false; return; }
+      if(rescue.length){
+        const byId={};
+        tmdbResults.forEach(m=>{ byId[m.id]=m; });
+        rescue.forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tmdbResults.push(m); } });
+        r.totalPages=1; r.totalResults=tmdbResults.length;
       }
     }
     sortTmdbResults(q);
@@ -5431,11 +5491,23 @@ async function runPersonSearch(kind){
   try{
     let results=await fetchPersonSearch(kind, q);
     if(seq!==st.seq) return;
-    if(!results.length){
-      const loose=looseQuery(q);
-      if(loose && loose!==q){
-        results=await fetchPersonSearch(kind, loose);
-        if(seq!==st.seq) return;
+    if(bestNameScore(results,q,m=>[m.name])<5200000){
+      const rescue=await fetchRescueResults('/search/person', q);
+      if(seq!==st.seq) return;
+      if(rescue.length){
+        const byId={};
+        results.forEach(m=>{ byId[m.id]=m; });
+        rescue.forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; results.push(m); } });
+        const dept=kind==='directors'?'Directing':'Acting';
+        const toks=queryToksOf(q), qNorm=normSearch(q);
+        results.sort((a,b)=>{
+          const sa=nameScoreForms([a.name],toks,qNorm), sb=nameScoreForms([b.name],toks,qNorm);
+          const da=a.known_for_department===dept?1:0, db=b.known_for_department===dept?1:0;
+          if(db!==da) return db-da;
+          if(sb!==sa) return sb-sa;
+          return (b.popularity||0)-(a.popularity||0);
+        });
+        results=results.slice(0,40);
       }
     }
     st.results=results;
@@ -5811,6 +5883,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.38', d:'2026年12月23日', notes:[
+    '検索精度を上げた。「スリービルボード」のように中黒を省いて繋げて打っても当たるよう、良い一致が無い時は語の断片で引き直して統合する形にした。ドラマ・アニメ・監督・キャストも同じ',
+  ]},
   { v:'3.9.37', d:'2026年12月23日', notes:[
     '検索画面に最初から出る映画を、今公開中と公開予定の作品にした。カタログと登録一覧は題名を入れた時だけ出る',
     '検索にジャンル・年・国の絞り込みを付けた。種類ボタンの下のボタンから選べて、映画・ドラマ・アニメで使える。題名が空の時は条件で探し、題名を入れている時は結果を絞る',
@@ -6411,6 +6486,21 @@ async function runTvSearch(q){
       .filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime)
       .filter(tvMatchesFilter) /* v3.9.37 ジャンル・年・国の絞り込み */
       .sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+    if(bestNameScore(tvResults,q,m=>[m.name,m.original_name])<5200000){
+      const rescue=await fetchRescueResults('/search/tv', q);
+      if(seq!==tvSeq) return;
+      const wantAnime2=searchKind==='anime';
+      const byId={};
+      tvResults.forEach(m=>{ byId[m.id]=m; });
+      rescue.filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime2)
+        .filter(tvMatchesFilter)
+        .forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tvResults.push(m); } });
+      const toks=queryToksOf(q), qNorm=normSearch(q);
+      tvResults.sort((a,b)=>
+        nameScoreForms([b.name,b.original_name],toks,qNorm)
+        -nameScoreForms([a.name,a.original_name],toks,qNorm)
+        || (b.popularity||0)-(a.popularity||0));
+    }
     tvMsg=tvResults.length?'':'見つかりませんでした';
   }catch(e){
     if(seq!==tvSeq) return;
@@ -6850,7 +6940,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.37';
+const APP_VERSION='3.9.38';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
