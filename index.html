@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.9">
+<meta name="app-version" content="3.9.10">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -3351,7 +3351,7 @@ function renderRecFloat(){
   let h='<div class="recfloat">'
     +'<button type="button" class="rfbtn" aria-label="並び替え" onclick="openRecPick(\'sort\')">'+RF_SORT+'</button>'
     +'<button type="button" class="rfbtn'+(filterOn?' on':'')+'" aria-label="表示設定" onclick="openRecPick(\'display\')">'+RF_FILTER+'</button>'
-    +'<button type="button" class="rfbtn rfmedia" aria-label="映画・ドラマ・アニメ切替" onclick="openRecPick(\'media\')">'+REC_MEDIA_LABELS[UI.recMedia]+'</button>'
+    +'<span class="rfbtn rfmedia" aria-label="選択中">'+REC_MEDIA_LABELS[UI.recMedia]+'</span>'
     +'</div>';
   if(recPick){
     h+='<div class="recpickwrap" onclick="if(event.target===this)closeRecPick()"><div class="recpick"><div class="rpgrab"></div>';
@@ -4863,6 +4863,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.10', d:'2026年12月23日', notes:[
+    '記録右下ピルの一番右（映画／ドラマ／アニメ等）は、今何を選択しているかの表示だけにした。ボタンではない。切替は真ん中の表示設定シートのラジオ選択でする']},
   { v:'3.9.9', d:'2026年12月23日', notes:[
     '記録画面の右下に、Filmarksみたいな浮かぶピルを付けた。左の並び替えを押すと下からピッカーが出て、投稿日・スコア・製作年・タイトル・鑑賞日の新しい順／古い順などで並び替えられる。真ん中は絞り込み（評価あり・未評価・メモあり・鑑賞日あり・ジャンル）、右は映画／ドラマ／アニメの切替。色はこのアプリのマスタード色']},
   { v:'3.9.8', d:'2026年12月23日', notes:[
@@ -5762,7 +5764,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.9';
+const APP_VERSION='3.9.10';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
