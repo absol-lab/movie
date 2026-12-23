@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.56">
+<meta name="app-version" content="3.9.57">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -718,17 +718,36 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   overscroll-behavior:contain; }
 .trailerfeed::-webkit-scrollbar{ display:none; }
 .trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
-  overflow:hidden; background:#000; color:#fff; }
-.trailerslide .trvideo{ position:absolute; left:0; right:0; top:42%; transform:translateY(-50%);
-  width:100%; aspect-ratio:16/9; background:#000; }
+  overflow:hidden; background:#000; color:#fff; display:flex; flex-direction:column; }
+/* v3.9.57 本人「映画のタイトルとなんとかジャンルのやつ予告動画の
+   下に詰めて、それと紹介文の間にキャストのカード横並びで出せる？」
+   「キャストカードは横スクロールで見れる感じで」: 動画→題名・
+   ジャンル等→キャスト横スクロール→紹介文の順に詰める。 */
+.trailerslide .trvideo{ position:relative; flex:none; width:100%; aspect-ratio:16/9;
+  background:#000; margin-top:9vh; }
 .trailerslide .trvideo iframe{ width:100%; height:100%; border:0; display:block; background:#000; }
-.trailerslide .trposter{ position:absolute; left:50%; top:42%; transform:translate(-50%,-50%);
-  height:min(52%,420px); aspect-ratio:2/3; object-fit:cover; }
-.trmeta{ position:absolute; left:14px; right:76px; bottom:16px; z-index:3; text-shadow:0 1px 8px rgba(0,0,0,.9); }
+.trailerslide .trposter{ position:absolute; left:50%; top:0; transform:translateX(-50%);
+  height:100%; aspect-ratio:2/3; object-fit:cover; }
+.trmeta{ flex:none; padding:10px 76px 0 14px; text-shadow:0 1px 8px rgba(0,0,0,.9); }
 .trmeta .trttl{ font-size:1.25em; font-weight:800; line-height:1.3; }
 .trmeta .trsub{ font-size:12.5px; opacity:.85; margin-top:3px; }
-.trmeta .trov{ font-size:13px; line-height:1.55; margin-top:7px; display:-webkit-box;
-  -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.trcastrow{ flex:none; display:flex; gap:10px; overflow-x:auto; overflow-y:hidden;
+  padding:10px 14px 2px; min-height:118px; scrollbar-width:none;
+  -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
+.trcastrow::-webkit-scrollbar{ display:none; }
+.trcastrow.empty{ display:none; }
+.trcast{ flex:none; width:64px; padding:0; border:0; background:none; color:#fff;
+  font:inherit; text-align:left; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.trcast img, .trcast .trcastno{ display:block; width:64px; height:80px; object-fit:cover;
+  background:#222; border-radius:4px; }
+.trcast .trcastnm{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; font-size:11px; font-weight:700; line-height:1.3; margin-top:4px; }
+.trcast .trcastch{ display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;
+  overflow:hidden; font-size:10px; opacity:.7; line-height:1.3; }
+.trailerslide .trov{ flex:none; padding:6px 76px 0 14px; font-size:13px; line-height:1.55;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  text-shadow:0 1px 8px rgba(0,0,0,.9); }
 .trrail{ position:absolute; right:10px; bottom:16px; z-index:3; display:flex; flex-direction:column; gap:14px; }
 .trrail button{ width:52px; min-height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
   background:rgba(20,20,20,.62); color:#fff; font:inherit; font-size:10.5px; font-weight:700;
@@ -6107,6 +6126,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.57', d:'2026年12月23日', notes:[
+    '予告タブの並びを、予告動画の下に映画のタイトルとジャンルなどを詰め、その下にキャストのカードを横スクロールで並べ、その下に紹介文、の順にした。キャストのカードを押すとその人の出演作へ行ける',
+  ]},
   { v:'3.9.56', d:'2026年12月23日', notes:[
     '予告タブの後ろにぼかして敷いていたポスター背景を消して、無地の黒にした',
   ]},
@@ -7083,6 +7105,7 @@ function renderTrailer(){
   const feed=$('trailerfeed');
   if(feed && TR.idx>0) feed.scrollTop=TR.idx*feed.clientHeight;
   trailerSyncCurrent();
+  trailerEnsureCast(TR.idx-1); trailerEnsureCast(TR.idx); trailerEnsureCast(TR.idx+1);
 }
 function trailerSlideHTML(m,i){
   const title=m.title||m.original_title||'';
@@ -7096,13 +7119,43 @@ function trailerSlideHTML(m,i){
     +'<div class="trvideo" id="trvideo-'+i+'">'
     +(poster?'<img class="trposter" src="'+poster+'" alt="">':'')+'</div>'
     +'<div class="trmeta"><div class="trttl">'+esc(title)+'</div>'
-    +'<div class="trsub">'+esc([year,genres,(typeof m.vote_average==='number'&&m.vote_average>0)?'★'+(m.vote_average/2).toFixed(1):''].filter(Boolean).join('　'))+'</div>'
-    +(m.overview?'<div class="trov">'+esc(m.overview)+'</div>':'')+'</div>'
+    +'<div class="trsub">'+esc([year,genres,(typeof m.vote_average==='number'&&m.vote_average>0)?'★'+(m.vote_average/2).toFixed(1):''].filter(Boolean).join('　'))+'</div></div>'
+    +'<div class="trcastrow" id="trcast-'+i+'">'+trailerCastHTML(m)+'</div>'
+    +(m.overview?'<div class="trov">'+esc(m.overview)+'</div>':'')
     +'<div class="trrail">'
     +'<button type="button" class="'+(want?'on':'')+'" onclick="trailerToggle('+i+',\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
     +'<button type="button" class="'+(watched?'on':'')+'" onclick="trailerToggle('+i+',\'watched\')">'+FM_EYE+'<span>観た</span></button>'
     +'<button type="button" onclick="trailerOpenDetail('+i+')"><span style="font-size:17px;line-height:1">›</span><span>詳細</span></button>'
     +'</div></section>';
+}
+function trailerCastHTML(m){
+  const cast=m._cast||[];
+  const isJa=(m.original_language==='ja');
+  return cast.map(c=>{
+    const img=c.profile_path?'https://image.tmdb.org/t/p/w185'+c.profile_path:'';
+    let ch=String(c.character||'').trim();
+    if(isJa && ch && !/[\u3040-\u30ff\u3400-\u9fff]/.test(ch)) ch='';
+    return '<button type="button" class="trcast" onclick="trailerOpenCast('+c.id+',this.getAttribute(\'data-name\'),this.getAttribute(\'data-profile\'))" data-name="'+escA(c.name||'')+'" data-profile="'+escA(img)+'">'
+      +(img?'<img src="'+img+'" alt="" loading="lazy">':'<span class="trcastno"></span>')
+      +'<span class="trcastnm">'+esc(c.name||'')+'</span>'
+      +(ch?'<span class="trcastch">'+esc(ch)+'</span>':'')+'</button>';
+  }).join('');
+}
+async function trailerEnsureCast(i){
+  const m=TR.items[i]; if(!m || m._cast || m._castLoading) return;
+  m._castLoading=true;
+  try{
+    const j=await tmdbFetch('/movie/'+m.id+'/credits?language=ja-JP');
+    m._cast=((j&&j.cast)||[]).slice().sort((a,b)=>(a.order||99)-(b.order||99)).slice(0,16);
+  }catch(e){ m._cast=[]; }
+  m._castLoading=false;
+  const el=$('trcast-'+i);
+  if(el){ el.innerHTML=trailerCastHTML(m); el.classList.toggle('empty',!m._cast.length); }
+}
+function trailerOpenCast(id,name,profile){
+  trailerStop();
+  searchKind='cast'; showView('search');
+  openPersonDetail('cast', id, name||'', profile||'');
 }
 async function loadTrailerFeed(){
   if(TR.loading) return;
@@ -7172,6 +7225,7 @@ function setTrailerCurrent(i){
   if(i<0 || i>=TR.items.length) return;
   TR.idx=i;
   trailerSyncCurrent();
+  trailerEnsureCast(i-1); trailerEnsureCast(i); trailerEnsureCast(i+1);
   if(i>=TR.items.length-3 && TR.queue.length && !TR.loading){
     TR.loading=true;
     loadTrailerBatch(10).then(()=>{ TR.loading=false; });
@@ -7362,7 +7416,7 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
     /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
        行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
        横スクロール行の上ではスワイプバックを始めない。 */
-    if(e.target && e.target.closest && e.target.closest('.dsimrow')) return;
+    if(e.target && e.target.closest && e.target.closest('.dsimrow,.trcastrow')) return;
     if(canStart && !canStart(e)) return;
     d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe' };
   });
@@ -7433,7 +7487,7 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
        行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
        横スクロール行の上ではスワイプバックを始めない。 */
-    if(e.target && e.target.closest && e.target.closest('.dsimrow')) return;
+    if(e.target && e.target.closest && e.target.closest('.dsimrow,.trcastrow')) return;
     /* v3.9.51: 公開予定ページから右へ戻す横スライドをタブ戻りが横取りしない */
     if(e.target && e.target.closest && e.target.closest('.nowuppager')) return;
     const idx=NAV_VIEWS.indexOf(currentView);
@@ -7640,7 +7694,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.56';
+const APP_VERSION='3.9.57';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
