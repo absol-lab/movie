@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.27">
+<meta name="app-version" content="3.9.28">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1412,20 +1412,25 @@ async function addTvFilm(ctx, status, rating){
     status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null });
   touch(); renderAll();
 }
-async function addTmdbFilmById(ctx, status, rating){
+async function addTmdbFilmById(ctx, status, rating, quiet){
   if(DB.films.some(f=>f.tmdbId===ctx.tmdbId)) return;
-  let director=ctx.director||'', runtime=ctx.runtime||null;
+  /* v3.9.28: 監督/上映時間の取得を待たず先に登録する（帯ボタンの反応）。
+     取得できたら裏で補うだけ。quiet時は全画面描き直しを遅らせる。 */
+  const film={ id:genId(), catalogKey:null, tmdbId:ctx.tmdbId,
+    title:ctx.title||'', titleOrig:ctx.titleOrig||'', year:ctx.year||null,
+    director:ctx.director||'', runtime:ctx.runtime||null, poster:ctx.poster||null,
+    mediaType:ctx.mediaType||'movie',
+    status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null };
+  DB.films.push(film);
+  touch(); if(quiet) scheduleRenderAll(); else renderAll();
   try{
     const d=await tmdbFetch('/movie/'+ctx.tmdbId+'?language=ja-JP&append_to_response=credits');
-    if(typeof d.runtime==='number') runtime=d.runtime;
+    let changed=false;
+    if(typeof d.runtime==='number' && film.runtime!==d.runtime){ film.runtime=d.runtime; changed=true; }
     const dir=((d.credits&&d.credits.crew)||[]).find(c=>c.job==='Director');
-    if(dir) director=dir.name||'';
+    if(dir && dir.name && film.director!==dir.name){ film.director=dir.name; changed=true; }
+    if(changed) touch();
   }catch(e){}
-  DB.films.push({ id:genId(), catalogKey:null, tmdbId:ctx.tmdbId,
-    title:ctx.title||'', titleOrig:ctx.titleOrig||'', year:ctx.year||null,
-    director:director, runtime:runtime, poster:ctx.poster||null,
-    status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null });
-  touch(); renderAll();
 }
 function lbLibRating(v){ if(LB && LB.libId){ onLibRating(LB.libId, v); renderAll(); } }
 function lbLibDate(v){ if(LB && LB.libId){ onLibDate(LB.libId, v); renderAll(); } }
@@ -1971,19 +1976,43 @@ function movieBandHTML(m){
     +'<span class="fm fm-rate'+(own!=null?'':' dim')+'" aria-label="評価">'+FM_STAR+'<span class="fml">'+rate+'</span></span>'
     +'</div>';
 }
+/* v3.9.28 本人「似ている作品のカードの観た等のボタンの反応が悪い。
+   押せたとしても一番左に戻されて鬱陶しい」: 原因は押すたび
+   renderAll()+renderDetail() で詳細全体を描き直していたこと
+   （横スクロール位置が先頭に戻り、詳細の再取得まで走る）。
+   帯のボタンだけその場で切り替え、裏の画面の描き直しは遅らせる。
+   詳細は描き直さないので横スクロール位置が保たれる。 */
+let renderAllTimer=null;
+function scheduleRenderAll(){
+  if(renderAllTimer) clearTimeout(renderAllTimer);
+  renderAllTimer=setTimeout(()=>{ renderAllTimer=null; renderAll(); }, 400);
+}
+function bandPaint(ev, kind, on){
+  const btn=ev&&ev.currentTarget; if(!btn) return;
+  const band=btn.closest?btn.closest('.fmband'):null; if(!band) return;
+  band.querySelectorAll('button.fm').forEach(b=>{
+    const k=b.getAttribute('aria-label')==='観た'?'watched':'want';
+    const isOn=on&&k===kind;
+    b.classList.toggle('on', isOn);
+    b.setAttribute('aria-pressed', String(isOn));
+  });
+}
 function bandToggle(ev, kind, id){
   if(ev){ ev.stopPropagation(); ev.preventDefault(); }
   const m=BANDREG[id]; if(!m) return;
   const lib=bandLibOf(m);
   if(lib){
     lib.status = (lib.status===kind) ? 'none' : kind;
-    touch(); renderAll(); if(LB) renderDetail();
+    bandPaint(ev, kind, lib.status===kind);
+    touch(); scheduleRenderAll();
     return;
   }
-  if(m.catalogKey){ addCatalogFilm(m.catalogKey, kind, null); return; }
+  bandPaint(ev, kind, true);
+  if(m.catalogKey){ addCatalogFilm(m.catalogKey, kind, null, true); return; }
   if(m.tmdbId){
     addTmdbFilmById({ tmdbId:m.tmdbId, title:m.title||'', titleOrig:m.titleOrig||'',
-      year:m.year||null, poster:m.poster||null, director:m.director||'', runtime:m.runtime||null }, kind, null);
+      year:m.year||null, poster:m.poster||null, director:m.director||'', runtime:m.runtime||null,
+      mediaType:m.mediaType||'movie' }, kind, null, true);
   }
 }
 /* Fan（お気に入りの監督・キャスト、v3.6.0）: movie.json の fans に保存・同期 */
@@ -2179,12 +2208,12 @@ function axisBarsHTML(detail){
   }
   return h+'</div>';
 }
-function addCatalogFilm(key, status, rating){
+function addCatalogFilm(key, status, rating, quiet){
   const c=CATALOG_BY_KEY[key]; if(!c) return;
   const ex=filmByCatalogKey(key);
-  if(ex){ ex.status=status; if(typeof rating==='number') ex.rating=rating; touch(); renderAll(); return; }
+  if(ex){ ex.status=status; if(typeof rating==='number') ex.rating=rating; touch(); if(quiet) scheduleRenderAll(); else renderAll(); return; }
   DB.films.push({ id:genId(), catalogKey:key, tmdbId:null, title:c.title, titleOrig:c.titleOrig, year:c.year, director:c.director, runtime:null, poster:null, status:status, rating:(typeof rating==='number')?rating:null, memo:null, watchedDate:null });
-  touch(); renderAll();
+  touch(); if(quiet) scheduleRenderAll(); else renderAll();
 }
 
 /* ================= view: ホーム（おすすめ＋RECENT） ================= */
@@ -5166,6 +5195,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.28', d:'2026年12月23日', notes:[
+    '似ている作品のカードの観た／観たいボタンの反応を直した。押すたび詳細全体を描き直していて横スクロールが一番左に戻っていたので、ボタンだけその場で切り替わり、スクロール位置が保たれる形にした'] },
   { v:'3.9.27', d:'2026年12月23日', notes:[
     '詳細にサントラ欄を付けた。Apple Musicに実在するサウンドトラックのアルバムが出て、押したらそのままApple Musicへ飛んで聞ける。見つからない作品では欄自体が出ない'] },
   { v:'3.9.26', d:'2026年12月23日', notes:[
@@ -6117,7 +6148,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.27';
+const APP_VERSION='3.9.28';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
