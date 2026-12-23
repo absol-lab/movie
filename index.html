@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.5">
+<meta name="app-version" content="3.8.6">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -196,6 +196,7 @@ body:has(#v-rec.on .spherewrap) #recwrap{ height:100%; display:flex; flex-direct
 body:has(#v-rec.on .spherewrap) .recsegrow{ flex:none; }
 body:has(#v-rec.on .spherewrap) .spherewrap{ flex:1 1 auto; min-height:0;
   margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px)); }
+body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .spherehead{ position:absolute; top:0; left:0; right:0; z-index:5; display:flex; align-items:flex-start; gap:10px; padding:14px 16px 4px; pointer-events:none; }
 .spherehead .spheretitle{ pointer-events:auto; }
 .sphereheadmain{ flex:1; min-width:0; }
@@ -4283,6 +4284,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.6', d:'2026年12月23日', notes:[
+    '下部タブが浮いて下に余白ができていたのを直した。タブは画面最下部に密着し、壁はそのすぐ上まで広がる。画面全体を使うようになった']},
   { v:'3.8.5', d:'2026年12月23日', notes:[
     '壁以外の画面（検索・記録・カード表示）でスクロールできなくなっていたのを修正。スクロール不可は壁表示中だけ。',
     '壁の下に残っていた空白を消し、壁を下部タブのすぐ上まで広げた。',
@@ -4848,14 +4851,12 @@ function renderAll(){
 
 /* ================= pill nav pinning (keeps the floating bar flush on short pages) ================= */
 function pinNav(){
-  /* iOS standalone shrinks the fixed-position frame when the page is not
-     scrollable, floating fixed elements up. Measure the real gap to the
-     screen bottom and push the pill down so it keeps its 15px footing. */
+  /* 下部タブの位置はCSSだけが決める（win95タスクバーは bottom:0 で画面最下部に密着、
+     safe-areaはタブ高さに含まれる）。以前はJSが innerHeight との差を測って bottom を
+     書き換えていたが、壁表示（body fixed）では測定がずれ、タブが浮いて下に変な余白が
+     でき画面が小さくなった（本人2026-12-23 v3.8.5実機）。JSでは触らない。 */
   const nav=$('nav'); if(!nav) return;
-  const foot=document.body.classList.contains('win95') ? 0 : 15;
-  nav.style.bottom=foot+'px';
-  const gap=(window.innerHeight-foot) - nav.getBoundingClientRect().bottom;
-  if(Math.abs(gap)>2) nav.style.bottom=(foot-gap)+'px';
+  nav.style.bottom='';
 }
 function healNav(){
   const nav=$('nav'); if(!nav) return;
@@ -5146,7 +5147,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.5';
+const APP_VERSION='3.8.6';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
