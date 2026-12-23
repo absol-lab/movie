@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.7.6">
+<meta name="app-version" content="3.7.7">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -2161,7 +2161,7 @@ function sphereStart(){
 function sphereStop(){
   if(SPH.raf){ cancelAnimationFrame(SPH.raf); SPH.raf=0; }
   SPH.dragging=false;
-  if(SPH.lens){ SPH.lens.q=0; SPH.lens.qv=0; SPH.lens.target=0; SPH.lens.open=false; SPH.lens.qFrom=0; SPH.lens.openMs=0; }
+  if(SPH.lens){ SPH.lens.q=0; SPH.lens.qv=0; SPH.lens.target=0; SPH.lens.open=false; SPH.lens.qFrom=0; SPH.lens.openMs=0; SPH.lens.dive=false; SPH.lens.divePhase=null; }
   SPH.snap.x=0; SPH.snap.y=0; SPH.snap.tx=0; SPH.snap.ty=0;
 }
 function sphereFrame(ts){
@@ -2180,13 +2180,21 @@ function sphereLensStep(dt){
      映画が確定したら、中心ポスターがさらに手前へせり出す。
      どちらもゆっくり。閉じる時も時間をかけて収縮する。 */
   if(L.target===1){
-    /* 別位置への移動は地面を潜る動き（本人2026-12-23）: 膨らみが
-       一度壁の中へ沈んで（強度0.28まで低下）ゆっくり潜行し、
-       到着してから浮き上がってせり出す */
+    /* 別位置への移動は地面を潜る動き（本人2026-12-23「移動早すぎ。
+       押した瞬間にせり出てくる。潜ってない」）: 順序を明確に分ける。
+       沈む（その場で強度0.16まで低下、位置は動かさない）→
+       潜ってゆっくり移動（低いまま、追従時定数1.4秒）→
+       到着してから浮き上がってせり出す（時定数0.9秒）。
+       押した瞬間にせり出さない。指が触れている間も潜行が優先で、
+       ドラッグ中間状態（0.55）や指への高速追従で上書きしない。 */
     const distTo=Math.hypot(L.tx-L.x,L.ty-L.y);
-    if(L.dive && distTo<=28) L.dive=false;
-    const cap=SPH.dragging?0.55:(L.dive?0.28:1);
-    const tau=SPH.dragging?0.5:(L.dive?0.45:0.6);
+    if(L.dive && !L.divePhase) L.divePhase='sink';
+    if(L.divePhase==='sink' && L.q<=0.20) L.divePhase='travel';
+    if(L.divePhase==='travel' && distTo<=24){ L.divePhase='rise'; L.dive=false; }
+    if(L.divePhase==='rise' && L.q>0.98) L.divePhase=null;
+    const diving=L.divePhase==='sink'||L.divePhase==='travel';
+    const cap=diving?0.16:(SPH.dragging?0.55:1);
+    const tau=L.divePhase==='sink'?0.30:(L.divePhase==='travel'?0.5:(L.divePhase==='rise'?0.9:(SPH.dragging?0.5:0.6)));
     L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
     if(Math.abs(cap-L.q)<0.001) L.q=cap;
   } else {
@@ -2196,8 +2204,10 @@ function sphereLensStep(dt){
   L.qv=0;
   /* レンズ追従: ドラッグ中は指に速く（時定数25ms）、離した後の
      別位置タップ移動は膨らみを開いたまま滑らかに滑る（時定数170ms） */
-  const followTau=SPH.dragging?0.025:(L.dive?0.55:0.17);
-  const follow=1-Math.exp(-dt/followTau);
+  /* 潜行中は指追従を止める: 沈む間はその場に留まり、潜って移動する
+     間は時定数1.4秒でゆっくり進む（押した場所へ跳ばない） */
+  const followTau=L.divePhase==='sink'?Infinity:(L.divePhase==='travel'?1.4:(SPH.dragging?0.025:0.17));
+  const follow=followTau===Infinity?0:1-Math.exp(-dt/followTau);
   L.x+=(L.tx-L.x)*follow;
   L.y+=(L.ty-L.y)*follow;
   /* 吸着: ドラッグ中は吸着を解き、離した後は選択セルのジッタ後中心と
@@ -2599,7 +2609,7 @@ function sphereMount(){
       if(!wasOpen){ SPH.lens.x=px; SPH.lens.y=py; }
       /* 開いたまま別位置を押したら、閉じ直さず膨らみがその場所へ移動する。
          遠い場所なら地面を潜る動き（沈んで潜行→到着して浮上） */
-      if(wasOpen && !drag.centerTap && distLens>70) SPH.lens.dive=true;
+      if(wasOpen && !drag.centerTap && distLens>70){ SPH.lens.dive=true; SPH.lens.divePhase='sink'; }
       if(!drag.centerTap){
         SPH.lens.tx=px; SPH.lens.ty=py;
         /* 拡大中心を1枚のポスター中心（ジッタ後）に一致させる */
@@ -2617,7 +2627,7 @@ function sphereMount(){
     cv.addEventListener('pointermove', e=>{
       if(!drag || e.pointerId!==drag.id) return;
       const dist=Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0);
-      if(dist>7){ drag.centerTap=false; SPH.lens.dive=false; }
+      if(dist>7){ drag.centerTap=false; SPH.lens.dive=false; SPH.lens.divePhase=null; }
       if(!drag.centerTap){
         const rm=cv.getBoundingClientRect();
         SPH.lens.tx=e.clientX-rm.left; SPH.lens.ty=e.clientY-rm.top;
@@ -4144,6 +4154,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.7.7', d:'2026年12月23日', notes:[
+    '壁の膨らみの移動を直した。別の場所を押した瞬間にせり出してくるのをやめて、まずその場で壁の中へ沈んでから、低いまま地面の下をゆっくり潜って移動し、到着してから浮き上がってせり出す順序にした']},
   { v:'3.7.6', d:'2026年12月23日', notes:[
     '壁の膨らみの移動を変えた。別の場所を押すと、膨らみが一度壁の中へ沈んで地面の下を潜るようにゆっくり移動し、新しい場所で浮き上がってくる']},
   { v:'3.7.5', d:'2026年12月23日', notes:[
@@ -4983,7 +4995,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.7.6';
+const APP_VERSION='3.7.7';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
