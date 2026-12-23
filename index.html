@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.22">
+<meta name="app-version" content="3.9.23">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#D99A16">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{ --bg:#141210; --panel:#1e1a17; --panel2:#262019; --line:#3a332a; --line2:#2c2620; --tx:#ece5d8; --sub:#a99e8c; --acc:#d8a24a; --acc2:#7fb0a5; --red:#e5484d; --green:#46a758; }
@@ -1573,28 +1574,31 @@ async function detailFetch(ctx){
       +'<a class="dtrailerbtn" href="https://www.youtube.com/watch?v='+encodeURIComponent(tr.key)+'" target="_blank" rel="noopener">YouTubeアプリで開く</a></div>';
   }
 }
-/* v3.9.21〜v3.9.22 YouTubeサインイン（本人「弾くのところにyoutubeの
+/* v3.9.21〜v3.9.23 YouTubeサインイン（本人「弾くのところにyoutubeの
    動画と同期させてたじゃん。あれ確か最初広告うざいって話してた」
    「一度ログインしたら記憶するようにしといてね」「サインイン済みに
    なってるのに広告出る」「サインインは設定に移動させて欲しい。
-   予告編の上からは消す」）。
-   差の特定: 33RPMで効いているのは v3.180 の画面ごと移動でYouTube
-   本体（youtube.com）へ進んでサインインしたセッションが、そのアプリの
-   保存領域に第一者として残っている形。Popcorn v3.9.21 はGSIポップ
-   アップ（accounts.google.com側のサインイン）だけで、youtube.com
-   本体のセッションがこのアプリの保存領域に無く、埋め込みにPremiumが
-   渡らず広告が出た（表示だけサインイン済みになった）。
-   修正: 入口を設定の「YouTube」へ移し（33RPM v3.182と同じ置き場所）、
-   サインインは33RPM v3.180/181と同じ画面ごと移動（ServiceLogin
-   service=youtube、continueはGoogleドメイン内からyoutube.comへ）に
-   した。終わったらホーム画面から開き直す（33RPM設定の注意書きと
-   同じ）。一度サインインしたら localStorage movie.ytSignedIn に
-   記憶し、次回以降は毎回ログインさせない（設定に状態が出る）。
-   埋め込みは33RPM tsEmbedHtml・図鑑 playViewerVideo と同じ形
-   （youtube.com、storage-access、referrerpolicy、rel=0。Popcornだけ
-   付けていた mute=0 と origin は外した。音は読み込み後のunMuteで出す）。
+   予告編の上からは消す」「なんか押したらyoutubeアプリに飛ぶんだけど」）。
+   33RPMの現行確認: 弾く画面のサインインは v3.202 でGSIポップアップ
+   方式（このアプリのWebViewの中でGoogleサインインが完結し、セッション
+   がこのアプリの保存領域に残る。図鑑のDrive接続と同じ）。画面ごと移動
+   （ServiceLogin→continue youtube.com）は旧方式で、33RPMでもGSI未読込
+   時のフォールバックに格下げ済み。v3.9.22 はその旧方式に戻してしまい、
+   continue先の youtube.com がiOSのユニバーサルリンクでYouTubeアプリを
+   開いてしまった（セッションはこのアプリに残らず、本人はアプリへ飛ぶ）。
+   修正: 33RPM現行と同じGSIポップアップに戻す。入口は設定「YouTube」の
+   まま、予告編の上には置かない。GSIが未読込ならその場で読み込んで
+   再試行し、それでも駄目なら画面ごと移動には落とさず（YouTubeアプリへ
+   飛ぶため）、もう一度押すよう設定パネルに出す。アクセストークン自体は
+   使わず保持もしない。目的はセッションだけ。一度サインインしたら
+   localStorage movie.ytSignedIn に記憶し、次回以降は毎回ログインさせ
+   ない（設定に状態が出る）。再生中の予告編はサインイン後に作り直して、
+   サインイン済みの保存領域で生まれた埋め込みにする（33RPMが同期画面を
+   作り直すのと同じ）。埋め込みは33RPM tsEmbedHtml・図鑑 playViewerVideo
+   と同じ形（youtube.com、storage-access、referrerpolicy、rel=0）。
    正直な限界: 埋め込みがそのセッションを見れるかはWebKit側の判断で
    アプリからは保証できない。実機で広告が出ないかが最終判定。 */
+const YT_SIGNIN_CLIENT_ID='386087008053-de53ufnkvcnbjslkuhmq2l2pm9fj4c2t.apps.googleusercontent.com';
 const YT_SIGNED_KEY='movie.ytSignedIn';
 let ytSignedInSession=false;
 try{ const _yt=JSON.parse(localStorage.getItem(YT_SIGNED_KEY)||'null'); ytSignedInSession=!!(_yt && _yt.at); }catch(e){}
@@ -1615,15 +1619,45 @@ function restoreDetailAfterYtJump(){
   let st=null;
   try{ st=JSON.parse(raw); }catch(e){}
   if(!st || !st.at || (Date.now()-st.at)>30*60*1000) return;
-  /* サインインの画面ごと移動から戻ってきた＝一度ログインした。
-     記憶して、次回以降は毎回ログインさせない。 */
-  rememberYtSignedIn();
   if(!st.ctx || !(st.ctx.title || st.ctx.tmdbId || st.ctx.libId || st.ctx.key)) return;
   openFilmDetail(st.ctx);
 }
+function ytSignInNote(msg){
+  const n=$('ytsigninnote'); if(n) n.textContent=msg;
+}
 function ytSignIn(){
-  stashDetailBeforeYtJump();
-  location.href='https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F';
+  const gsi=(typeof window!=='undefined' && window.google && window.google.accounts) ? window.google.accounts.oauth2 : null;
+  if(!gsi){
+    /* GSI未読込: その場で読み込んで再試行する。画面ごと移動には
+       落とさない（continue先がYouTubeアプリを開いてしまうため）。 */
+    ytSignInNote('読み込み中…もう一度押してください。');
+    if(!document.querySelector('script[src="https://accounts.google.com/gsi/client"]')){
+      const sc=document.createElement('script');
+      sc.src='https://accounts.google.com/gsi/client'; sc.async=true; sc.defer=true;
+      sc.onload=function(){ ytSignInNote('準備できました。もう一度押してください。'); };
+      document.head.appendChild(sc);
+    }
+    return;
+  }
+  try{
+    const tc=gsi.initTokenClient({
+      client_id: YT_SIGNIN_CLIENT_ID, scope: 'openid email', ux_mode: 'popup',
+      callback: function(resp){
+        if(resp && resp.access_token){
+          rememberYtSignedIn();
+          ytSignInNote('サインイン済みです。一度サインインすれば記憶するので、次回以降は毎回ログインしなくて大丈夫です。');
+          const b=$('ytsigninbtn'); if(b) b.textContent='YouTubeにサインイン済み（もう一度）';
+          /* 再生中の埋め込みはサインイン前に生まれている。作り直して
+             サインイン済みの保存領域で生まれた埋め込みにする。 */
+          if(LB && LB._trailerPlaying && LB._trailerKey) detailPlayTrailer(LB._trailerKey);
+        }
+      },
+      error_callback: function(){ /* 閉じた・拒まれたポップアップでは何も変わらない */ }
+    });
+    tc.requestAccessToken();
+  }catch(e){
+    ytSignInNote('サインインを開けませんでした。もう一度押してください。');
+  }
 }
 function detailPlayTrailer(key){
   const el=$('dtrailer'); if(!el) return;
@@ -4971,6 +5005,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.23', d:'2026年12月23日', notes:[
+    '設定のYouTubeサインインを押すとYouTubeアプリに飛んでしまうのを直した。33RPMの現行と同じく、アプリの中でポップアップでサインインが完結する形に戻した。一度サインインすれば記憶する'] },
   { v:'3.9.22', d:'2026年12月23日', notes:[
     'YouTubeのサインインを設定へ移した。予告編の上からは消した。設定の「YouTube」から入れる',
     '一度サインインしたら記憶する。次回以降は毎回ログインしなくていい。設定にサインイン済みかどうかが出る',
@@ -5244,8 +5280,8 @@ function renderPanel(){
   }
   else if(key==='youtube'){
     h='<div class="card"><div style="font-weight:700">YouTube</div>'
-      +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" onclick="ytSignIn()">'+(ytSignedInSession?'YouTubeにサインイン済み（もう一度）':'YouTubeにサインイン')+'</button></div>'
-      +'<div class="note" style="margin-top:6px">予告編の再生で Premium を効かせるためのサインインです。終わったら、ホーム画面からアプリを開き直してください。一度サインインすれば記憶するので、次回以降は毎回ログインしなくて大丈夫です。</div></div>';
+      +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'YouTubeにサインイン済み（もう一度）':'YouTubeにサインイン')+'</button></div>'
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">予告編の再生で Premium を効かせるためのサインインです。アプリの中で完結します。一度サインインすれば記憶するので、次回以降は毎回ログインしなくて大丈夫です。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -5908,7 +5944,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.22';
+const APP_VERSION='3.9.23';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
