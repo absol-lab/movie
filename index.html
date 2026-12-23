@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.26">
+<meta name="app-version" content="3.9.27">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -571,6 +571,13 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provnone{ color:var(--sub); font-size:13px; }
 .provsrc{ color:var(--sub); font-size:11px; margin-top:4px; line-height:1.45; }
 .doverview{ font-size:13.5px; line-height:1.75; overflow-wrap:anywhere; }
+/* サントラ（v3.9.27）: Apple Musicの実在アルバム行。押したらそのままApple Musicへ */
+.ostrow{ display:flex; align-items:center; gap:10px; padding:6px 2px; text-decoration:none; color:inherit; border-bottom:1px solid var(--line); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+#lightbox .ostrow img{ width:48px; height:48px; max-width:none; max-height:none; border-radius:6px; object-fit:cover; flex:none; display:block; }
+.ostmain{ flex:1 1 auto; min-width:0; }
+.ostname{ font-size:13.5px; font-weight:700; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ostmeta{ font-size:11.5px; color:var(--sub); line-height:1.35; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ostgo{ flex:none; font-size:11.5px; font-weight:800; color:#B57E0A; }
 .dtagline{ font-weight:800; font-size:14.5px; line-height:1.5; margin-bottom:6px; }
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
 .searchkinds{ display:flex; gap:6px; margin:8px 0 2px; overflow-x:auto; scrollbar-width:none; } /* v3.9.16 本人「上の映画/ドラマ等のボックスがデカすぎ。33RPMの切替型に」: 33RPM .sortseg 実測（min-height36・padding5px 13px・12.5px・gap6・flex:noneで文字幅） */
@@ -1459,6 +1466,66 @@ function detailSynopsisHTML(ctx,d){
   }
   return h;
 }
+/* サントラ（v3.9.27 本人「サントラ聞けるタブもFilmarksにあったよね。
+   詳細にサントラ欄を付ける。サントラはApple Musicで。押したらそのまま
+   Apple Musicへ飛べるように」）: iTunes Search API（鍵不要・CORS可）で
+   Apple Musicの実在アルバムだけを出す。題名＋サウンドトラック／原題＋
+   soundtrack で検索し、アルバム名に作品名かサントラ語を含むものだけ
+   残す（実データのみ、無ければ欄ごと出さない）。行を押すと
+   collectionViewUrl でそのままApple Music（アプリ）へ飛ぶ。 */
+const OSTCache={};
+function ostNorm(x){ return String(x||'').toLowerCase().replace(/[\s\u3000・:：\-―—_'"’‘“”()（）\[\]【】]/g,''); }
+function rankSoundtracks(ctx, results){
+  const titles=[ctx.title,ctx.titleOrig].filter(Boolean).map(ostNorm).filter(t=>t.length>=2);
+  const byId=new Map();
+  (results||[]).forEach(r=>{
+    if(!r||!r.collectionId||!r.collectionName||!r.collectionViewUrl) return;
+    if(!byId.has(r.collectionId)) byId.set(r.collectionId,r);
+  });
+  const out=[];
+  byId.forEach(r=>{
+    const name=ostNorm(r.collectionName);
+    const titleHit=titles.some(t=>name.includes(t));
+    const ostWord=/サウンドトラック|soundtrack|オリジナルサウンド|originalscore|filmscore/.test(name)
+      || /サウンドトラック|soundtrack/i.test(r.primaryGenreName||'');
+    if(!titleHit && !ostWord) return;
+    let score=(titleHit?50:0)+(ostWord?30:0);
+    if(ctx.year && r.releaseDate) score-=Math.min(Math.abs(parseInt(r.releaseDate.slice(0,4),10)-ctx.year),20);
+    out.push({r:r,score:score});
+  });
+  return out.sort((a,b)=>b.score-a.score).slice(0,6).map(x=>x.r);
+}
+async function fillSoundtrack(ctx){
+  const key=(ctx.title||'')+'|'+(ctx.titleOrig||'');
+  if(!ctx.title && !ctx.titleOrig) return;
+  let albums=OSTCache[key];
+  if(!albums){
+    const terms=[];
+    if(ctx.title) terms.push(ctx.title+' サウンドトラック');
+    if(ctx.titleOrig && ctx.titleOrig!==ctx.title) terms.push(ctx.titleOrig+' soundtrack');
+    try{
+      const lists=await Promise.all(terms.map(t=>
+        fetch('https://itunes.apple.com/search?term='+encodeURIComponent(t)
+          +'&country=JP&media=music&entity=album&limit=12&lang=ja_jp')
+          .then(r=>r.ok?r.json():null).then(j=>(j&&j.results)||[]).catch(()=>[])));
+      albums=rankSoundtracks(ctx, lists.flat());
+    }catch(e){ albums=[]; }
+    OSTCache[key]=albums;
+  }
+  if(LB!==ctx || !albums.length) return;
+  const wrap=$('dostwrap'), box=$('dost');
+  if(!wrap||!box) return;
+  box.innerHTML=albums.map(r=>{
+    const year=r.releaseDate?r.releaseDate.slice(0,4):'';
+    const meta=[r.artistName||'',year,r.trackCount?r.trackCount+'曲':''].filter(Boolean).join(' ／ ');
+    return '<a class="ostrow" href="'+escA(r.collectionViewUrl)+'" target="_blank" rel="noopener" aria-label="'+escA(r.collectionName)+'をApple Musicで聞く">'
+      +(r.artworkUrl100?'<img src="'+escA(r.artworkUrl100)+'" alt="" loading="lazy" onerror="this.remove()">':'')
+      +'<span class="ostmain"><span class="ostname" style="display:block">'+esc(r.collectionName)+'</span>'
+      +'<span class="ostmeta" style="display:block">'+esc(meta)+'</span></span>'
+      +'<span class="ostgo">Apple Music ›</span></a>';
+  }).join('');
+  wrap.style.display='';
+}
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
   const poster=ctx.adult ? null : confirmedPosterUrl(ctx.tmdbId, ctx.mediaType||'movie', ctx.poster ? enlargeUrl(ctx.poster) : null, 'w500'); /* P級は出さない。未確定はプレートのまま確定した1枚だけ */
@@ -1479,12 +1546,14 @@ function renderDetail(){
   if(ctx.axisDetail) h+='<div class="daxis">'+axisBarsHTML(ctx.axisDetail)+'</div>';
   h+='<div class="dactions" id="dactions">'+detailActionsHTML(ctx)+'</div>';
   h+='<div class="dsect" id="dprovwrap" style="display:none"><div class="dsecttl">観る</div><div id="lbprov"></div></div>';
+  h+='<div class="dsect" id="dostwrap" style="display:none"><div class="dsecttl">サントラ</div><div id="dost"></div></div>';
   const ovHtml=detailSynopsisHTML(ctx,null);
   h+='<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
   h+='<div class="dsect" id="dkeywords" style="display:none"><div class="dsecttl">成分ワード</div><div class="dkw" id="dkw"></div></div>';
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
   $('lbbody').innerHTML=h;
   fillLbProv(ctx.tmdbId||null);
+  fillSoundtrack(ctx);
   if(ctx.tmdbId && !ctx.adult){
     const applyBest=path=>{
       if(LB!==ctx) return;
@@ -5097,6 +5166,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.27', d:'2026年12月23日', notes:[
+    '詳細にサントラ欄を付けた。Apple Musicに実在するサウンドトラックのアルバムが出て、押したらそのままApple Musicへ飛んで聞ける。見つからない作品では欄自体が出ない'] },
   { v:'3.9.26', d:'2026年12月23日', notes:[
     'カードと行の表示切替を表示設定シートからサイズボックスの右へ移した。33RPMと同じく、5段階サイズの一番細かいボタンの右にリストのボタンが同じバーに並ぶ。リスト表示中にサイズを押すと、その大きさのカード表示に戻る',
     '似ている作品の精度を上げた。今まではTMDbのsimilarだけをそのまま並べていて、告白にきつねと猟犬みたいな的外れが出ていた。recommendations（観た人の共起）を主にして、ジャンルの重なり・原語・評価で並べ替え、アニメやファミリーの混入を落とす形にした'] },
@@ -6046,7 +6117,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.26';
+const APP_VERSION='3.9.27';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
