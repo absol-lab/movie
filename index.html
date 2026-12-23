@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.18">
+<meta name="app-version" content="3.9.19">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -513,12 +513,16 @@ button.dprow{ cursor:pointer; }
 .dtrailerrow{ display:flex; gap:8px; }
 .dtrailerrow .dtrailerbtn{ flex:1; min-width:0; justify-content:center; }
 #lightbox .dtraileropen{ margin-top:8px; justify-content:center; }
-/* 自分の記録: 評価・鑑賞日を2列、メモ全幅、削除は右下の小ボタン */
-.dactions{ margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
-.dactgrid{ display:grid; grid-template-columns:1fr 1.25fr; gap:8px; }
-.dactgrid label{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.05em; line-height:1.3; min-width:0; }
+/* 自分の記録: 評価・鑑賞日を2列、メモ全幅、削除は右下の小ボタン。
+   本人2026-12-23「鑑賞日の幅がデカすぎて星とぶつかってる。コンパクトに、
+   全体的にもっと」: 鑑賞日は日付が入る幅だけ（152px）に固定し星の列と
+   ぶつからない形に。星・入力・余白も全体に一回り詰める（入力文字16pxは
+   iOS自動ズーム防止のため維持）。 */
+.dactions{ margin-top:8px; border-top:1px solid var(--line); padding-top:6px; }
+.dactgrid{ display:grid; grid-template-columns:auto 152px; justify-content:start; gap:14px; }
+.dactgrid label{ display:flex; flex-direction:column; gap:2px; font-size:10.5px; color:var(--sub); font-weight:700; letter-spacing:.05em; line-height:1.3; min-width:0; }
 .dactions select.selin, .dactions input[type="date"], .dactions input[type="text"].memo{
-  width:100%; max-width:100%; min-width:0; height:40px; padding:6px 8px; border-radius:8px;
+  width:100%; max-width:100%; min-width:0; height:34px; padding:3px 6px; border-radius:6px;
   background:#17140f; border:1px solid var(--line); color:var(--tx);
   font-size:max(16px,1em); color-scheme:dark; }
 body.win95 #lightbox .dactions select.selin, body.win95 #lightbox .dactions input[type="date"],
@@ -526,12 +530,12 @@ body.win95 #lightbox .dactions input[type="text"].memo{
   background:var(--wsunken); color:var(--wsunkentx); border-radius:0;
   border:1px solid; border-color:var(--wdark) var(--whi) var(--whi) var(--wdark);
   box-shadow:inset 1px 1px 0 var(--wshadow); color-scheme:light; }
-.dmemorow{ margin-top:6px; }
-.ddelrow{ display:flex; justify-content:flex-end; margin-top:6px; }
-#lightbox .ddelbtn{ min-height:34px; padding:5px 12px; font-size:12.5px; border-radius:8px; }
+.dmemorow{ margin-top:4px; }
+.ddelrow{ display:flex; justify-content:flex-end; margin-top:4px; }
+#lightbox .ddelbtn{ min-height:30px; padding:3px 10px; font-size:12px; border-radius:6px; }
 /* 自分の評価=星5つタップ（本人2026-12-23「自分の評価は星で付ける形に。星5つで」ドロップダウン廃止） */
-.dstars{ display:flex; gap:2px; align-items:center; min-height:40px; }
-.dstars button{ background:none; border:none; padding:2px; font-size:26px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.dstars{ display:flex; gap:1px; align-items:center; min-height:34px; }
+.dstars button{ background:none; border:none; padding:1px; font-size:22px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dstars button.on{ color:#D99A16; }
 .dstars button.half{ color:#b98a1e; }
 .dsect{ margin-top:12px; }
@@ -4900,6 +4904,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.19', d:'2026年12月23日', notes:[
+    '詳細の記録欄（評価・鑑賞日・メモ）をコンパクトにした。鑑賞日の幅がデカすぎて星とぶつかっていたので、日付が入る幅だけに固定し、星・入力欄・余白も全体に詰めた'] },
   { v:'3.9.18', d:'2026年12月23日', notes:[
     '「TMDbで調べ」みたいな説明文を消した（観るの出典行など）',
     '予告編をYouTube Premiumで見れる形にした。埋め込み先をログイン状態が渡らないyoutube-nocookie.comから通常のyoutube.comに変え、確実にPremiumが効く「YouTubeアプリで開く」ボタンも付けた（再生前と再生中の両方）。アプリ内再生はiOSの制限でPremiumが効かない場合があるので、その時はアプリで開く方を使ってほしい'] },
@@ -5821,7 +5827,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.18';
+const APP_VERSION='3.9.19';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
