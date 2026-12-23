@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.14">
+<meta name="app-version" content="3.9.15">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -3662,6 +3662,10 @@ let tmdbPage=0, tmdbTotalPages=0, tmdbTotalResults=0, tmdbSearching=false, tmdbS
 function renderInput(){
   const wrap=$('inputwrap'); if(!wrap) return;
   let h='';
+  /* v3.9.15 本人「サイズボックス無くなってる」: 検索(映画)本体にサイズ切替が無く、
+     下の登録一覧にしか無かった。画面上部に左寄せセグメントを戻し、
+     TMDb結果・カタログ・登録一覧の全グリッドに効かせる（重複は下で削除）。 */
+  h+=modeBarHTML();
   /* --- TMDb search (top) --- */
   h+='<div class="secttl">TMDbで探す</div>';
   const tok=getTmdbToken();
@@ -4412,7 +4416,7 @@ function renderLibrary(){
     + '<button class="tagchip'+(worksFilter==='want'?' on':'')+'" onclick="setWorksFilter(\'want\')">観たい '+want.length+'</button>'
     + '<button class="tagchip'+(worksFilter==='watched'?' on':'')+'" onclick="setWorksFilter(\'watched\')">観た '+watched.length+'</button>'
     + '</div>';
-  h+=modeBarHTML();
+  /* サイズ切替は検索(映画)画面上部の1つだけ（v3.9.15、同じ画面に2つ置かない） */
   if(worksFilter!=='want'){
     h+='<div class="secttl">観た映画（'+watched.length+'）</div>';
     h+= watched.length ? gridHTML(watched.map(libCardHTML).join('')) : '<div class="empty">まだありません</div>';
@@ -4885,6 +4889,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.15', d:'2026年12月23日', notes:[
+    '検索画面にカードのサイズ切替を戻した。映画の検索では下の方にしか無く、見えなくなっていた。画面の上に左寄せで置き、TMDbの結果・カタログ・登録した映画の全部に効く。おすすめ・ドラマ・アニメ・監督・キャスト・記録にも同じ切替がある'] },
   { v:'3.9.14', d:'2026年12月23日', notes:[
     'ポスターの横が切れないよう全体表示にした（日本のB判ポスター等）',
     'カードの列幅を画面内に固定し、右端がはみ出さないようにした'] },
@@ -5795,7 +5801,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.14';
+const APP_VERSION='3.9.15';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
