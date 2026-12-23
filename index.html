@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.8">
+<meta name="app-version" content="3.8.9">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -3298,15 +3298,6 @@ function renderInput(){
   h+='<div class="secttl">カタログから探す</div>';
   h+='<div class="searchrow"><input class="textin" id="catq" type="search" placeholder="タイトル・監督で検索" value="'+escA(catalogQuery)+'" oninput="onCatalogQuery(this.value)"></div>';
   h+='<div id="catlist" style="margin-top:10px">'+catalogListHTML()+'</div>';
-  /* --- free add --- */
-  h+='<div class="secttl">カタログにない映画を追加</div><div class="card formgrid">'+
-    '<label>タイトル（必須）</label><input class="textin" id="free-title" type="text" placeholder="タイトル">'+
-    '<label>原題</label><input class="textin" id="free-orig" type="text" placeholder="Original title">'+
-    '<label>年</label><input class="textin" id="free-year" type="number" inputmode="numeric" placeholder="2024">'+
-    '<label>監督</label><input class="textin" id="free-director" type="text" placeholder="監督名">'+
-    '<label>上映時間（分）</label><input class="textin" id="free-runtime" type="number" inputmode="numeric" placeholder="120">'+
-    '<label>評価</label><select class="selin" id="free-rating">'+ratingOptions(null)+'</select>'+
-    '<div class="btnrow"><button class="btn primary" onclick="addFreeFilm()">観た映画として追加</button></div></div>';
   wrap.innerHTML=h;
   wireCardMarqueesIn(wrap);
 }
@@ -3367,19 +3358,6 @@ function onCatalogRegister(key, status){
     if(sel && sel.value) rating=parseFloat(sel.value);
   }
   addCatalogFilm(key, status, rating);
-}
-function addFreeFilm(){
-  const title=($('free-title').value||'').trim();
-  if(!title){ alert('タイトルを入力してください。'); return; }
-  const y=parseInt($('free-year').value,10);
-  const rt=parseInt($('free-runtime').value,10);
-  const rv=$('free-rating').value;
-  DB.films.push({ id:genId(), catalogKey:null, tmdbId:null, title:title,
-    titleOrig:($('free-orig').value||'').trim(), year:isNaN(y)?null:y,
-    director:($('free-director').value||'').trim(), runtime:isNaN(rt)?null:rt, poster:null,
-    status:'watched', rating:rv?parseFloat(rv):null, memo:null, watchedDate:null });
-  touch(); renderAll();
-  alert('追加しました');
 }
 
 /* ================= 検索コア（Arcanum v5.82.308 から移植） =================
@@ -4489,6 +4467,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.9', d:'2026年12月23日', notes:[
+    '「カタログにない映画を追加」の手動入力フォームを削除した']},
   { v:'3.8.8', d:'2026年12月23日', notes:[
     '壁ルーレットの経路を直した。変なところで折り返したりカクっと曲がったりせず、円弧を繋いで滑らかに転がり続けて、減速して止まるようになった。はちゃめちゃさとゴロゴロした重さ、奥に引っ込んだ低さはそのまま',
     '壁の内容をジャンルで切り替えられるようになった。すべて＋映画ジャンル19種（アクション／アドベンチャー／アニメーション／コメディ／犯罪／ドキュメンタリー／ドラマ／ファミリー／ファンタジー／歴史／ホラー／音楽／ミステリー／恋愛／SF／テレビ映画／スリラー／戦争／西部劇）＋B級／Z級／P級の別枠。ルーレットも選んだジャンルの中から選ぶ。B級は投票が少なく評価が高いカルト寄り、Z級は極端に低評価の珍品、P級は成人向け（ポスターは出さず色の板で表示）']},
@@ -5357,7 +5337,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.8';
+const APP_VERSION='3.8.9';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
