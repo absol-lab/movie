@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.69">
+<meta name="app-version" content="3.9.70">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -5745,8 +5745,11 @@ async function openPersonDetail(kind, id, name, profile){
   personSortOpen=false; personWheelSel=null;
   /* v3.9.45 本人「絶対公開順じゃない」: 並び順が人物をまたいで残り、
      前の人物で評価高い順にすると次の人物の出演作もその順で出ていた。
-     人物を開くたび公開日順・昇順（古い順）から始める。 */
-  personWorksSort='date'; personWorksDir='asc';
+     人物を開くたび公開日順から始める。
+     v3.9.70 本人「新しい順がデフォで頼む」: 既定は降順（新しい順）。
+     並び替え設定は端末に保存していない（メモリ内のみ）ため、
+     旧設定が残る端末はなく、全端末で新しい順が既定になる。 */
+  personWorksSort='date'; personWorksDir='desc';
   personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true };
   renderPersonBody(kind);
   try{ window.scrollTo(0,0); }catch(e){}
@@ -5792,7 +5795,7 @@ function personWorkCardHTML(m, i){
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
 let personWorksSort='date'; /* v3.9.41 公開日順／評価高い順の切替 */
-let personWorksDir='asc'; /* v3.9.45 Arcanum時計ボタン: asc=▲昇順 desc=▼降順 */
+let personWorksDir='desc'; /* v3.9.45 Arcanum時計ボタン: asc=▲昇順 desc=▼降順（v3.9.70 既定は新しい順=desc） */
 const PERSON_WORKS_SORTS=[['date','公開日順'],['rating','評価高い順']];
 let personSortOpen=false; let personWheelSel=null;
 function setPersonWorksSort(v){
@@ -6196,6 +6199,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.70', d:'2026年12月23日', notes:[
+    'キャスト・監督の出演作／監督作を、新しい順（公開日が新しいものが先頭）をデフォルトにした',
+  ]},
   { v:'3.9.69', d:'2026年12月23日', notes:[
     '検索の配信サービスを、日本で普通に使える有名なものだけに絞った（見たことないサービスを並べない）',
   ]},
@@ -7806,7 +7812,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.69';
+const APP_VERSION='3.9.70';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
