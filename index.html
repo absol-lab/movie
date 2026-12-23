@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.60">
+<meta name="app-version" content="3.9.61">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -507,9 +507,9 @@ body{ padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
 /* 球体は全画面没入型（v3.6.0）: canvas は .spherewrap 全面 */
 /* 上映中／上映予定の旗（Filmarks形。判定は TMDb 日本公開日基準） */
 figure.work .ph{ position:relative; }
-.pflag{ position:absolute; left:0; top:0; z-index:3; padding:6px 3px; font-size:10px; font-weight:800; writing-mode:vertical-rl; letter-spacing:.22em; line-height:1; pointer-events:none; }
+.pflag{ position:absolute; left:0; top:0; z-index:3; padding:7px 4px; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; font-size:11.5px; font-weight:800; writing-mode:vertical-rl; letter-spacing:.22em; line-height:1; pointer-events:none; } /* v3.9.61 本人「上映日の旗の文字読みにくすぎ」: ドット字をやめ通常ゴシック＋大きく */
 .pflag.now{ background:#c8102e; color:#fff; }
-.pflag.soon{ background:#D99A16; color:#190A05; writing-mode:horizontal-tb; letter-spacing:0; padding:3px 5px; font-size:9.5px; line-height:1.3; text-align:center; }
+.pflag.soon{ background:#D99A16; color:#190A05; writing-mode:horizontal-tb; letter-spacing:.02em; padding:4px 6px; font-size:11.5px; line-height:1.35; text-align:center; }
 .dposter{ position:relative; }
 /* ---------- 詳細シート（Filmarks構造、v3.9.0 締め直し） ----------
    本人判定 2026-12-23「ダボすぎ」: em寸法＋win95の行間1.7継承で間延びし、
@@ -4395,7 +4395,7 @@ let searchProvider=null; /* {id,name,logo,mon:'flatrate'|'rentbuy'} */
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
 const LS_SEARCH_PROVIDERS='movie.searchproviders.v2'; /* v2: 日本で使えるものだけ */
-const LS_NOWUP='movie.nowup.v1';
+const LS_NOWUP='movie.nowup.v2'; /* v3.9.61 件数拡大で旧キャッシュ破棄 */
 const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','アメリカ','en'],
   ['GB','イギリス','en'],['FR','フランス','fr'],['IT','イタリア','it'],
   ['DE','ドイツ','de'],['ES','スペイン','es'],['KR','韓国','ko'],
@@ -4598,19 +4598,27 @@ async function loadTmdbInitial(){
   if(!tmdbResults.length){ tmdbMsg='読み込み中…'; updateTmdbResults(); }
   const seq=++tmdbSeq;
   try{
-    const settled=await Promise.allSettled([
-      tmdbFetch('/movie/now_playing?language=ja-JP&region=JP&page=1'),
-      tmdbFetch('/movie/upcoming?language=ja-JP&region=JP&page=1'),
-      tmdbFetch('/movie/upcoming?language=ja-JP&region=JP&page=2')]);
+    /* v3.9.61 本人「公開中も公開予定も少なすぎ。もっと多く表示する」:
+       公開中5ページ・公開予定8ページまで取り、各100件まで出す */
+    const paths=[];
+    for(let pg=1;pg<=5;pg++) paths.push('/movie/now_playing?language=ja-JP&region=JP&page='+pg);
+    for(let pg=1;pg<=8;pg++) paths.push('/movie/upcoming?language=ja-JP&region=JP&page='+pg);
+    const settled=await Promise.allSettled(paths.map(u=>tmdbFetch(u)));
     if(seq!==tmdbSeq){ tmdbInitialLoading=false; return; }
     const today=new Date(); today.setHours(0,0,0,0);
     const isFuture=m=>m.release_date && new Date(m.release_date+'T00:00:00')>today;
-    const now=(settled[0].status==='fulfilled' ? (settled[0].value.results||[]) : [])
-      .filter(m=>m && m.id && !isFuture(m))
-      .sort((a,b)=>(b.popularity||0)-(a.popularity||0)).slice(0,20);
+    const nowById={};
+    settled.slice(0,5).forEach(r=>{
+      if(r.status!=='fulfilled') return;
+      (r.value.results||[]).forEach(m=>{
+        if(m && m.id && !isFuture(m)) nowById[m.id]=m;
+      });
+    });
+    const now=Object.keys(nowById).map(id=>nowById[id])
+      .sort((a,b)=>(b.popularity||0)-(a.popularity||0)).slice(0,100);
     const nowIds={}; now.forEach(m=>{ nowIds[m.id]=1; });
     const soonById={};
-    settled.slice(1).forEach(r=>{
+    settled.slice(5).forEach(r=>{
       if(r.status!=='fulfilled') return;
       (r.value.results||[]).forEach(m=>{
         if(m && m.id && isFuture(m) && !nowIds[m.id]) soonById[m.id]=m;
@@ -4618,7 +4626,7 @@ async function loadTmdbInitial(){
     });
     const soon=Object.keys(soonById).map(id=>soonById[id])
       .sort((a,b)=>String(a.release_date).localeCompare(String(b.release_date))
-        || (b.popularity||0)-(a.popularity||0)).slice(0,20);
+        || (b.popularity||0)-(a.popularity||0)).slice(0,100);
     if(!now.length && !soon.length) throw new Error('公開中・公開予定を取得できませんでした');
     tmdbResults=now.concat(soon); tmdbInitialSplit=now.length;
     tmdbMsg=''; tmdbPage=0; tmdbTotalPages=0;
@@ -6178,6 +6186,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.61', d:'2026年12月23日', notes:[
+    '検索トップの今公開中と公開予定を、もっと多く表示するようにした（各20件までだったのを各100件まで）。上映日の旗の文字も大きく読みやすくした',
+  ]},
   { v:'3.9.60', d:'2026年12月23日', notes:[
     '予告動画が再生されず再生ボタンのままだったのを直した（無音で自動再生を始め、音はすぐ後に出す）。動画単体の中心が画面の真ん中に来るようにし、ヘッダーの版表示が下で切れていたのも直した',
     'ポップアップの出方を全アプリ共通の型に統一した。下から出るシートは今のPopcornの出方が正なのでそのまま、全画面は右スライド、小さいメニューはふわっと浮上、詳細の背景はフェードだけにした。お知らせの小さな帯（トースト）も他のアプリと同じ型で付けた',
@@ -7760,7 +7771,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.60';
+const APP_VERSION='3.9.61';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
