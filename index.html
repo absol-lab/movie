@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.50">
+<meta name="app-version" content="3.9.51">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -676,6 +676,21 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provchiprow img{ width:30px; height:30px; border-radius:8px; object-fit:cover; border:1px solid var(--line); }
 .provchiprow .pcn{ font-size:14px; font-weight:800; }
 .provchiprow .pcm{ font-size:12px; color:var(--sub); }
+/* v3.9.51 本人「公開予定は公開中の下に作るんじゃなくて、横スライド
+   したら出るようにして」: 今公開中／公開予定は横スライドの2ページ。
+   見出し2つが今いるページを示し、押してもスライドする。 */
+.nowuphead{ display:flex; gap:6px; margin:12px 0 2px; }
+.nowuptab{ flex:1; min-width:0; font:inherit; font-size:.95em; font-weight:700;
+  letter-spacing:.12em; text-align:left; padding:3px 8px; cursor:pointer;
+  background:var(--panel2); color:var(--sub); opacity:.62;
+  border:1px solid var(--line); border-radius:0;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.nowuptab.on{ background:var(--wtitle,#081531); color:var(--wtitletx,#FFFADB); opacity:1; }
+.nowuppager{ display:flex; gap:12px; align-items:flex-start; overflow-x:auto; overflow-y:hidden;
+  scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  touch-action:pan-x pan-y; overscroll-behavior-x:contain; }
+.nowuppager::-webkit-scrollbar{ display:none; }
+.nowuppage{ flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
 #v-search .searchbodyhide .searchrow{ display:none; }
 .dsimrow{ display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:6px; max-width:100%; touch-action:pan-x pan-y; overscroll-behavior-x:contain; } /* v3.9.40 横スクロールは行自身が受ける */ /* v3.9.17 本人「似ている作品は横スクロールだったはず。横スクロールの1列に戻す」 */
 .dsimrow::-webkit-scrollbar{ display:none; }
@@ -2472,7 +2487,10 @@ function sphereHTML(){
    ルーレットボタンは廃止。膨らみ（ボール）を指で弾くと、離した時の
    速度のまま慣性で転がり続け、摩擦でゆっくり減速して止まる。
    壁の端では跳ね返る（速度は落ちる）。止まったら最寄りポスターへ
-   吸着してせり出す。ゆっくり動かして離したら慣性は付かずその場で確定。 */
+   吸着してせり出す。ゆっくり動かして離したら慣性は付かずその場で確定。
+   v3.9.51 本人「慣性はもっと長くていい。ビリヤードみたいなイメージで
+   最初強めでだんだん遅くなる感じ」: 初速を少し強め、摩擦を弱めて
+   長く転がし、端の跳ね返りでも速度をあまり落とさない。 */
 function sphereVelFromSamples(samples, now){
   /* 直近100msの指の動きから速度(px/秒)を出す。古い動きは数えない */
   if(!samples || samples.length<2) return {x:0,y:0};
@@ -2482,14 +2500,16 @@ function sphereVelFromSamples(samples, now){
   const dt=(b.t-a.t)/1000;
   if(dt<0.016) return {x:0,y:0};
   let vx=(b.x-a.x)/dt, vy=(b.y-a.y)/dt;
-  const sp=Math.hypot(vx,vy), MAX=2400;
+  const sp=Math.hypot(vx,vy), MAX=3000;
   if(sp>MAX){ vx*=MAX/sp; vy*=MAX/sp; }
   return {x:vx,y:vy};
 }
 function sphereInertiaStart(vx,vy){
   const sp=Math.hypot(vx,vy);
   if(sp<90){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; return false; }
-  SPH.vel.x=vx; SPH.vel.y=vy; SPH.vel.active=true;
+  /* ビリヤードの撞いた直後みたいに、指の速度より少し強めに走り出す */
+  const boost=Math.min(1.2, 3000/sp);
+  SPH.vel.x=vx*boost; SPH.vel.y=vy*boost; SPH.vel.active=true;
   SPH.lens.dive=false; SPH.lens.divePhase=null;
   SPH.snap.tx=0; SPH.snap.ty=0;
   return true;
@@ -2498,20 +2518,20 @@ function sphereInertiaCancel(){
   if(SPH.vel){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; }
 }
 function sphereInertiaStep(dt,w,h){
-  /* 慣性で転がす。摩擦は時定数1.1秒の指数減衰（重いボールが
-     ゴロゴロ転がって長く減速する）。端では跳ね返って速度が落ちる。
-     速度が落ち切ったら止めて、最寄りポスターへ吸着させる。 */
+  /* 慣性で転がす。摩擦は時定数1.7秒の指数減衰（最初は強く走り、
+     だんだん遅くなるビリヤードの転がり）。端では跳ね返るが速度は
+     あまり落とさない。落ち切ったら止めて最寄りポスターへ吸着。 */
   const V=SPH.vel, L=SPH.lens;
   if(!V || !V.active) return false;
   L.tx+=V.x*dt; L.ty+=V.y*dt;
   const minX=30, maxX=Math.max(30,w-30), minY=80, maxY=Math.max(80,h-80);
-  if(L.tx<minX){ L.tx=minX; V.x=Math.abs(V.x)*0.55; }
-  if(L.tx>maxX){ L.tx=maxX; V.x=-Math.abs(V.x)*0.55; }
-  if(L.ty<minY){ L.ty=minY; V.y=Math.abs(V.y)*0.55; }
-  if(L.ty>maxY){ L.ty=maxY; V.y=-Math.abs(V.y)*0.55; }
-  const decay=Math.exp(-dt/1.1);
+  if(L.tx<minX){ L.tx=minX; V.x=Math.abs(V.x)*0.75; }
+  if(L.tx>maxX){ L.tx=maxX; V.x=-Math.abs(V.x)*0.75; }
+  if(L.ty<minY){ L.ty=minY; V.y=Math.abs(V.y)*0.75; }
+  if(L.ty>maxY){ L.ty=maxY; V.y=-Math.abs(V.y)*0.75; }
+  const decay=Math.exp(-dt/1.7);
   V.x*=decay; V.y*=decay;
-  if(Math.hypot(V.x,V.y)<28){
+  if(Math.hypot(V.x,V.y)<20){
     V.active=false; V.x=0; V.y=0;
     const lay=sphereLayout(w,h);
     const cell=sphereCellAtPoint(lay,L.tx+SPH.snap.x,L.ty+SPH.snap.y);
@@ -3285,7 +3305,9 @@ function sphereLensStep(dt){
   /* 二段階のせり出し（本人2026-12-23）: 指で動かしている間は
      膨らみ中間状態（強度0.55まで）で移動でき、指を離して表示する
      映画が確定したら、中心ポスターがさらに手前へせり出す。
-     どちらもゆっくり。閉じる時も時間をかけて収縮する。 */
+     どちらもゆっくり。閉じる時も時間をかけて収縮する。
+     慣性で転がっている間は球を今の半分くらい（強度0.25）に
+     小さくする（本人2026-12-23 22:11）。止まったらせり出す。 */
   if(L.target===1){
     /* 別位置への移動は地面を潜る動き（本人2026-12-23「移動早すぎ。
        押した瞬間にせり出てくる。潜ってない」）: 順序を明確に分ける。
@@ -3303,8 +3325,8 @@ function sphereLensStep(dt){
     if(L.divePhase==='rise' && L.q>0.98) L.divePhase=null;
     const diving=L.divePhase==='travel';
     /* 潜行の深さは残距離で決める: 遠いほど低く、近づくと浮き上がる */
-    const cap=diving?0.10+0.90*Math.exp(-distTo/80):((SPH.dragging||rolling)?0.55:1);
-    const tau=L.divePhase==='travel'?0.20:(L.divePhase==='rise'?0.9:(SPH.dragging?0.5:0.6));
+    const cap=diving?0.10+0.90*Math.exp(-distTo/80):(rolling?0.25:(SPH.dragging?0.55:1));
+    const tau=L.divePhase==='travel'?0.20:(L.divePhase==='rise'?0.9:(rolling?0.25:(SPH.dragging?0.5:0.6)));
     L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
     if(Math.abs(cap-L.q)<0.001) L.q=cap;
   } else {
@@ -4554,6 +4576,7 @@ function renderInput(){
   h+='<div id="catlist" style="margin-top:10px">'+(tmdbQuery.trim()?catalogListHTML():'')+'</div>';
   wrap.innerHTML=h;
   wireCardMarqueesIn(wrap);
+  restoreNowUpPager();
 }
 function tmdbRowHTML(m, i){
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
@@ -4566,16 +4589,58 @@ function tmdbRowHTML(m, i){
       year:year?parseInt(year,10):null,
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
+/* v3.9.51: 今公開中(0)／公開予定(1)の横スライド。描き直しても
+   今いるページに戻す（サイズ切替等で先頭へ飛ばない）。 */
+let tmdbInitialPage=0;
+function syncNowUpTabs(){
+  document.querySelectorAll('[data-nowuptab]').forEach(b=>{
+    const on=Number(b.dataset.nowuptab)===tmdbInitialPage;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-selected',on?'true':'false');
+  });
+}
+function onNowUpScroll(el){
+  if(!el || !el.children.length) return;
+  let best=0, bd=Infinity;
+  for(let i=0;i<el.children.length;i++){
+    const d=Math.abs(el.children[i].offsetLeft-el.scrollLeft);
+    if(d<bd){ bd=d; best=i; }
+  }
+  if(best!==tmdbInitialPage){ tmdbInitialPage=best; syncNowUpTabs(); }
+}
+function setNowUpPage(i){
+  tmdbInitialPage=i;
+  const el=$('nowuppager');
+  if(el && el.children[i]) el.scrollTo({ left:el.children[i].offsetLeft, behavior:'smooth' });
+  syncNowUpTabs();
+}
+function restoreNowUpPager(){
+  const el=$('nowuppager');
+  if(el && el.children[tmdbInitialPage]) el.scrollLeft=el.children[tmdbInitialPage].offsetLeft;
+  syncNowUpTabs();
+}
 function tmdbResultsHTML(){
   let h='';
   if(tmdbMsg) h+='<div class="note">'+esc(tmdbMsg)+'</div>';
   if(tmdbMode==='initial' && !tmdbQuery.trim() && !searchFilterActive() && !searchProvider && tmdbResults.length){
     /* v3.9.37 本人「最初から表示されてるのは今公開中と公開予定作に」 */
     const now=tmdbResults.slice(0,tmdbInitialSplit), soon=tmdbResults.slice(tmdbInitialSplit);
-    if(now.length) h+='<div class="secttl">今公開中</div>'
-      +gridHTML(now.map((m,i)=>tmdbRowHTML(m,i)).join(''));
-    if(soon.length) h+='<div class="secttl">公開予定</div>'
-      +gridHTML(soon.map((m,i)=>tmdbRowHTML(m,tmdbInitialSplit+i)).join(''));
+    /* v3.9.51 本人「公開予定は公開中の下に作るんじゃなくて、横スライド
+       したら出るようにして」: 下に積まず、横スライドの2ページにする */
+    if(now.length && soon.length){
+      h+='<div class="nowuphead" role="tablist">'
+        +'<button type="button" class="nowuptab'+(tmdbInitialPage===0?' on':'')+'" data-nowuptab="0" role="tab" aria-selected="'+(tmdbInitialPage===0)+'" onclick="setNowUpPage(0)">今公開中</button>'
+        +'<button type="button" class="nowuptab'+(tmdbInitialPage===1?' on':'')+'" data-nowuptab="1" role="tab" aria-selected="'+(tmdbInitialPage===1)+'" onclick="setNowUpPage(1)">公開予定</button>'
+        +'</div>'
+        +'<div class="nowuppager" id="nowuppager" onscroll="onNowUpScroll(this)">'
+        +'<section class="nowuppage">'+gridHTML(now.map((m,i)=>tmdbRowHTML(m,i)).join(''))+'</section>'
+        +'<section class="nowuppage">'+gridHTML(soon.map((m,i)=>tmdbRowHTML(m,tmdbInitialSplit+i)).join(''))+'</section>'
+        +'</div>';
+    } else if(now.length){
+      h+='<div class="secttl">今公開中</div>'+gridHTML(now.map((m,i)=>tmdbRowHTML(m,i)).join(''));
+    } else if(soon.length){
+      h+='<div class="secttl">公開予定</div>'+gridHTML(soon.map((m,i)=>tmdbRowHTML(m,tmdbInitialSplit+i)).join(''));
+    }
     return h;
   }
   if(searchProvider && tmdbMode==='discover' && tmdbResults.length)
@@ -4596,6 +4661,7 @@ function updateTmdbResults(){
   el.innerHTML=tmdbResultsHTML();
   scanProviders();
   wireCardMarqueesIn(el);
+  restoreNowUpPager();
   /* v3.9.39: 末尾までスクロールしたら自動で次のページ（ボタン無し） */
   if(tmdbMoreObserver){ tmdbMoreObserver.disconnect(); tmdbMoreObserver=null; }
   const sentinel=$('tmdbmore');
@@ -5973,6 +6039,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.51', d:'2026年12月23日', notes:[
+    '検索トップの公開予定を、今公開中の下に積む形から、横にスライドしたら出る形にした。上の「今公開中／公開予定」の見出しが今いるページを示し、見出しを押してもスライドする',
+    '壁の慣性を長くした。ビリヤードみたいに最初は強めに走り出して、だんだん遅くなりながら長く転がる。壁の端で跳ね返っても速度はあまり落ちない。転がっている間は球を今の半分くらいに小さくし、止まったら大きくせり出す',
+  ]},
   { v:'3.9.50', d:'2026年12月23日', notes:[
     '年の選択を見やすくした。年代のボタンだけを並べて、ボタンの中の矢印を押すとその年代の細かい年が下に出る形にした。年代そのものは「◯年代すべて」で選べる',
   ]},
@@ -7058,6 +7128,8 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
        行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
        横スクロール行の上ではスワイプバックを始めない。 */
     if(e.target && e.target.closest && e.target.closest('.dsimrow')) return;
+    /* v3.9.51: 公開予定ページから右へ戻す横スライドをタブ戻りが横取りしない */
+    if(e.target && e.target.closest && e.target.closest('.nowuppager')) return;
     const idx=NAV_VIEWS.indexOf(currentView);
     if(idx<=0) return;
     const cur=$('v-'+currentView), prev=$('v-'+NAV_VIEWS[idx-1]);
@@ -7262,7 +7334,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.50';
+const APP_VERSION='3.9.51';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
