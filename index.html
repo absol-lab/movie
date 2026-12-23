@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.7.2">
+<meta name="app-version" content="3.7.3">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1842,7 +1842,8 @@ const SPH={ items:[], raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
-  layout:null, atlasCanvas:null, atlasReset:true };
+  layout:null, atlasCanvas:null, atlasReset:true, atlasDirtyQ:[],
+  hiIdx:-1, hiLoading:-1, lastDrawMs:0, drawTimer:0 };
 function sphereCatalogItems(){
   const r=computeRecommendations();
   return r.picks.map(p=>({ key:p.film.key, tmdbId:p.film.tmdbId||null, title:p.film.title,
@@ -1976,13 +1977,13 @@ function sphereBuild(){
     const best=it.tmdbId ? bestPosterUrl(it.tmdbId,'movie','w185') : null;
     if(best) it.poster=best;
   });
-  SPH.items.slice(0,200).forEach(it=>sphereImg(it)); /* 上位から先読み */
-  SPH.items.slice(0,60).forEach(it=>{
+  SPH.items.forEach(it=>sphereImg(it)); /* 全作品のポスターを順に読み込む（欠けセルを作らない） */
+  SPH.items.filter(it=>!it.poster).slice(0,200).forEach(it=>{
     if(!it.tmdbId) return;
     fetchBestPoster(it.tmdbId,'movie').then(path=>{
       if(!path) return;
       const url='https://image.tmdb.org/t/p/w185'+path;
-      if(it.poster!==url){ it.poster=url; it._img=null; it._imgState=null; it._atlasDirty=true; sphereImg(it); sphereDrawSoon(); }
+      if(it.poster!==url){ it.poster=url; it._img=null; it._imgState=null; it._imgRetry=0; sphereMarkAtlasDirty(it); sphereImg(it); sphereDrawSoon(); }
     });
   });
   sphereFetchTmdb();
@@ -2024,7 +2025,7 @@ async function sphereFetchTmdb(){
   cand.sort((a,b)=>((b.pop*Math.log10(b.vc+10))-(a.pop*Math.log10(a.vc+10))));
   SPH.items=SPH.items.concat(cand.slice(0, Math.max(0, 1000-SPH.items.length)));
   sphereBuildPoints();
-  SPH.items.slice(0,260).forEach(it=>sphereImg(it));
+  SPH.items.forEach(it=>sphereImg(it));
   sphereDrawSoon();
 }
 function sphereCellAtPoint(L,fx,fy){
@@ -2070,8 +2071,12 @@ function sphereImg(item){
   }
   return null;
 }
+function sphereMarkAtlasDirty(item){
+  const i=SPH.items.indexOf(item);
+  if(i>=0 && SPH.atlasDirtyQ.indexOf(i)<0) SPH.atlasDirtyQ.push(i);
+}
 function spherePumpImgs(){
-  while(SPH.imgInflight<16 && SPH.imgQueue.length){
+  while(SPH.imgInflight<8 && SPH.imgQueue.length){
     const item=SPH.imgQueue.shift();
     if(item._imgState!=='queued') continue;
     item._imgState='loading'; SPH.imgInflight++;
@@ -2079,25 +2084,45 @@ function spherePumpImgs(){
     img.crossOrigin='anonymous';
     img.onload=()=>{
       item._img=img; item._imgState='done'; SPH.imgInflight--;
-      /* 周縁の色点用に平均色を1回だけ取る */
-      try{
-        const c=document.createElement('canvas'); c.width=1; c.height=1;
-        const x=c.getContext('2d'); x.drawImage(img,0,0,1,1);
-        const px=x.getImageData(0,0,1,1).data;
-        item._col='rgb('+px[0]+','+px[1]+','+px[2]+')';
-      }catch(e){}
-      item._atlasDirty=true;
+      sphereMarkAtlasDirty(item);
       spherePumpImgs(); sphereDrawSoon();
     };
     img.onerror=()=>{
-      if(img.crossOrigin){ img.crossOrigin=null; img.src=item.poster.replace('/t/p/w342/','/t/p/w92/').replace('/t/p/w185/','/t/p/w92/'); return; }
-      item._imgState='err'; SPH.imgInflight--; spherePumpImgs();
+      if(img.crossOrigin){ img.crossOrigin=null; img.src=item.poster.replace('/t/p/w342/','/t/p/w185/'); return; }
+      SPH.imgInflight--;
+      item._imgRetry=(item._imgRetry||0)+1;
+      if(item._imgRetry<=3){
+        item._imgState=null;
+        setTimeout(()=>{ sphereImg(item); }, 800*item._imgRetry);
+      } else item._imgState='err';
+      spherePumpImgs();
     };
-    img.src=item.poster.replace('/t/p/w342/','/t/p/w92/').replace('/t/p/w185/','/t/p/w92/');
+    img.src=item.poster.replace('/t/p/w342/','/t/p/w185/');
   }
+}
+function spherePrioritizeImgs(){
+  /* 膨らみ付近のセルのポスターを読み込みキューの先頭へ */
+  const cv=$('spherecv'); if(!cv || !SPH.imgQueue.length) return;
+  const w=cv.clientWidth||390, h=cv.clientHeight||700;
+  const L=sphereLayout(w,h);
+  const src=sphereSrcCenter(w,h);
+  const ci=Math.floor(src.x/L.pitchX), cj=Math.floor(src.y/L.pitchY);
+  const near=new Set();
+  for(let j=cj-8;j<=cj+8;j++) for(let i=ci-8;i<=ci+8;i++)
+    near.add(sphereCellItemIndex(L,i,j));
+  const front=[], rest=[];
+  SPH.imgQueue.forEach(it=>{
+    (near.has(SPH.items.indexOf(it))?front:rest).push(it);
+  });
+  SPH.imgQueue=front.concat(rest);
 }
 function sphereDrawSoon(){
   if(SPH.raf || currentView!=='rec' || recViewMode()!=='sphere') return;
+  const wait=120-(Date.now()-SPH.lastDrawMs);
+  if(wait>0 && !SPH.dragging && SPH.lens.target===0){
+    if(!SPH.drawTimer) SPH.drawTimer=setTimeout(()=>{ SPH.drawTimer=0; sphereDrawSoon(); },wait);
+    return;
+  }
   SPH.raf=requestAnimationFrame(ts=>{ SPH.raf=0; sphereFrame(ts); });
 }
 function sphereStart(){
@@ -2122,20 +2147,24 @@ function sphereFrame(ts){
 }
 function sphereLensStep(dt){
   const L=SPH.lens; if(!L) return false;
-  /* 飛び出しは押下時間で拡大強度が連続進行する（もっとゆっくり）。
-     閉じる時も時間をかけて収縮する。ばねの行き過ぎは使わない。 */
+  /* 二段階のせり出し（本人2026-12-23）: 指で動かしている間は
+     膨らみ中間状態（強度0.55まで）で移動でき、指を離して表示する
+     映画が確定したら、中心ポスターがさらに手前へせり出す。
+     どちらもゆっくり。閉じる時も時間をかけて収縮する。 */
   if(L.target===1){
-    L.openMs=(L.openMs||0)+dt*1000;
-    const from=(typeof L.qFrom==='number')?L.qFrom:0;
-    L.q=from+(1-from)*sphereOpenProgress(L.openMs);
-    if(L.q>=0.999){ L.q=1; }
+    const cap=SPH.dragging?0.55:1;
+    const tau=SPH.dragging?0.5:0.6;
+    L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
+    if(Math.abs(cap-L.q)<0.001) L.q=cap;
   } else {
     L.q=Math.max(0,L.q-dt/1.1);
     if(L.q<=0.001){ L.q=0; L.openMs=0; L.qFrom=0; }
   }
   L.qv=0;
-  /* レンズは指に追従（時定数25ms）。壁は固定 */
-  const follow=1-Math.exp(-dt/0.025);
+  /* レンズ追従: ドラッグ中は指に速く（時定数25ms）、離した後の
+     別位置タップ移動は膨らみを開いたまま滑らかに滑る（時定数170ms） */
+  const followTau=SPH.dragging?0.025:0.17;
+  const follow=1-Math.exp(-dt/followTau);
   L.x+=(L.tx-L.x)*follow;
   L.y+=(L.ty-L.y)*follow;
   /* 吸着: ドラッグ中は吸着を解き、離した後は選択セルのジッタ後中心と
@@ -2162,19 +2191,12 @@ function sphereAtlasSlot(item,idx){
   const img=(item._img && item._img.complete && item._img.naturalWidth>0)?item._img:null;
   if(img) ctx.drawImage(img,x+1,y+1,SPH_SLOT_W-2,SPH_SLOT_H-2);
   else{
-    ctx.fillStyle=item._col||'#2e271e';
+    /* 読み込み前は色の点。題名文字のレイアウトは1000枚分やると重いのでしない */
+    const hue=(idx*47)%360;
+    ctx.fillStyle=item._col||('hsl('+hue+',18%,16%)');
     ctx.fillRect(x+1,y+1,SPH_SLOT_W-2,SPH_SLOT_H-2);
-    ctx.fillStyle='#a99e8c'; ctx.font='600 9px sans-serif';
-    ctx.textAlign='center'; ctx.textBaseline='middle';
-    const title=String(item.title||'');
-    const lines=[]; let line='';
-    for(const ch of title){
-      if(ctx.measureText(line+ch).width>SPH_SLOT_W-12 && line){ lines.push(line); line=ch; if(lines.length>=4) break; }
-      else line+=ch;
-    }
-    if(line && lines.length<4) lines.push(line);
-    lines.forEach((ln,li)=>ctx.fillText(ln,x+SPH_SLOT_W/2,y+SPH_SLOT_H/2+(li-(lines.length-1)/2)*12));
   }
+  item._atlasDrawnIdx=idx;
 }
 function sphereGL(cv){
   if(cv._glState) return cv._glState;
@@ -2188,6 +2210,7 @@ function sphereGL(cv){
     'uniform vec2 uLens; uniform vec2 uSrc; uniform float uQ;',
     'uniform vec2 uPitch; uniform vec2 uGrid;',
     'uniform sampler2D uTex; uniform sampler2D uCell;',
+    'uniform sampler2D uHiTex; uniform float uHiIdx;',
     /* 格子単位の単調プロファイル P(t) と微分（PCHIP、協議4回目） */
     'vec2 prof(float t){',
     '  if(t<=0.0) return vec2(0.0,27.0);',
@@ -2234,7 +2257,7 @@ function sphereGL(cv){
     /* 画面→格子単位の正規化座標。R=Pq(t) を Newton 法で逆に解く */
     '  vec2 scr=vec2((px.x-uLens.x)/uPitch.x,(px.y-uLens.y)/(uPitch.y*1.15));',
     '  float R=length(scr); float t=R;',
-    '  for(int i=0;i<10;i++){',
+    '  if(q>0.002) for(int i=0;i<6;i++){',
     '    vec2 pr=prof(t);',
     '    float pq=t+q*(pr.x-t);',
     '    float dq=1.0+q*(pr.y-1.0);',
@@ -2272,7 +2295,9 @@ function sphereGL(cv){
     '  vec2 auv=vec2((slotCol+0.02+clamp(uv.x,0.0,1.0)*0.96)/32.0,',
     '                (slotRow+0.02+clamp(uv.y,0.0,1.0)*0.96)/32.0);',
     '  vec3 col=texture2D(uTex,auv).rgb;',
-    '  float bright=0.35+0.65*exp(-pow(bestEc/2.5,2.0))*q;',
+    /* 中心ポスターだけ高解像度タイルで描く（ぼやけ対策） */
+    '  if(idx==uHiIdx) col=texture2D(uHiTex,vec2(clamp(uv.x,0.0,1.0),clamp(uv.y,0.0,1.0))).rgb;',
+    '  float bright=0.35+0.65*exp(-bestEc*bestEc*0.16)*q;',
     '  float shade=mix(1.0,clamp(0.82+0.18*deriv,0.78,1.05),q);',
     '  gl_FragColor=vec4(col*bright*shade*alpha,1.0);',
     '}'
@@ -2303,47 +2328,84 @@ function sphereGL(cv){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     return t;
   }
-  const state={ gl:gl, prog:prog, texAtlas:tex(0), texCell:tex(1),
+  const state={ gl:gl, prog:prog, texAtlas:tex(0), texCell:tex(1), texHi:tex(2), hiUploadedIdx:-1,
     atlasUploaded:false, cellKey:null,
     u:{} };
-  ['uSize','uDpr','uLens','uSrc','uQ','uPitch','uGrid','uTex','uCell'].forEach(n=>{
+  ['uSize','uDpr','uLens','uSrc','uQ','uPitch','uGrid','uTex','uCell','uHiTex','uHiIdx'].forEach(n=>{
     state.u[n]=gl.getUniformLocation(prog,n);
   });
   gl.uniform1i(state.u.uTex,0);
   gl.uniform1i(state.u.uCell,1);
+  gl.uniform1i(state.u.uHiTex,2);
+  gl.uniform1f(state.u.uHiIdx,-1);
   cv._glState=state;
   return state;
+}
+function sphereLoadHi(idx){
+  /* 中心ポスターの高解像度版（w342）を1枚だけ読み込む */
+  if(idx<0 || idx===SPH.hiIdx || idx===SPH.hiLoading) return;
+  const it=SPH.items[idx]; if(!it || !it.poster) return;
+  SPH.hiLoading=idx;
+  const img=new Image();
+  img.crossOrigin='anonymous';
+  img.onload=()=>{
+    if(SPH.hiLoading!==idx) return;
+    SPH.hiLoading=-1; SPH.hiIdx=idx; SPH.hiImg=img;
+    sphereDrawSoon();
+  };
+  img.onerror=()=>{ if(SPH.hiLoading===idx) SPH.hiLoading=-1; };
+  img.src=it.poster.replace('/t/p/w185/','/t/p/w342/').replace('/t/p/w92/','/t/p/w342/');
 }
 function sphereDrawGL(cv,w,h,L,lens,q){
   const st=sphereGL(cv);
   if(!st || st.fail) return false;
   const gl=st.gl;
-  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const dpr=Math.min(1.5,window.devicePixelRatio||1); /* 画素数を約44%削減（中心は高解像度タイルで補う） */
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
     cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
   }
   gl.viewport(0,0,cv.width,cv.height);
-  /* アトラス更新 */
+  /* アトラス更新: 全面再アップロードは初回だけ。以後は変わった
+     スロットだけ、1フレーム最大24枚まで部分更新する */
   if(SPH.atlasReset){
-    SPH.items.forEach((it,i)=>{ sphereAtlasSlot(it,i); it._atlasDirty=false; });
-    SPH.atlasReset=false; st.atlasUploaded=false;
+    SPH.items.forEach((it,i)=>{
+      if(it._atlasDrawnIdx!==i) sphereMarkAtlasDirty(it);
+    });
+    SPH.atlasReset=false;
   }
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,st.texAtlas);
   if(!st.atlasUploaded){
+    SPH.items.forEach((it,i)=>sphereAtlasSlot(it,i));
     if(!SPH.atlasCanvas) sphereAtlasSlot(SPH.items[0]||{title:''},0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,SPH.atlasCanvas);
     st.atlasUploaded=true;
-  } else {
-    SPH.items.forEach((it,i)=>{
-      if(!it._atlasDirty) return;
-      sphereAtlasSlot(it,i); it._atlasDirty=false;
+    SPH.atlasDirtyQ.length=0;
+  } else if(SPH.atlasDirtyQ.length){
+    if(!SPH.atlasTmp){
+      SPH.atlasTmp=document.createElement('canvas');
+      SPH.atlasTmp.width=SPH_SLOT_W; SPH.atlasTmp.height=SPH_SLOT_H;
+    }
+    const tctx=SPH.atlasTmp.getContext('2d');
+    let n=0;
+    while(SPH.atlasDirtyQ.length && n<24){
+      const i=SPH.atlasDirtyQ.shift(); n++;
+      const it=SPH.items[i]; if(!it) continue;
+      sphereAtlasSlot(it,i);
       const x=(i%SPH_ATLAS_COLS)*SPH_SLOT_W, y=Math.floor(i/SPH_ATLAS_COLS)*SPH_SLOT_H;
-      const tmp=document.createElement('canvas'); tmp.width=SPH_SLOT_W; tmp.height=SPH_SLOT_H;
-      tmp.getContext('2d').drawImage(SPH.atlasCanvas,x,y,SPH_SLOT_W,SPH_SLOT_H,0,0,SPH_SLOT_W,SPH_SLOT_H);
-      gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,tmp);
-    });
+      tctx.drawImage(SPH.atlasCanvas,x,y,SPH_SLOT_W,SPH_SLOT_H,0,0,SPH_SLOT_W,SPH_SLOT_H);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,SPH.atlasTmp);
+    }
+    if(SPH.atlasDirtyQ.length) sphereDrawSoon();
+  }
+  /* 中心ポスターの高解像度タイル */
+  if(SPH.hiImg && st.hiUploadedIdx!==SPH.hiIdx){
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D,st.texHi);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,SPH.hiImg);
+    st.hiUploadedIdx=SPH.hiIdx;
   }
   /* セル→作品の対応表 */
   if(st.cellKey!==L.key){
@@ -2366,12 +2428,13 @@ function sphereDrawGL(cv,w,h,L,lens,q){
   gl.uniform1f(st.u.uQ,q);
   gl.uniform2f(st.u.uPitch,L.pitchX,L.pitchY);
   gl.uniform2f(st.u.uGrid,L.cols,L.rows);
+  gl.uniform1f(st.u.uHiIdx,(st.hiUploadedIdx>=0 && q>0.02)?st.hiUploadedIdx:-1);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return true;
 }
 function sphereDrawFallback(cv,w,h,L,lens,q){
   const ctx=cv.getContext('2d'); if(!ctx) return;
-  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const dpr=Math.min(1.5,window.devicePixelRatio||1);
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
     cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
   }
@@ -2410,6 +2473,7 @@ function sphereDrawFallback(cv,w,h,L,lens,q){
 }
 function sphereDraw(){
   const cv=$('spherecv'); if(!cv) return;
+  SPH.lastDrawMs=Date.now();
   const w=cv.clientWidth, h=cv.clientHeight;
   if(!w || !h){ SPH.pending=true; return; }
   SPH.pending=false;
@@ -2426,6 +2490,7 @@ function sphereDraw(){
     if(SPH.centerCand!==cand){ SPH.centerCand=cand; SPH.centerSince=now; }
     else if(SPH.center<0 || now-SPH.centerSince>=50){
       SPH.center=cand; SPH.centerCand=-1; sphereUpdateHead();
+      sphereLoadHi(cand); spherePrioritizeImgs();
     }
   } else SPH.centerCand=-1;
 }
@@ -2493,11 +2558,11 @@ function sphereMount(){
       drag={ id:e.pointerId, x0:e.clientX, y0:e.clientY,
         t:performance.now(), wasOpen:wasOpen,
         startLensX:SPH.lens.x, startLensY:SPH.lens.y,
-        outside:wasOpen && distLens>(cv.clientWidth||390)*0.55,
         centerTap:wasOpen && Math.pow((px-SPH.lens.x)/(52*sc),2)+Math.pow((py-SPH.lens.y)/(74*sc),2)<=1 };
       SPH.dragging=true;
       if(!wasOpen){ SPH.lens.x=px; SPH.lens.y=py; }
-      if(!drag.outside && !drag.centerTap){
+      /* 開いたまま別位置を押したら、閉じ直さず膨らみがその場所へ移動する */
+      if(!drag.centerTap){
         SPH.lens.tx=px; SPH.lens.ty=py;
         /* 拡大中心を1枚のポスター中心（ジッタ後）に一致させる */
         const Ld=sphereLayout(cv.clientWidth||390,cv.clientHeight||700);
@@ -2505,9 +2570,8 @@ function sphereMount(){
         SPH.snap.tx=cell.cx-px; SPH.snap.ty=cell.cy-py;
         if(!wasOpen){ SPH.snap.x=SPH.snap.tx; SPH.snap.y=SPH.snap.ty; }
       }
-      if(SPH.lens.target!==1 || SPH.lens.q<1){
-        if(!wasOpen || SPH.lens.q<0.999){ SPH.lens.qFrom=SPH.lens.q; SPH.lens.openMs=0; }
-      }
+      if(!wasOpen){ SPH.lens.qFrom=SPH.lens.q; SPH.lens.openMs=0; }
+      /* 開いている間は拡大強度をリセットしない（移動でも維持） */
       SPH.lens.open=true; SPH.lens.target=1;
       try{ cv.setPointerCapture(e.pointerId); }catch(_){}
       sphereStart();
@@ -2515,7 +2579,7 @@ function sphereMount(){
     cv.addEventListener('pointermove', e=>{
       if(!drag || e.pointerId!==drag.id) return;
       const dist=Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0);
-      if(dist>7){ drag.centerTap=false; drag.outside=false; }
+      if(dist>7){ drag.centerTap=false; }
       if(!drag.centerTap){
         const rm=cv.getBoundingClientRect();
         SPH.lens.tx=e.clientX-rm.left; SPH.lens.ty=e.clientY-rm.top;
@@ -2532,9 +2596,6 @@ function sphereMount(){
       const d=drag; drag=null; SPH.dragging=false;
       if(tap && d.centerTap){
         sphereOpenCenter();
-      } else if(tap && d.outside){
-        SPH.lens.open=false; SPH.lens.target=0;
-        SPH.lens.tx=d.startLensX; SPH.lens.ty=d.startLensY;
       } else {
         SPH.lens.open=true; SPH.lens.target=1;
         /* 吸着: 参照座標を最寄りポスター中心へ（レンズ位置は動かさない） */
@@ -4045,6 +4106,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.7.3', d:'2026年12月23日', notes:[
+    '壁を軽くした。描画の計算を減らして、膨らみが開いたまま別の場所を押すと、閉じ直さずにそのまま膨らみが押した場所へ滑らかに移動するようにした',
+    '壁の膨らみを二段階にした。指で動かしている間は手前に来きっていない中間の膨らみで移動でき、指を離して映画が確定したら中心のポスターがさらに手前へせり出す',
+    '壁のポスター欠けを減らした。全作品のポスターを順に読み込んで失敗したら再試行し、中心のポスターは高解像度の絵で描くのでぼやけにくくなった']},
   { v:'3.7.2', d:'2026年12月23日', notes:[
     '壁の膨らみを直した。拡大の中心が1枚のポスターの真ん中に一致するようになり、中心のポスターが四角く大きく出て、隣から急に小さくなり、その先は長い距離をかけて点群へ戻る。ポスターの角は丸く、隙間も開いた。飛び出す動きは押している時間でゆっくり進むようにした']},
   { v:'3.7.1', d:'2026年12月23日', notes:[
@@ -4873,7 +4938,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.7.2';
+const APP_VERSION='3.7.3';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
