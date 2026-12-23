@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.7.4">
+<meta name="app-version" content="3.7.5">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -2307,7 +2307,7 @@ function sphereGL(cv){
     '    float ec=length(vec2((cen.x-srcCell.x)*uPitch.x,(cen.y-srcCell.y)*uPitch.y))/uPitch.x;',
     '    float fx=mix(0.362,fracAt(ec),q);',
     '    float fy=fx*mix(1.2,1.27,q);',
-    '    float rad=0.15+0.05*exp(-ec*0.7)*q;',
+    '    float rad=0.12+0.06*exp(-ec*0.7)*q;',
     '    vec2 dp=abs(d)-vec2(fx,fy)*0.5+rad;',
     '    float dist=length(max(dp,0.0))-rad;',
     '    if(dist<bestDist){ bestDist=dist; bestCi=ci; bestD=d; bestEc=ec;',
@@ -4137,6 +4137,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.7.5', d:'2026年12月23日', notes:[
+    '壁のポスターの角丸を調整した。効かせすぎず、参照程度の丸みにした']},
   { v:'3.7.4', d:'2026年12月23日', notes:[
     '壁の膨らみを丸くした。縦長の楕円だった膨らみを等方にして、中心ポスターの縦の歪みをなくし、上下左右とも同じように圧縮されるようにした。点群も丸い点にした',
     '壁で同じ映画が近くに2個並ばないように配置を変えた']},
@@ -4972,7 +4974,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.7.4';
+const APP_VERSION='3.7.5';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
