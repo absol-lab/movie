@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.16">
+<meta name="app-version" content="3.9.17">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -548,7 +548,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provlogo{ width:52px; text-align:center; text-decoration:none; color:inherit; display:block; }
 #lightbox .provlogo img{ width:44px; height:44px; max-width:none; max-height:none;
   border-radius:10px; object-fit:cover; display:block; margin:0 auto; border:1px solid var(--line); }
-.provlogo .pvn{ font-size:9px; color:var(--sub); line-height:1.3; margin-top:3px;
+.provlogo .pvn{ font-size:10.5px; font-weight:700; color:var(--tx); line-height:1.3; margin-top:4px; /* v3.9.17 本人「Huluとかの配信ロゴの下にサービス名の文字も入れる」: 名前は入っていたが9px薄色で見えなかった。読める大きさ・色に */
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .provnone{ color:var(--sub); font-size:13px; }
 .provsrc{ color:var(--sub); font-size:11px; margin-top:4px; line-height:1.45; }
@@ -565,13 +565,15 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .histrow .hk{ color:var(--sub); font-size:.78em; flex:none; }
 .histdel{ color:var(--sub); font-size:.85em; background:none; border:none; font:inherit; cursor:pointer; padding:4px; }
 #v-search .searchbodyhide .searchrow{ display:none; }
-.dsimrow{ display:flex; flex-wrap:wrap; gap:8px; overflow-x:hidden; padding-bottom:6px; max-width:100%; } /* v3.9.3 横スク廃止: 似ている作品も折り返す */
+.dsimrow{ display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:6px; max-width:100%; } /* v3.9.17 本人「似ている作品は横スクロールだったはず。横スクロールの1列に戻す」 */
+.dsimrow::-webkit-scrollbar{ display:none; }
 .dsimrow figure.work{ flex:none; width:92px; }
 /* v3.6.8: 詳細シートは #lightbox 内にあり、#lightbox img の max-width:78% が
    似ている作品カードのポスターまで縮めていた（内枠が見える壊れ方）。
    カード内ポスターは枠いっぱい（2:3）が正。 */
 #lightbox .dsimrow figure.work .ph .poster img{ max-width:none; max-height:none; width:100%; height:100%; object-fit:contain; object-position:center; }
-.dsimrow figure.work figcaption{ padding:5px 6px 0; }
+.dsimrow figure.work figcaption{ padding:0; } /* v3.9.17 帯はカード幅いっぱい（他のカードと同じ面） */
+.dsimrow .fmband{ margin:0; width:100%; }
 .daxis{ margin-top:12px; }
 /* ================================================================
    win95 層（33RPM v3.364 body.win95 の移植。セレクタは Cinelabo の
@@ -1538,6 +1540,7 @@ async function detailFetch(ctx){
         poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average }
     })).join('');
     wireCardMarqueesIn($('dsimrow'));
+    scanPosters(); /* v3.9.17 詳細内の似ている作品は走査対象外で、未確定ポスターが題名プレートのまま残っていた。確定した1枚を入れる */
   }
   let vids=((d.videos && d.videos.results)||[]).filter(v=>v.site==='YouTube' && v.key);
   if(!vids.length){
@@ -4889,6 +4892,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.17', d:'2026年12月23日', notes:[
+    '似ている作品を横スクロールの1列に戻した。ポスターもちゃんと出るようにした（未確定のまま題名プレートになっていた）。帯の幅もカードに合わせた',
+    '観るの配信ロゴの下にサービス名を出した（Hulu等）。小さく薄くて見えなかった文字を読める大きさにした'] },
   { v:'3.9.16', d:'2026年12月23日', notes:[
     '検索画面の「TMDbで探す」「カタログから探す」の見出しバーを消した。ボタンではないので置かない。検索結果はそのまま並ぶ',
     '映画／ドラマ／アニメ／監督／キャストの切替ボックスを小さくした。33RPMの切替と同じ寸法（高さ36px・文字12.5px）で、横いっぱいに伸ばさず文字の幅だけ。全体の寸法も詰めた（見出し・チップ・ボタン・グリッドの間隔）'] },
@@ -5804,7 +5810,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.16';
+const APP_VERSION='3.9.17';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
