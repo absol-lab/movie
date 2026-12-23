@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.6">
+<meta name="app-version" content="3.8.7">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -44,7 +44,12 @@ h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px
 #bellbadge.on{ display:flex; }
 .sbhint{ color:var(--acc); }
 /* ---------- views ---------- */
-main{ padding:12px 14px 0; max-width:640px; margin:0 auto; position:relative; }
+/* 図鑑シェル移植（v3.8.7）: main は min-height:calc(100dvh + 1px) で文書が常に
+   髪の毛ほどスクロール可能。これがないと iOS ホーム画面アプリで固定枠
+   （下部タブ）がステータスバー高さ（実測59pt）だけ縮み、タブの下に余白が残る
+   （図鑑 v2.22／33RPM v3.107 の教訓。body固定・overflow:hidden の世代は全部
+   同じ浮き方をした）。 */
+main{ padding:12px 14px 0; max-width:640px; margin:0 auto; position:relative; min-height:calc(100dvh + 1px); }
 .view{ display:none; touch-action:pan-y; }
 .view.on{ display:block; }
 .view.enter-r{ animation:enterR .28s cubic-bezier(.3,.9,.3,1); position:relative; z-index:2; }
@@ -182,13 +187,18 @@ figure.work select.selin{ max-width:100%; }
 .recsegrow .chiprow{ margin:0; }
 .recsegrow .moderow{ margin-left:0; margin-top:0; }
 .spherewrap{ position:relative; margin:8px -14px 0; background:#000; overflow:hidden; }
-/* 壁画面はスクロール不可で全部収める（本人2026-12-23「下の観た等のボタンが切れてる」
-   「スクロール不可で」「画面表示がひどい」v3.8.3）:
-   高さの控除計算（100dvh-256px-safe-area）は safe-area の二重控除で壁が縮み、
-   下部に大きな空白が残った。控除計算をやめ、画面そのものを flex の縦積みにして
-   壁が残り全部を埋める形にする。壁の下端＝下部タブの上端で、ボタン列は壁の
-   下端（タブのすぐ上）に収まり、空白は出ない。 */
-body:has(#v-rec.on .spherewrap){ overflow:hidden; position:fixed; inset:0; display:flex; flex-direction:column; padding-bottom:0; }
+/* 壁画面（v3.8.7 根本修正、本人2026-12-23「かわらず」v3.8.6実機）:
+   実測: 下部タブ下端が画面下端から59pt上＝ステータスバー高さ（safe-area-inset-top）
+   ちょうど。v3.8.2〜v3.8.6 の body{position:fixed;inset:0;overflow:hidden} は
+   文書をスクロール不可にし、iOSホーム画面アプリの固定枠がその分縮んでいた
+   （33RPM v3.105 fixed body 世代が同じ理由で没になった型）。推測CSSを重ねず、
+   図鑑／33RPMで実証済みのシェルへ戻す: bodyは固定しない・文書がスクロールする・
+   main min-height:calc(100dvh + 1px)（上記）・下部タブは素の position:fixed;bottom:0。
+   壁は flex 縦積みで残り全部を埋め、下端＝タブ上端。壁の高さは body の
+   height:calc(100dvh + 1px) から導くので文書は1pxだけスクロール可能に残り、
+   固定枠は縮まない。壁上のタッチは canvas の touch-action:none でスクロールに
+   ならない（本人の「スクロール不可」はこの形で満たす）。 */
+body:has(#v-rec.on .spherewrap){ display:flex; flex-direction:column; height:calc(100dvh + 1px); padding-bottom:0; overscroll-behavior:none; }
 body:has(#v-rec.on .spherewrap) header{ flex:none; }
 body:has(#v-rec.on .spherewrap) main{ flex:1 1 auto; min-height:0; width:100%; }
 body:has(#v-rec.on .spherewrap) #v-rec{ height:100%; }
@@ -4284,6 +4294,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.7', d:'2026年12月23日', notes:[
+    '下部タブの下に余白が残っていた問題を根本から直した。画面の骨組みを図鑑・33RPMと同じ形に戻し、下部タブは画面最下部に密着して余白がなくなり、壁はそのすぐ上まで広がる']},
   { v:'3.8.6', d:'2026年12月23日', notes:[
     '下部タブが浮いて下に余白ができていたのを直した。タブは画面最下部に密着し、壁はそのすぐ上まで広がる。画面全体を使うようになった']},
   { v:'3.8.5', d:'2026年12月23日', notes:[
@@ -5147,7 +5159,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.6';
+const APP_VERSION='3.8.7';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
