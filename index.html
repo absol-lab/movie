@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.32">
+<meta name="app-version" content="3.9.33">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -241,10 +241,15 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .sphereactions .btn.primary{ background:rgba(255,255,255,.92); color:#111; border-color:transparent; }
 .sphereactions .btn{ flex:1; }
 .sphereactions .btn:disabled{ opacity:.55; }
-.spheregenrebar{ flex:none; display:flex; gap:6px; overflow-x:auto; padding:6px 2px 4px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
-.spheregenrebar::-webkit-scrollbar{ display:none; }
-.spheregenrebar .tagchip{ flex:none; white-space:nowrap; min-height:34px; padding:5px 12px; font-size:12.5px; }
-.spheregenrebar .gcount{ opacity:.65; font-size:.85em; margin-left:4px; }
+/* v3.9.33 本人「ジャンル選択はまとめて欲しい。横スクロールのチップ列ではなく、
+   押したらポップアップが出る感じで」: 1個のボタン＋下から出るポップアップに集約 */
+.spheregenrebar{ flex:none; display:flex; align-items:center; gap:6px; padding:6px 2px 4px; }
+.spheregenrebtn{ min-height:34px; padding:5px 12px; font-size:12.5px; }
+.spheregenrebtn .gcount{ opacity:.65; font-size:.85em; margin-left:4px; }
+.spheregenrebtn .gcaret{ margin-left:6px; opacity:.7; }
+.rpgenregrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:4px 0 2px; }
+.rpgenregrid .rpchip{ display:flex; align-items:center; justify-content:space-between; gap:4px; border-radius:10px; padding:8px 9px; }
+.rpgenregrid .gcount{ opacity:.6; font-size:.85em; font-weight:400; }
 /* ---------- stars (display) ---------- */
 .stars{ display:flex; gap:4px; margin-top:4px; align-items:center; }
 .stars .st{ color:var(--acc); font-size:.9em; letter-spacing:1px; }
@@ -2609,7 +2614,7 @@ function sphereRouletteStep(dt){
   }
   return true;
 }
-const SPH={ items:[], allItems:[], genre:'all', raf:0, dragging:false,
+const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
@@ -2747,15 +2752,30 @@ function sphereApplyGenre(){
 function sphereGenreBar(){
   const bar=$('spheregenrebar'); if(!bar) return;
   const counts=sphereGenreCounts();
-  bar.innerHTML=SPH_GENRES.map(g=>
-    '<button type="button" class="tagchip'+((SPH.genre||'all')===g[0]?' on':'')
-    +'" onclick="setWallGenre(\''+g[0]+'\')">'+esc(g[1])
-    +'<span class="gcount">'+(counts[g[0]]||0)+'</span></button>').join('');
+  const cur=SPH_GENRES.find(g=>g[0]===(SPH.genre||'all'))||SPH_GENRES[0];
+  const loading=SPH.fetching && (SPH.allItems||[]).length<50;
+  let h='<button type="button" class="tagchip spheregenrebtn" onclick="openWallGenre()">ジャンル：'
+    +esc(cur[1])+'<span class="gcount">'+(counts[cur[0]]||0)+'</span>'
+    +(loading?'<span class="gcount">読み込み中…</span>':'')
+    +'<span class="gcaret">▾</span></button>';
+  if(SPH.genreOpen){
+    h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallGenre()">'
+      +'<div class="recpick"><div class="rpgrab"></div>'
+      +'<div class="rphead"><h3>ジャンル</h3><button type="button" class="rpdone" onclick="closeWallGenre()">閉じる</button></div>'
+      +'<div class="rpgenregrid">'
+      +SPH_GENRES.map(g=>'<button type="button" class="rpchip'+((SPH.genre||'all')===g[0]?' on':'')
+        +'" onclick="setWallGenre(\''+g[0]+'\')"><span>'+esc(g[1])+'</span>'
+        +'<span class="gcount">'+(counts[g[0]]||0)+'</span></button>').join('')
+      +'</div></div></div>';
+  }
+  bar.innerHTML=h;
 }
+function openWallGenre(){ SPH.genreOpen=true; sphereGenreBar(); }
+function closeWallGenre(){ SPH.genreOpen=false; sphereGenreBar(); }
 function setWallGenre(key){
   if(!SPH_GENRES.some(g=>g[0]===key)) return;
   sphereRouletteCancel();
-  SPH.genre=key;
+  SPH.genre=key; SPH.genreOpen=false;
   if(typeof UI!=='undefined'){ UI.wallGenre=key; saveUI(); }
   sphereApplyGenre();
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
@@ -2763,8 +2783,26 @@ function setWallGenre(key){
 }
 function sphereConfirmPosters(items){
   /* 壁も確定した1枚だけ: 現地版で一番センスあるポスターが確定するまで
-     プレート（色の点）のまま。仮ポスターを出して後から差し替えない。 */
-  (items||[]).forEach(it=>{
+     プレート（色の点）のまま。仮ポスターを出して後から差し替えない。
+     v3.9.33 軽量化: 全件を人気順に順番待ちさせると中心のポスターが
+     最後まで来ず真っ黒で重かった。中心セルに近い作品から確定させる。 */
+  const list=(items||[]).slice();
+  try{
+    const cv=$('spherecv');
+    if(cv && cv.clientWidth && SPH.items.length){
+      const L=sphereLayout(cv.clientWidth,cv.clientHeight||700);
+      const src=sphereSrcCenter(cv.clientWidth,cv.clientHeight||700);
+      const ci=Math.floor(src.x/L.pitchX), cj=Math.floor(src.y/L.pitchY);
+      const dist=new Map();
+      for(let j=0;j<L.rows;j++) for(let i=0;i<L.cols;i++){
+        const idx=sphereCellItemIndex(L,i,j); if(idx<0) continue;
+        const d=Math.hypot(i-ci,j-cj);
+        if(!dist.has(idx) || d<dist.get(idx)) dist.set(idx,d);
+      }
+      list.sort((a,b)=>((dist.get(a._idx)??999)-(dist.get(b._idx)??999)));
+    }
+  }catch(e){}
+  list.forEach((it,rank)=>{
     if(it.adult){ it.poster=null; return; }
     if(!it.tmdbId) return;
     if(it._posterConfirmed) return;
@@ -2775,13 +2813,29 @@ function sphereConfirmPosters(items){
     it.poster=null;
     if(it._posterPending) return;
     it._posterPending=true;
-    fetchBestPoster(it.tmdbId,'movie',it.originLang||null).then(path=>{
+    fetchBestPoster(it.tmdbId,'movie',it.originLang||null,rank<60?2:0).then(path=>{
       it._posterPending=false; it._posterConfirmed=true;
       it.poster=path ? 'https://image.tmdb.org/t/p/w185'+path : it._fallbackPoster;
       it._img=null; it._imgState=null; it._imgRetry=0;
       sphereMarkAtlasDirty(it); sphereImg(it); sphereDrawSoon();
     });
   });
+}
+function sphereBumpPosters(){
+  /* 中心が動いたら、その付近の確定待ちをキューの先頭へ繰り上げる */
+  try{
+    const near=new Set();
+    const cv=$('spherecv'); if(!cv || !SPH.items.length) return;
+    const w=cv.clientWidth||390, h=cv.clientHeight||700;
+    const L=sphereLayout(w,h), src=sphereSrcCenter(w,h);
+    const ci=Math.floor(src.x/L.pitchX), cj=Math.floor(src.y/L.pitchY);
+    for(let j=cj-6;j<=cj+6;j++) for(let i=ci-6;i<=ci+6;i++){
+      const idx=sphereCellItemIndex(L,i,j);
+      const it=idx>=0?SPH.items[idx]:null;
+      if(it && it.tmdbId) near.add('movie:'+it.tmdbId);
+    }
+    posterQueue.forEach(job=>{ if(near.has(job.key)) job.prio=3; });
+  }catch(e){}
 }
 function sphereCatalogItems(){
   const r=computeRecommendations();
@@ -2938,15 +2992,36 @@ function sphereBuild(){
   SPH.allItems=sphereCatalogItems();
   SPH.genre=(typeof UI!=='undefined' && SPH_GENRES.some(g=>g[0]===UI.wallGenre)) ? UI.wallGenre : 'all';
   SPH.builtRev=dataRev;
+  SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false;
   sphereApplyGenre();
   SPH.items.forEach(it=>sphereImg(it)); /* 確定ポスターを順に読み込む（未確定はプレート） */
   sphereFetchTmdb();
 }
+function sphereEnsureFetch(){
+  /* v3.9.33: トークンが同期で後から届いた／取得が途中で止まった場合に、
+     壁を開いた時点で取り直す（件数2のまま固まらない） */
+  if(SPH.fetching || SPH.fetched || !getTmdbToken()) return;
+  sphereFetchTmdb();
+}
 async function sphereFetchTmdb(){
-  if(!getTmdbToken()) return;
+  if(SPH.fetching || !getTmdbToken()) return;
+  SPH.fetching=true;
+  const gen=++SPH.fetchGen;
+  sphereGenreBar();
+  try{ await sphereFetchTmdbInner(gen); }
+  catch(e){}
+  if(gen===SPH.fetchGen){
+    SPH.fetching=false;
+    sphereGenreBar(); sphereDrawSoon();
+    if(!SPH.fetched && SPH.fetchRetry<2){
+      SPH.fetchRetry++;
+      setTimeout(()=>{ if(!SPH.fetched) sphereEnsureFetch(); }, 5000);
+    }
+  }
+}
+async function sphereFetchTmdbInner(gen){
   const favs=DB.films.filter(f=>f.status==='watched' && typeof f.rating==='number' && f.rating>=4 && tmdbIdForFilm(f))
     .sort((a,b)=>b.rating-a.rating).slice(0,6);
-  const rev=dataRev;
   /* tag: bgrade=B級専用取得 / zgrade=Z級専用取得 / adult=P級専用取得 */
   const reqs=[];
   favs.forEach(f=>{ const id=tmdbIdForFilm(f);
@@ -2954,9 +3029,9 @@ async function sphereFetchTmdb(){
     reqs.push({url:'/movie/'+id+'/recommendations?language=ja-JP&page=1'});
   });
   /* 密度確保: 人気作・高評価作で壁を隙間なく埋める */
-  for(let pg=1;pg<=8;pg++)
-    reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=200&page='+pg});
   for(let pg=1;pg<=4;pg++)
+    reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=200&page='+pg});
+  for(let pg=1;pg<=2;pg++)
     reqs.push({url:'/discover/movie?language=ja-JP&sort_by=vote_average.desc&vote_count.gte=1500&page='+pg});
   /* ジャンル19種全部が壁で切り替えられるよう、各ジャンル分も取る */
   Object.keys(TMDB_GENRES).forEach(gid=>{
@@ -2965,24 +3040,30 @@ async function sphereFetchTmdb(){
   /* B/Z/P候補: キーワード名を/search/keywordで実在確認してからIDを使う
      （推測ハードコード禁止）。候補は後段で作品詳細を取りsphereClassifyで判定。 */
   const clsKwNames=['b-horror','cult film','exploitation film','grindhouse','creature feature','monster movie','campy','animal horror','slasher','mockbuster',"so bad it's good",'so bad it’s good','shot on video','softcore','sexploitation','erotic film','pink film','roman porno']; /* 実在確認済みのみ（b-movie等は無い） */
-  const kwIds={};
-  try{
-    const kwRes=await Promise.allSettled(clsKwNames.map(n=>tmdbFetch('/search/keyword?query='+encodeURIComponent(n))));
-    kwRes.forEach((r,i)=>{
-      if(r.status!=='fulfilled') return;
-      const hit=((r.value&&r.value.results)||[]).find(k=>String(k.name||'').toLowerCase()===clsKwNames[i]);
-      if(hit && hit.id) kwIds[clsKwNames[i]]=hit.id;
-    });
-  }catch(e){}
-  if(rev!==dataRev) return;
+  let kwIds={};
+  try{ const c=JSON.parse(storeGet('movie.kwids.v1')||'null');
+    if(c && (Date.now()-c.at)<30*24*3600*1000) kwIds=c.map||{}; }catch(e){}
+  if(!Object.keys(kwIds).length){
+    try{
+      const kwRes=await Promise.allSettled(clsKwNames.map(n=>tmdbFetch('/search/keyword?query='+encodeURIComponent(n))));
+      kwRes.forEach((r,i)=>{
+        if(r.status!=='fulfilled') return;
+        const hit=((r.value&&r.value.results)||[]).find(k=>String(k.name||'').toLowerCase()===clsKwNames[i]);
+        if(hit && hit.id) kwIds[clsKwNames[i]]=hit.id;
+      });
+      if(Object.keys(kwIds).length)
+        try{ storeSet('movie.kwids.v1', JSON.stringify({ at:Date.now(), map:kwIds })); }catch(e){}
+    }catch(e){}
+  }
+  if(gen!==SPH.fetchGen) return;
   Object.keys(kwIds).forEach(n=>{
     const adultKw=(n==='softcore'||n==='erotic film'||n==='sexploitation'||n==='pink film'||n==='roman porno');
-    for(let pg=1;pg<=2;pg++)
+    for(let pg=1;pg<=1;pg++)
       reqs.push({tag:'clscand',url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=20&with_keywords='+kwIds[n]+(adultKw?'&include_adult=true':'')+'&page='+pg});
   });
   let settled;
   try{ settled=await Promise.allSettled(reqs.map(r=>tmdbFetch(r.url))); }catch(e){ return; }
-  if(rev!==dataRev) return;
+  if(gen!==SPH.fetchGen) return;
   const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
   const byId=new Map();
   (SPH.allItems||[]).forEach(it=>{ if(it.tmdbId) byId.set(it.tmdbId,it); });
@@ -3012,25 +3093,9 @@ async function sphereFetchTmdb(){
   });
   if(!cand.length){ sphereGenreBar(); return; }
   cand.sort((a,b)=>((b.pop*Math.log10(b.vc+10))-(a.pop*Math.log10(a.vc+10))));
-  /* B/Z/P判定: 候補だけ作品詳細（予算・会社・キーワード等）を取って判定 */
-  /* 候補取得: キーワード経由を優先し、ジャンル経由の候補も判定に回す
-     （トレマーズ型はキーワード経由で来ないことがある） */
-  const clsPool=cand.filter(it=>it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]).slice(0,160)
-    .concat(cand.filter(it=>!it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]
-      && (it.genres||[]).some(g=>['ホラー','スリラー','SF','ファンタジー','アクション','コメディ'].indexOf(g)>=0)).slice(0,80));
-  for(let i=0;i<clsPool.length;i+=12){
-    if(rev!==dataRev) return;
-    const batch=clsPool.slice(i,i+12);
-    const details=await Promise.allSettled(batch.map(it=>
-      tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=keywords,release_dates')));
-    details.forEach((r,j)=>{
-      if(r.status!=='fulfilled' || !r.value) return;
-      const it=batch[j];
-      it.cls=sphereClassify(it,r.value);
-      if(it.cls==='P級' || it.adult){ it.adult=it.adult||it.cls==='P級'; it.poster=null; it._img=null; it._imgState='err'; }
-    });
-  }
-  /* 上限1000枚の中で、B級/Z級/P級と各ジャンルが消えないよう優先枠を取る */
+  /* v3.9.33 軽量化: B/Z/P判定（詳細240件）まで待ってから壁に出していたため、
+     件数2・真っ黒の時間が長く重かった。まず候補を壁へ出してポスターを
+     読み始め、判定は後から裏で進めて件数だけ更新する。 */
   const cap=Math.max(0,1000-(SPH.allItems||[]).length);
   const chosen=[], chosenSet=new Set();
   const take=(list,n)=>{
@@ -3041,16 +3106,37 @@ async function sphereFetchTmdb(){
       chosenSet.add(it); chosen.push(it); c++;
     }
   };
-  take(cand.filter(it=>it.cls==='B級'),110);
-  take(cand.filter(it=>it.cls==='Z級'),110);
-  take(cand.filter(it=>it.cls==='P級'),90);
+  take(cand.filter(it=>it.clsCand),330); /* B/Z/P候補枠を先に確保 */
   SPH_GENRES.slice(1,20).forEach(g=>{
     take(cand.filter(it=>sphereItemInGenre(it,g[0])),35);
   });
   take(cand,cap);
   SPH.allItems=(SPH.allItems||[]).concat(chosen);
-  sphereConfirmPosters(chosen);
-  sphereApplyGenre();
+  SPH.fetched=true; SPH.fetchRetry=0;
+  sphereApplyGenre(); /* 現在ジャンル分だけポスター確定（中心付近優先） */
+  sphereGenreBar();
+  sphereDrawSoon();
+  /* B/Z/P判定はポスター読み込みと帯域を競わせないよう少し遅らせて裏で */
+  await new Promise(r=>setTimeout(r,2000));
+  if(gen!==SPH.fetchGen) return;
+  const clsPool=chosen.filter(it=>it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]).slice(0,160)
+    .concat(chosen.filter(it=>!it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]
+      && (it.genres||[]).some(g=>['ホラー','スリラー','SF','ファンタジー','アクション','コメディ'].indexOf(g)>=0)).slice(0,80));
+  for(let i=0;i<clsPool.length;i+=8){
+    if(gen!==SPH.fetchGen) return;
+    const batch=clsPool.slice(i,i+8);
+    const details=await Promise.allSettled(batch.map(it=>
+      tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=keywords,release_dates')));
+    details.forEach((r,j)=>{
+      if(r.status!=='fulfilled' || !r.value) return;
+      const it=batch[j];
+      it.cls=sphereClassify(it,r.value);
+      if(it.cls==='P級' || it.adult){ it.adult=it.adult||it.cls==='P級'; it.poster=null; it._img=null; it._imgState='err'; }
+    });
+    if(i%64===0) sphereGenreBar();
+  }
+  if(gen!==SPH.fetchGen) return;
+  if(SPH.genre==='B級'||SPH.genre==='Z級'||SPH.genre==='P級') sphereApplyGenre();
   sphereGenreBar();
   sphereDrawSoon();
 }
@@ -3102,7 +3188,7 @@ function sphereMarkAtlasDirty(item){
   if(i>=0 && SPH.atlasDirtyQ.indexOf(i)<0) SPH.atlasDirtyQ.push(i);
 }
 function spherePumpImgs(){
-  while(SPH.imgInflight<5 && SPH.imgQueue.length){
+  while(SPH.imgInflight<8 && SPH.imgQueue.length){
     const item=SPH.imgQueue.shift();
     if(item._imgState!=='queued') continue;
     item._imgState='loading'; SPH.imgInflight++;
@@ -3114,7 +3200,7 @@ function spherePumpImgs(){
       spherePumpImgs(); sphereDrawSoon();
     };
     img.onerror=()=>{
-      if(img.crossOrigin){ img.crossOrigin=null; img.src=item.poster.replace('/t/p/w342/','/t/p/w185/'); return; }
+      if(img.crossOrigin){ img.crossOrigin=null; img.src=item.poster.replace('/t/p/w342/','/t/p/w92/').replace('/t/p/w185/','/t/p/w92/'); return; }
       SPH.imgInflight--;
       item._imgRetry=(item._imgRetry||0)+1;
       if(item._imgRetry<=3){
@@ -3123,7 +3209,7 @@ function spherePumpImgs(){
       } else item._imgState='err';
       spherePumpImgs();
     };
-    img.src=item.poster.replace('/t/p/w342/','/t/p/w185/');
+    img.src=item.poster.replace('/t/p/w342/','/t/p/w92/').replace('/t/p/w185/','/t/p/w92/'); /* アトラス枠64x96にはw92で十分。中心だけw342 */
   }
 }
 function spherePrioritizeImgs(){
@@ -3410,7 +3496,7 @@ function sphereLoadHi(idx){
   img.onerror=()=>{ if(SPH.hiLoading===idx) SPH.hiLoading=-1; };
   img.src=it.poster.replace('/t/p/w185/','/t/p/w342/').replace('/t/p/w92/','/t/p/w342/');
 }
-function sphereDpr(){ return Math.min(SPH.moving?1.25:1.5,window.devicePixelRatio||1); } /* v3.9.32 軽量化: 動いている間だけ画素を落とし、止まったら従来の1.5で描き直す。見た目・動きは同じ */
+function sphereDpr(){ return Math.min(SPH.moving?1.0:1.5,window.devicePixelRatio||1); } /* v3.9.33 軽量化: 動いている間は画素を落とし、止まったら1.5で描き直す */
 function sphereDrawGL(cv,w,h,L,lens,q){
   const st=sphereGL(cv);
   if(!st || st.fail) return false;
@@ -3421,7 +3507,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
   }
   gl.viewport(0,0,cv.width,cv.height);
   /* アトラス更新: 全面再アップロードは初回だけ。以後は変わった
-     スロットだけ、1フレーム最大10枚まで部分更新する（v3.9.32 軽量化） */
+     スロットだけ、1フレーム最大24枚まで部分更新する（v3.9.33） */
   if(SPH.atlasReset){
     SPH.items.forEach((it,i)=>{
       if(it._atlasDrawnIdx!==i) sphereMarkAtlasDirty(it);
@@ -3444,7 +3530,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
     }
     const tctx=SPH.atlasTmp.getContext('2d');
     let n=0;
-    while(SPH.atlasDirtyQ.length && n<10){
+    while(SPH.atlasDirtyQ.length && n<24){
       const i=SPH.atlasDirtyQ.shift(); n++;
       const it=SPH.items[i]; if(!it) continue;
       sphereAtlasSlot(it,i);
@@ -3452,7 +3538,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
       tctx.drawImage(SPH.atlasCanvas,x,y,SPH_SLOT_W,SPH_SLOT_H,0,0,SPH_SLOT_W,SPH_SLOT_H);
       gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,SPH.atlasTmp);
     }
-    if(SPH.atlasDirtyQ.length) sphereDrawSoon();
+    if(SPH.atlasDirtyQ.length) sphereStart(); /* 残りは次のフレームですぐ描く（120ms待ちで溜めない） */
   }
   /* 中心ポスターの高解像度タイル */
   if(SPH.hiImg && st.hiUploadedIdx!==SPH.hiIdx){
@@ -3550,7 +3636,7 @@ function sphereDraw(){
     if(SPH.centerCand!==cand){ SPH.centerCand=cand; SPH.centerSince=now; }
     else if(SPH.center<0 || now-SPH.centerSince>=50){
       SPH.center=cand; SPH.centerCand=-1; sphereUpdateHead();
-      sphereLoadHi(cand); spherePrioritizeImgs();
+      sphereLoadHi(cand); spherePrioritizeImgs(); sphereBumpPosters();
     }
   } else SPH.centerCand=-1;
 }
@@ -3679,6 +3765,7 @@ function sphereMount(){
       sphereStart();
     });
   }
+  sphereEnsureFetch();
   sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
@@ -3693,6 +3780,7 @@ function sphereMount(){
 function sphereResume(){
   if(recViewMode()!=='sphere') return;
   if(SPH.builtRev!==dataRev || SPH.pending || !$('spherecv')){ delete renderedRev.rec; renderRec(); return; }
+  sphereEnsureFetch();
   sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
@@ -4333,6 +4421,7 @@ function reconcileTmdbToken(){
   else if(!synced && local && flag){ storeDel(LS_TMDB); }
   else if(!synced && local && !flag){ DB.tmdbToken=local; saveLocal(); }
   else if(synced && local===synced && !flag){ storeSet(LS_TMDB_SYNCED,'1'); }
+  try{ if(getTmdbToken()) sphereEnsureFetch(); }catch(e){}
 }
 async function tmdbFetch(path){
   const tok=getTmdbToken();
@@ -4693,23 +4782,36 @@ function pickBestPoster(posters, originLang){
     .sort((a,b)=>(tier(a)-tier(b)) || (score(b)-score(a)));
   return sorted.length ? sorted[0].file_path : null;
 }
-function fetchBestPoster(tmdbId, mediaType, originLang){
+function fetchBestPoster(tmdbId, mediaType, originLang, prio){
   const key=(mediaType||'movie')+':'+tmdbId;
   const cached=posterCacheLoad()[key];
   if(cached && (Date.now()-cached.at)<30*24*3600*1000) return Promise.resolve(cached.path);
   if(posterInflight[key]) return posterInflight[key];
   if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
   const pr=new Promise(resolve=>{
-    posterQueue.push({ tmdbId:tmdbId, mediaType:mediaType||'movie', key:key, originLang:originLang||null, resolve:resolve });
+    posterQueue.push({ tmdbId:tmdbId, mediaType:mediaType||'movie', key:key, originLang:originLang||null, prio:prio||1, resolve:resolve });
     pumpPosterQueue();
   });
   posterInflight[key]=pr;
   pr.then(()=>{ delete posterInflight[key]; });
   return pr;
 }
+let posterCacheSaveTimer=null;
+function schedulePosterCacheSave(){
+  /* v3.9.33: 1件確定ごとにキャッシュ全体をJSON化して保存していた
+     （708件で二乗の重さ）。保存はまとめて2秒に1回まで。 */
+  if(posterCacheSaveTimer) return;
+  posterCacheSaveTimer=setTimeout(()=>{
+    posterCacheSaveTimer=null;
+    try{ storeSet(LS_POSTERS, JSON.stringify(posterCache)); }catch(e){}
+  },2000);
+}
 function pumpPosterQueue(){
-  while(posterActive<4 && posterQueue.length){
-    const job=posterQueue.shift();
+  while(posterActive<6 && posterQueue.length){
+    let bi=0;
+    for(let i=1;i<posterQueue.length;i++)
+      if((posterQueue[i].prio||0)>(posterQueue[bi].prio||0)) bi=i;
+    const job=posterQueue.splice(bi,1)[0];
     posterActive++;
     const base=(job.mediaType==='tv'||job.mediaType==='anime')?'tv':'movie';
     /* 原語が分からなければ先に作品情報を取って原語を確定する。
@@ -4725,7 +4827,7 @@ function pumpPosterQueue(){
     }).then(path=>{
         if(path){
           posterCacheLoad()[job.key]={ path:path, at:Date.now() };
-          try{ storeSet(LS_POSTERS, JSON.stringify(posterCache)); }catch(e){}
+          schedulePosterCacheSave();
         }
         job.resolve(path);
       })
@@ -5284,6 +5386,11 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.33', d:'2026年12月23日', notes:[
+    '壁が真っ黒で重かったのを直した。ポスター確定を中心付近から優先し、キャッシュ保存をまとめ、取得量を減らして、候補が出たらすぐ壁に表示する形にした',
+    'ジャンル選択を横スクロールのチップ列から、押すとポップアップが出る形にまとめた',
+    '設定の「YouTubeにログイン」がYouTubeアプリに飛んでいたのを、アプリに飛ばずこの画面に戻る形に直した',
+  ]},
   { v:'3.9.32', d:'2026年12月23日', notes:[
     '記録に同じ作品が二つ出ていたのを直した。全作品の重複を統合し、評価・メモ・鑑賞日は残す形にした。観たに入れた作品が未登録として再び出てくる経路も塞いだ',
     'アプリを軽くした。特に壁（動いている間の画素・アトラス更新・画像読み込み）と、見えていない画面の描き直し。見た目と動きは変えていない',
@@ -5585,9 +5692,13 @@ function renderPanel(){
   }
   else if(key==='youtube'){
     h='<div class="card"><div style="font-weight:700">YouTube</div>'
-      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://www.youtube.com/">YouTubeにログイン</a>'
+      /* v3.9.33 本人「YouTubeにログインを押すとYouTubeアプリに飛んじゃう」:
+         youtube.com への素のリンクはiOSのユニバーサルリンクでアプリが開く。
+         accounts.google.com（service=youtube）でログインし、戻り先はこのアプリ。
+         youtube.com を直接踏まないのでアプリに飛ばない。 */
+      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fabsol-lab.github.io%2Fmovie%2F">YouTubeにログイン</a>'
       +'<button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'サインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">「YouTubeにログイン」で開いた画面の中でログインして、閉じてから予告編を再生してください。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">「YouTubeにログイン」で開いた画面の中でログインすると、このアプリに戻ります。その後で予告編を再生してください。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -6257,7 +6368,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.32';
+const APP_VERSION='3.9.33';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
