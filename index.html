@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.45">
+<meta name="app-version" content="3.9.46">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -985,10 +985,10 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
 
   <main>
     <!-- おすすめ -->
-    <section class="view on" id="v-rec"><div id="recwrap"></div></section>
+    <section class="view" id="v-rec"><div id="recwrap"></div></section>
 
     <!-- 検索（映画／ドラマ／アニメ／監督／キャスト統合） -->
-    <section class="view" id="v-search">
+    <section class="view on" id="v-search">
       <div id="searchhead"></div>
       <div id="searchbody-movie"><div id="inputwrap"></div><div id="librarywrap"></div></div>
       <div id="searchbody-tv" style="display:none"><div id="tvwrap"></div></div>
@@ -1004,8 +1004,8 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
   </main>
 
   <nav id="nav"><div id="navind"></div>
-    <button data-v="rec" class="on" onclick="showView('rec')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>おすすめ</span></button>
-    <button data-v="search" onclick="showView('search',true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
+    <button data-v="rec" onclick="showView('rec')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>おすすめ</span></button>
+    <button data-v="search" class="on" onclick="showView('search',true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
     <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
   <div id="recfloat"></div>
@@ -6007,6 +6007,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.46', d:'2026年12月23日', notes:[
+    'アプリを開いた時の最初の画面を検索にした。検索履歴は開いた時には出ず、検索タブを押した時だけ出る形のまま',
+  ]},
   { v:'3.9.45', d:'2026年12月23日', notes:[
     '出演作・監督作の並びを直した。公開日順は表示のたびに公開日で並べ直す形にし、人物を開くたび公開日順（古い順）から始まるようにした。前の人物で評価高い順にしていたら次の人物もその順になっていた',
     '並び替えボタンの隣に、Arcanumと同じ時計の昇順・降順切替ボタンを付けた。▲が昇順（公開日順では古い順）、▼が降順（新しい順）で、押すたび切り替わる',
@@ -6766,7 +6769,10 @@ function openTvDetail(i){
 
 /* ================= navigation (pill nav + slide views) ================= */
 const NAV_VIEWS=['rec','search','records'];
-let currentView='rec';
+/* v3.9.46 本人「デフォルトトップは検索にして」: 開いた時の最初の画面は
+   検索。履歴は初期状態では出ない（searchHistVisible=false、検索タブを
+   押した時だけ出す v3.9.44 の形のまま）。 */
+let currentView='search';
 let viewAnimTimer=null;
 const reducedMotion=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function renderView(name){
@@ -7148,7 +7154,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.45';
+const APP_VERSION='3.9.46';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
