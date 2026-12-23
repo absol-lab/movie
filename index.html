@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.80">
+<meta name="app-version" content="3.9.81">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -801,11 +801,12 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trcast .trcastch{ display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;
   overflow:hidden; font-size:10px; opacity:.7; line-height:1.3; }
 .trrail{ position:absolute; right:10px; bottom:16px; z-index:3; display:flex; flex-direction:column; gap:14px; }
-.trrail button{ width:52px; min-height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
+.trrail button, .trrail a{ width:52px; min-height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
   background:rgba(20,20,20,.62); color:#fff; font:inherit; font-size:10.5px; font-weight:700;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; cursor:pointer;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.trrail button svg{ width:21px; height:21px; }
+.trrail button svg, .trrail a svg{ width:21px; height:21px; }
+.trrail a{ text-decoration:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; } /* v3.9.81 本人「アプリ内でyoutubeアプリ開けるようにしてみて」「そうしたらそっからログインできるかも」: 予告の右レールにYouTubeアプリで開く導線。縦スクロール・埋め込み再生はそのまま */
 .trrail button.on{ background:#D99A16; color:#190A05; border-color:#D99A16; }
 .trailerempty{ padding:28px 18px; color:var(--tx); }
 /* v3.9.59 本人「予告の詳細もこういうポップアップがいい」（並び替え
@@ -6461,6 +6462,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.81', d:'2026年12月24日', notes:[
+    '予告の右側に「YouTube」ボタンを付けた。押すとその予告をYouTubeアプリで開く（Premiumのログイン状態がそのまま効く。ログインが切れていたらアプリ側でログインできる）。縦スクロールで予告を見る形は今まで通り',
+  ]},
   { v:'3.9.80', d:'2026年12月24日', notes:[
     'サブスクのアイコンの並び順をアマプラ、U-NEXT、Netflix、Disney+、Apple TV、Huluの順にした。TVerも入れた（TVerは配信データに無いので、押すとTVerを開く形）',
   ]},
@@ -7600,6 +7604,7 @@ function trailerSlideHTML(m,i){
     +'<button type="button" class="'+(want?'on':'')+'" onclick="trailerToggle('+i+',\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
     +'<button type="button" class="'+(watched?'on':'')+'" onclick="trailerToggle('+i+',\'watched\')">'+FM_EYE+'<span>観た</span></button>'
     +'<button type="button" onclick="trailerOpenDetail('+i+')"><span style="font-size:17px;line-height:1">›</span><span>詳細</span></button>'
+    +(m._trailerKey?'<a href="https://www.youtube.com/watch?v='+encodeURIComponent(m._trailerKey)+'" target="_blank" rel="noopener" onclick="trailerStop()" aria-label="YouTubeアプリで開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/></svg><span>YouTube</span></a>':'')
     +'</div></section>';
 }
 function trailerCastHTML(m){
@@ -8240,7 +8245,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.80';
+const APP_VERSION='3.9.81';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
