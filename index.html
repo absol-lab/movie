@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.2">
+<meta name="app-version" content="3.8.3">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -181,10 +181,21 @@ figure.work select.selin{ max-width:100%; }
 .recsegrow{ display:flex; align-items:center; gap:8px; margin-top:2px; }
 .recsegrow .chiprow{ margin:0; }
 .recsegrow .moderow{ margin-left:0; margin-top:0; }
-.spherewrap{ position:relative; margin:8px -14px 0; background:#000; overflow:hidden;
-  height:calc(100dvh - 256px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height:320px; }
-/* 壁画面はスクロール不可で全部収める（本人2026-12-23「下の観た等のボタンが切れてる」「スクロール不可で」） */
-body:has(.spherewrap){ overflow:hidden; }
+.spherewrap{ position:relative; margin:8px -14px 0; background:#000; overflow:hidden; }
+/* 壁画面はスクロール不可で全部収める（本人2026-12-23「下の観た等のボタンが切れてる」
+   「スクロール不可で」「画面表示がひどい」v3.8.3）:
+   高さの控除計算（100dvh-256px-safe-area）は safe-area の二重控除で壁が縮み、
+   下部に大きな空白が残った。控除計算をやめ、画面そのものを flex の縦積みにして
+   壁が残り全部を埋める形にする。壁の下端＝下部タブの上端で、ボタン列は壁の
+   下端（タブのすぐ上）に収まり、空白は出ない。 */
+body:has(.spherewrap){ overflow:hidden; height:100dvh; display:flex; flex-direction:column; padding-bottom:0; }
+body:has(.spherewrap) header{ flex:none; }
+body:has(.spherewrap) main{ flex:1 1 auto; min-height:0; width:100%; }
+body:has(.spherewrap) #v-rec{ height:100%; }
+body:has(.spherewrap) #recwrap{ height:100%; display:flex; flex-direction:column; }
+body:has(.spherewrap) .recsegrow{ flex:none; }
+body:has(.spherewrap) .spherewrap{ flex:1 1 auto; min-height:0;
+  margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px)); }
 .spherehead{ position:absolute; top:0; left:0; right:0; z-index:5; display:flex; align-items:flex-start; gap:10px; padding:14px 16px 4px; pointer-events:none; }
 .spherehead .spheretitle{ pointer-events:auto; }
 .sphereheadmain{ flex:1; min-width:0; }
@@ -2666,6 +2677,11 @@ function sphereDraw(){
   SPH.pending=false;
   const L=sphereLayout(w,h);
   const lens=SPH.lens||{x:w/2,y:h/2,tx:w/2,ty:h/2,q:0,target:0};
+  /* 壁の寸法が変わっても膨らみが画面外に残らない（v3.8.3 本人「膨らみが見えない」） */
+  if(lens.open){
+    lens.x=Math.max(30,Math.min(w-30,lens.x)); lens.tx=Math.max(30,Math.min(w-30,lens.tx));
+    lens.y=Math.max(80,Math.min(h-80,lens.y)); lens.ty=Math.max(80,Math.min(h-80,lens.ty));
+  }
   const q=lens.q;
   if(!sphereDrawGL(cv,w,h,L,lens,q)) sphereDrawFallback(cv,w,h,L,lens,q);
   /* タイトル追従: 中心ポスター（参照座標のセル、50ms安定判定、収縮中は維持） */
@@ -4267,6 +4283,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.3', d:'2026年12月23日', notes:[
+    '壁画面の表示崩れを直した。下部に大きな空白が残って壁が縮んでいたのを、壁がボタン列のすぐ上まで画面いっぱいに広がる形にした。ボタンは下部タブのすぐ上に収まり、スクロールなしで空白もない。膨らみが画面外に残って見えなくなることも防いだ']},
   { v:'3.8.2', d:'2026年12月23日', notes:[
     '壁画面の下のボタンが切れていたのを直した。壁の高さを調整して、スクロールなしでボタンまで全部画面に収まるようになった',
     'ルーレットの回転中、膨らみがもっと奥に引っ込んで低く転がるようになった。止まる直前に浮き上がってせり出す']},
@@ -5124,7 +5142,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.2';
+const APP_VERSION='3.8.3';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
