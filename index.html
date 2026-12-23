@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.40">
+<meta name="app-version" content="3.9.41">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -5547,8 +5547,16 @@ async function openPersonDetail(kind, id, name, profile){
       ? (j.crew||[]).filter(m=>m && m.job==='Director')
       : (j.cast||[]);
     const seen={};
+    /* v3.9.41 本人「監督作品こういうのさ公開日順にして」:
+       人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
     const works=raw.filter(m=>m && m.id && !seen[m.id] && (seen[m.id]=1))
-      .sort((a,b)=>((b.popularity||0)-(a.popularity||0)) || String(b.release_date||'').localeCompare(String(a.release_date||'')));
+      .sort((a,b)=>{
+        const da=String(a.release_date||''), db=String(b.release_date||'');
+        if(!da && !db) return (b.popularity||0)-(a.popularity||0);
+        if(!da) return 1;
+        if(!db) return -1;
+        return da.localeCompare(db) || ((b.popularity||0)-(a.popularity||0));
+      });
     if(personDetail && personDetail.id===id && personDetail.kind===kind){
       personDetail.works=works; personDetail.loading=false;
     }
@@ -5573,12 +5581,36 @@ function personWorkCardHTML(m, i){
       year:year?parseInt(year,10):null,
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
+let personWorksSort='date'; /* v3.9.41 公開日順／評価高い順の切替 */
+function setPersonWorksSort(v){
+  if(v!=='date' && v!=='rating') return;
+  personWorksSort=v;
+  if(personDetail) renderPersonBody(personDetail.kind);
+}
+function personWorksSorted(){
+  const list=(personDetail.works||[]).map((m,i)=>({ m:m, i:i }));
+  if(personWorksSort==='rating'){
+    list.sort((a,b)=>((b.m.vote_average||0)-(a.m.vote_average||0))
+      || ((b.m.vote_count||0)-(a.m.vote_count||0))
+      || String(a.m.release_date||'9999').localeCompare(String(b.m.release_date||'9999')));
+  }
+  return list; /* date は取得時に公開日順へ並び替え済み */
+}
 function personDetailHTML(kind){
   const backLabel = kind==='directors' ? '‹ 監督一覧' : '‹ キャスト一覧';
   let h='<div class="panelnav"><button class="backbtn" onclick="closePersonDetail()">'+backLabel+'</button><div class="panelttl">'+esc(personDetail.name)+'</div>'
     +fanBtnHTML({ name:personDetail.name, kind:kind, tmdbId:personDetail.id, profile:personDetail.profile })+'</div>';
   if(personDetail.loading) h+='<div class="note">読み込み中…</div>';
-  else if(personDetail.works.length){ h+=modeBarHTML(); h+=gridHTML(personDetail.works.map(personWorkCardHTML).join('')); }
+  else if(personDetail.works.length){
+    h+=modeBarHTML();
+    /* v3.9.41 本人「順番変えるタブをつけたらいいと思う」 */
+    h+='<div class="searchkinds">'
+      +'<button type="button" class="tagchip'+(personWorksSort==='date'?' on':'')
+      +'" onclick="setPersonWorksSort(\'date\')">公開日順</button>'
+      +'<button type="button" class="tagchip'+(personWorksSort==='rating'?' on':'')
+      +'" onclick="setPersonWorksSort(\'rating\')">評価高い順</button></div>';
+    h+=gridHTML(personWorksSorted().map(x=>personWorkCardHTML(x.m,x.i)).join(''));
+  }
   else h+='<div class="empty">見つかりませんでした</div>';
   return h;
 }
@@ -5896,6 +5928,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.41', d:'2026年12月23日', notes:[
+    '監督・キャストの作品一覧を公開日順にした。古い作品から順に並ぶ（公開日が無い作品は最後）。評価高い順との切り替えも付けた',
+  ]},
   { v:'3.9.40', d:'2026年12月23日', notes:[
     '似ている作品の横スクロールが左に戻れなくなっていたのを直した。左へ戻す右ドラッグを、詳細を閉じるスワイプが横取りしていた',
   ]},
@@ -6975,7 +7010,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.40';
+const APP_VERSION='3.9.41';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
