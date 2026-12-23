@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.28">
+<meta name="app-version" content="3.9.29">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -5195,6 +5195,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.29', d:'2026年12月23日', notes:[
+    '検索欄で濁点（ば等）が打てなかったのを修正（入力中に検索欄を差し替えていた）',
+  ]},
   { v:'3.9.28', d:'2026年12月23日', notes:[
     '似ている作品のカードの観た／観たいボタンの反応を直した。押すたび詳細全体を描き直していて横スクロールが一番左に戻っていたので、ボタンだけその場で切り替わり、スクロール位置が保たれる形にした'] },
   { v:'3.9.27', d:'2026年12月23日', notes:[
@@ -5636,19 +5639,23 @@ function renderSearchHead(){
   const q=searchQueryOf();
   let h='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="'
     +escA(searchPlaceholder())+'" value="'+escA(q||'')+'" oninput="onSearchQueryInput(this.value)"'
-    +' onkeydown="if(event.key===\'Enter\')doSearchSubmit()">'
+    +' oncompositionstart="searchComposing=true"'
+    +' oncompositionend="searchComposing=false;renderSearchHeadKeepFocus(this.value)"'
+    +' onkeydown="if(event.key===\'Enter\'&&!searchComposing)doSearchSubmit()">'
     +'<button class="btn primary" onclick="doSearchSubmit()">検索</button></div>';
   h+='<div class="searchkinds">'+SEARCH_KINDS.map(k=>
     '<button type="button" class="tagchip'+(searchKind===k[0]?' on':'')
     +'" onclick="setSearchKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>';
-  if(!q.trim()){
-    const hist=searchHistLoad();
-    if(hist.length){
-      h+='<div class="secttl" style="display:flex;align-items:center">検索履歴'
-        +'<button type="button" class="histdel" style="margin-left:auto" onclick="searchHistClear()">履歴を削除</button></div>';
-      h+=hist.map((x,i)=>'<button type="button" class="histrow" onclick="searchHistTap('+i+')">'
-        +'<span class="hq">'+esc(x.q)+'</span><span class="hk">'+esc(searchKindLabel(x.kind))+'</span></button>').join('');
-    }
+  /* v3.9.29: 履歴は入力欄と分離した入れ物に入れ、表示/非表示はその場で
+     切り替える。入力中に検索欄ごと差し替えるとIME合成（濁点等）が壊れる。 */
+  const hist=searchHistLoad();
+  if(hist.length){
+    h+='<div id="searchhist"'+(q.trim()?' style="display:none"':'')+'>'
+      +'<div class="secttl" style="display:flex;align-items:center">検索履歴'
+      +'<button type="button" class="histdel" style="margin-left:auto" onclick="searchHistClear()">履歴を削除</button></div>'
+      +hist.map((x,i)=>'<button type="button" class="histrow" onclick="searchHistTap('+i+')">'
+        +'<span class="hq">'+esc(x.q)+'</span><span class="hk">'+esc(searchKindLabel(x.kind))+'</span></button>').join('')
+      +'</div>';
   }
   wrap.innerHTML=h;
 }
@@ -5681,15 +5688,16 @@ function onSearchQueryInput(v){
   if(v.trim().length>=2) searchHistTimer=setTimeout(()=>{ searchHistSave(v); }, 1500);
   renderSearchHeadKeepFocus(v);
 }
+let searchComposing=false;
 function renderSearchHeadKeepFocus(v){
-  /* 履歴の表示/非表示だけ更新し、入力フォーカスは奪わない */
-  const head=$('searchhead'); if(!head) return;
-  const hadHist=!!head.querySelector('.histrow');
-  if((!v.trim())===hadHist) return;
-  const inp=$('searchq'); const pos=inp?inp.selectionStart:null;
-  renderSearchHead();
-  const inp2=$('searchq');
-  if(inp2){ inp2.focus(); if(pos!=null) try{ inp2.setSelectionRange(pos,pos); }catch(e){} }
+  /* v3.9.29 本人「入力欄で『ば』が打てない」: 旧実装は1文字目で履歴を
+     消すため検索欄ごと innerHTML 差し替え＋再フォーカスしており、IME合成
+     中の入力欄が消えて濁点（は＋゛→ば）の合成が壊れていた。履歴の
+     入れ物の表示だけをその場で切り替え、入力欄には触れない。
+     合成中は切り替え自体も compositionend まで遅らせる。 */
+  if(searchComposing) return;
+  const hist=$('searchhist'); if(!hist) return;
+  hist.style.display = v.trim() ? 'none' : '';
 }
 function doSearchSubmit(){
   const inp=$('searchq'); const q=((inp&&inp.value)||'').trim();
@@ -6148,7 +6156,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.28';
+const APP_VERSION='3.9.29';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
