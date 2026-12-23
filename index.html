@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.68">
+<meta name="app-version" content="3.9.69">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4398,7 +4398,13 @@ let searchMode='browse'; /* トップはこの画面（本人2026-12-23「この
 let searchProvider=null; /* {id,name,logo,mon:'flatrate'|'rentbuy'} */
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
-const LS_SEARCH_PROVIDERS='movie.searchproviders.v2'; /* v2: 日本で使えるものだけ */
+const LS_SEARCH_PROVIDERS='movie.searchproviders.v3'; /* v3: 有名どころだけ（旧キャッシュ破棄） */
+/* v3.9.69 本人「この辺のサブスク見たことないんだけどなんなの」:
+   JP表示優先度の上位に Filmzie・Dekkoo 等の無名サービスが混ざる
+   （実API確認）。日本で普通に使える有名なものだけ許可リストで絞る。
+   Netflix/Prime Video/Apple TV/Disney+/Hulu/U-NEXT/Amazon Video/
+   Apple TV Store/ABEMA/FOD/MUBI（実APIの provider_id で確認済み） */
+const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,10,2,1884,2683,11];
 const LS_NOWUP='movie.nowup.v2'; /* v3.9.61 件数拡大で旧キャッシュ破棄 */
 const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','アメリカ','en'],
   ['GB','イギリス','en'],['FR','フランス','fr'],['IT','イタリア','it'],
@@ -6190,6 +6196,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.69', d:'2026年12月23日', notes:[
+    '検索の配信サービスを、日本で普通に使える有名なものだけに絞った（見たことないサービスを並べない）',
+  ]},
   { v:'3.9.68', d:'2026年12月23日', notes:[
     '詳細の上部でジャンルが変なところで改行されていたのを、ジャンルは丸ごと次の行に出す形にした',
   ]},
@@ -6872,6 +6881,7 @@ async function loadSearchProviders(){
            サブスクは入れなくていい」）: JPの表示優先度が無いものは
            日本向けではないので入れない。全体優先度への代替はしない */
         if(!pr.display_priorities || typeof pr.display_priorities.JP!=='number') return;
+        if(SEARCH_PROVIDER_ALLOW.indexOf(pr.provider_id)<0) return; /* 有名どころだけ v3.9.69 */
         const pri=pr.display_priorities.JP;
         const cur=byId[pr.provider_id];
         if(!cur || pri<cur.pri)
@@ -7796,7 +7806,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.68';
+const APP_VERSION='3.9.69';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
