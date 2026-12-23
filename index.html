@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.67">
+<meta name="app-version" content="3.9.68">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -527,7 +527,7 @@ figure.work .ph{ position:relative; }
 #lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em; padding-right:40px; filter:none; text-shadow:none; }
 #lightbox .dttl .dyr{ color:var(--sub); font-weight:600; font-size:14px; white-space:nowrap; }
 #lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; overflow-wrap:anywhere; }
-#lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; overflow-wrap:anywhere; }
+#lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; white-space:pre-line; overflow-wrap:break-word; } /* v3.9.68 本人「ジャンルのところ変な改行になってるから、いっそのことジャンルごと改行していい」 */
 .dtop{ display:flex; gap:8px; margin-top:9px; align-items:flex-start; max-width:100%; } /* v3.9.4 本人「ポスターとキャストとかの間の余白がきもい。Filmarksと同じ間隔に詰める」 */
 .dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督/脚本/キャスト灰色行 */
 .dposter{ position:relative; width:136px; }
@@ -1559,8 +1559,8 @@ function detailMeta1(ctx, d){
   if(d && d.production_countries && d.production_countries.length)
     parts.push(d.production_countries.map(c=>c.name).join('・'));
   const genres=(d && d.genres && d.genres.length) ? d.genres.map(g=>g.name) : (ctx.genres||[]);
-  if(genres.length) parts.push(genres.join('・'));
-  return parts.join('／');
+  /* v3.9.68 本人「ジャンルごと改行していい」: ジャンルは丸ごと次の行 */
+  return parts.join('／')+(genres.length ? (parts.length?'\n':'')+genres.join('・') : '');
 }
 function detailPeopleHTML(ctx, d, showAll, castOnly){
   /* ルビ規則（本人2026-12-23「日本人はルビいらん。日本人の名前には
@@ -6190,6 +6190,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.68', d:'2026年12月23日', notes:[
+    '詳細の上部でジャンルが変なところで改行されていたのを、ジャンルは丸ごと次の行に出す形にした',
+  ]},
   { v:'3.9.67', d:'2026年12月23日', notes:[
     '詳細の「観る」欄で、配信サービスのアイコンの下の名前の文字を消してアイコンだけにした',
   ]},
@@ -7793,7 +7796,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.67';
+const APP_VERSION='3.9.68';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
