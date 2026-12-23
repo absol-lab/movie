@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.1">
+<meta name="app-version" content="3.8.2">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -182,7 +182,9 @@ figure.work select.selin{ max-width:100%; }
 .recsegrow .chiprow{ margin:0; }
 .recsegrow .moderow{ margin-left:0; margin-top:0; }
 .spherewrap{ position:relative; margin:8px -14px 0; background:#000; overflow:hidden;
-  height:calc(100dvh - 202px - env(safe-area-inset-bottom, 0px)); min-height:440px; }
+  height:calc(100dvh - 256px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height:320px; }
+/* 壁画面はスクロール不可で全部収める（本人2026-12-23「下の観た等のボタンが切れてる」「スクロール不可で」） */
+body:has(.spherewrap){ overflow:hidden; }
 .spherehead{ position:absolute; top:0; left:0; right:0; z-index:5; display:flex; align-items:flex-start; gap:10px; padding:14px 16px 4px; pointer-events:none; }
 .spherehead .spheretitle{ pointer-events:auto; }
 .sphereheadmain{ flex:1; min-width:0; }
@@ -1845,8 +1847,8 @@ function sphereRouletteEase(u){
 }
 function sphereRouletteQCap(u){
   /* 移動中は潜った中間の膨らみ、終盤で浮き上がってせり出す */
-  const t=Math.max(0,Math.min(1,(u-0.80)/0.20));
-  return 0.34+0.66*(t*t*(3-2*t));
+  const t=Math.max(0,Math.min(1,(u-0.85)/0.15));
+  return 0.15+0.85*(t*t*(3-2*t)); /* 回転中は奥に引っ込んで低く（本人2026-12-23） */
 }
 function sphereRoulettePathPoints(from, waypoints, target){
   const pts=[from].concat(waypoints||[]).concat([target]);
@@ -1956,7 +1958,7 @@ function sphereRouletteStep(dt){
   L.x=pt.x; L.y=pt.y; L.tx=pt.x; L.ty=pt.y;
   L.open=true; L.target=1;
   const cap=sphereRouletteQCap(u);
-  const tau=u>0.80?0.55:0.22;
+  const tau=u>0.85?0.55:0.22;
   L.q+=(cap-L.q)*(1-Math.exp(-dt/tau));
   SPH.snap.tx=0; SPH.snap.ty=0;
   SPH.snap.x+=(0-SPH.snap.x)*(1-Math.exp(-dt/0.05));
@@ -4265,6 +4267,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.2', d:'2026年12月23日', notes:[
+    '壁画面の下のボタンが切れていたのを直した。壁の高さを調整して、スクロールなしでボタンまで全部画面に収まるようになった',
+    'ルーレットの回転中、膨らみがもっと奥に引っ込んで低く転がるようになった。止まる直前に浮き上がってせり出す']},
   { v:'3.8.1', d:'2026年12月23日', notes:[
     '壁のルーレットをゆっくりにした。はちゃめちゃに動き回る経路はそのままに、重いものがゴロゴロ転がるような速度と慣性で、ゆっくり転がり出して勢いを保ち、長く減速して止まるようになった']},
   { v:'3.8.0', d:'2026年12月23日', notes:[
@@ -5119,7 +5124,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.1';
+const APP_VERSION='3.8.2';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
