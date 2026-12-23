@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.49">
+<meta name="app-version" content="3.9.50">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -256,6 +256,11 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .rpgenregrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:4px 0 2px; }
 .rpgenregrid .rpchip{ display:flex; align-items:center; justify-content:space-between; gap:4px; border-radius:10px; padding:8px 9px; }
 .rpgenregrid .gcount{ opacity:.6; font-size:.85em; font-weight:400; }
+.rpgenregrid .decarr{ flex:none; opacity:.65; font-size:1.05em; line-height:1;
+  transition:transform .18s ease; }
+.rpgenregrid .rpchip.open .decarr{ transform:rotate(90deg); }
+.rpyearfine{ grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px;
+  padding:2px 0 6px; }
 /* ---------- stars (display) ---------- */
 .stars{ display:flex; gap:4px; margin-top:4px; align-items:center; }
 .stars .st{ color:var(--acc); font-size:.9em; letter-spacing:1px; }
@@ -4242,15 +4247,31 @@ const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','ア�
   ['PL','ポーランド','pl'],['CZ','チェコ','cs'],['HU','ハンガリー','hu']];
 const searchFilter={ genre:'all', year:'all', country:'all' };
 let searchFilterOpen=null;
+let searchYearOpenDecade=null; /* 年ポップアップで開いている年代 */
 function searchFilterActive(){
   return searchFilter.genre!=='all' || searchFilter.year!=='all' || searchFilter.country!=='all';
 }
-function searchYearOptions(){
-  const out=[['all','すべて']];
+function searchYearDecades(){
+  const out=[];
   for(let d=2020;d>=1930;d-=10) out.push(['d'+d,d+'年代']);
   out.push(['pre','1920年代以前']);
+  return out;
+}
+function searchYearFine(decadeKey){
+  /* 年代の中の細かい年（新しい順）。1920年代以前は1929〜1900年 */
+  const out=[];
+  if(decadeKey==='pre'){
+    for(let y=1929;y>=1900;y--) out.push(['y'+y,y+'年']);
+    return out;
+  }
+  const d=parseInt(String(decadeKey).slice(1),10);
   const nowY=new Date().getFullYear();
-  for(let y=nowY;y>=1900;y--) out.push(['y'+y,y+'年']);
+  for(let y=Math.min(d+9,nowY);y>=d;y--) out.push(['y'+y,y+'年']);
+  return out;
+}
+function searchYearOptions(){
+  let out=[['all','すべて']].concat(searchYearDecades());
+  searchYearDecades().forEach(d=>{ out=out.concat(searchYearFine(d[0])); });
   return out;
 }
 function searchYearRange(v){
@@ -4328,13 +4349,52 @@ function searchFilterBarHTML(){
       +'<div class="rphead"><h3>'+title+'</h3>'
       +'<button type="button" class="rpdone" onclick="closeSearchFilter()">閉じる</button></div>'
       +'<div class="rpgenregrid">'
-      +opts.map(o=>'<button type="button" class="rpchip'+(searchFilter[key]===o[0]?' on':'')
-        +'" onclick="setSearchFilter(\''+key+'\',\''+o[0]+'\')"><span>'+esc(o[1])+'</span></button>').join('')
+      +(key==='year' ? searchYearPopupHTML()
+        : opts.map(o=>'<button type="button" class="rpchip'+(searchFilter[key]===o[0]?' on':'')
+          +'" onclick="setSearchFilter(\''+key+'\',\''+o[0]+'\')"><span>'+esc(o[1])+'</span></button>').join(''))
       +'</div></div></div>';
   }
   return h;
 }
-function openSearchFilter(key){ hideSearchHist(); searchFilterOpen=key; renderSearchHead(); }
+function searchYearPopupHTML(){
+  /* 年は年代ボタンだけ（本人2026-12-23「これみにくいからさ、20年代とかの
+     やつはそのままでボタンの中に矢印みたいなのつけて押すと細かいの
+     出るようにして」）: ボタンの中の矢印›を押すとその年代の細かい年が
+     下に出る。年代そのものは展開先の先頭「◯年代すべて」で選べる。 */
+  const cur=searchFilter.year;
+  let h='<button type="button" class="rpchip'+(cur==='all'?' on':'')
+    +'" onclick="setSearchFilter(\'year\',\'all\')"><span>すべて</span></button>';
+  searchYearDecades().forEach(d=>{
+    const open=searchYearOpenDecade===d[0];
+    const inDecade=cur===d[0] || searchYearFine(d[0]).some(y=>y[0]===cur);
+    h+='<button type="button" class="rpchip'+(inDecade?' on':'')+(open?' open':'')
+      +'" onclick="toggleSearchYearDecade(\''+d[0]+'\')"><span>'+esc(d[1])
+      +'</span><span class="decarr">›</span></button>';
+    if(open){
+      h+='<div class="rpyearfine">'
+        +'<button type="button" class="rpchip'+(cur===d[0]?' on':'')
+        +'" onclick="setSearchFilter(\'year\',\''+d[0]+'\')"><span>'+esc(d[1])+'すべて</span></button>'
+        +searchYearFine(d[0]).map(y=>'<button type="button" class="rpchip'+(cur===y[0]?' on':'')
+          +'" onclick="setSearchFilter(\'year\',\''+y[0]+'\')"><span>'+esc(y[1])+'</span></button>').join('')
+        +'</div>';
+    }
+  });
+  return h;
+}
+function toggleSearchYearDecade(k){
+  searchYearOpenDecade=(searchYearOpenDecade===k)?null:k;
+  renderSearchHead();
+}
+function openSearchFilter(key){
+  hideSearchHist(); searchFilterOpen=key;
+  if(key==='year'){
+    /* 今選んでいる年が属する年代を開いた状態で出す */
+    const cur=searchFilter.year;
+    searchYearOpenDecade=searchYearDecades().map(d=>d[0])
+      .find(k=>cur===k || searchYearFine(k).some(y=>y[0]===cur)) || null;
+  }
+  renderSearchHead();
+}
 function closeSearchFilter(){ hideSearchHist(); searchFilterOpen=null; renderSearchHead(); }
 function setSearchFilter(key,val){
   hideSearchHist();
@@ -5913,6 +5973,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.50', d:'2026年12月23日', notes:[
+    '年の選択を見やすくした。年代のボタンだけを並べて、ボタンの中の矢印を押すとその年代の細かい年が下に出る形にした。年代そのものは「◯年代すべて」で選べる',
+  ]},
   { v:'3.9.49', d:'2026年12月23日', notes:[
     '検索のトップをこの画面にした。ジャンル・年・国の箱の下に、サブスクのアイコンを横一列に並べて、はみ出た分は横スクロールで見られるようにした。アイコンは映画／ドラマ／アニメ／監督／キャストのボタンくらいの大きさで、文字はなし',
   ]},
@@ -7199,7 +7262,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.49';
+const APP_VERSION='3.9.50';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
