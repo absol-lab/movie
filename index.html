@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.66">
+<meta name="app-version" content="3.9.67">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -611,8 +611,6 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provlogo{ width:52px; text-align:center; text-decoration:none; color:inherit; display:block; }
 #lightbox .provlogo img{ width:44px; height:44px; max-width:none; max-height:none;
   border-radius:10px; object-fit:cover; display:block; margin:0 auto; border:1px solid var(--line); }
-.provlogo .pvn{ font-size:10.5px; font-weight:700; color:var(--tx); line-height:1.3; margin-top:4px; /* v3.9.17 本人「Huluとかの配信ロゴの下にサービス名の文字も入れる」: 名前は入っていたが9px薄色で見えなかった。読める大きさ・色に */
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .provnone{ color:var(--sub); font-size:13px; }
 .provsrc{ color:var(--sub); font-size:11px; margin-top:4px; line-height:1.45; }
 .doverview{ font-size:13.5px; line-height:1.75; overflow-wrap:anywhere; }
@@ -5368,8 +5366,8 @@ async function fillLbProv(tmdbId){
           /* ロゴを押したらそのサービスの作品ページへ。TMDb watch/providers の
              link（JustWatchの作品ページ）を使う。個別直リンクが取れない場合は
              JustWatchリンクで着地（捏造URLは作らない）。 */
-          const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'')
-            +'<div class="pvn">'+esc(pv.name)+'</div>';
+          /* v3.9.67 本人「ここサブスクの名前の文字いらない」: アイコンだけ（名前はaria-labelに残す） */
+          const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'');
           return e.link
             ? '<a class="provlogo" href="'+escA(e.link)+'" target="_blank" rel="noopener" aria-label="'+escA(pv.name)+'で観る">'+inner+'</a>'
             : '<div class="provlogo">'+inner+'</div>';
@@ -6192,6 +6190,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.67', d:'2026年12月23日', notes:[
+    '詳細の「観る」欄で、配信サービスのアイコンの下の名前の文字を消してアイコンだけにした',
+  ]},
   { v:'3.9.66', d:'2026年12月23日', notes:[
     '予告タブの画面からあらすじを消した（どうせ読めないため）。詳細を開けばあらすじは今まで通り読める',
   ]},
@@ -7792,7 +7793,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.66';
+const APP_VERSION='3.9.67';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
