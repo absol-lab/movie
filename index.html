@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.7">
+<meta name="app-version" content="3.8.8">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -228,6 +228,10 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .sphereactions .btn.primary{ background:rgba(255,255,255,.92); color:#111; border-color:transparent; }
 .sphereactions .btn{ flex:1; }
 .sphereactions .btn:disabled{ opacity:.55; }
+.spheregenrebar{ flex:none; display:flex; gap:6px; overflow-x:auto; padding:6px 2px 4px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.spheregenrebar::-webkit-scrollbar{ display:none; }
+.spheregenrebar .tagchip{ flex:none; white-space:nowrap; min-height:34px; padding:5px 12px; font-size:12.5px; }
+.spheregenrebar .gcount{ opacity:.65; font-size:.85em; margin-left:4px; }
 /* ---------- stars (display) ---------- */
 .stars{ display:flex; gap:4px; margin-top:4px; align-items:center; }
 .stars .st{ color:var(--acc); font-size:.9em; letter-spacing:1px; }
@@ -1299,7 +1303,7 @@ function lbLibToggle(){ if(LB && LB.libId){ const id=LB.libId; closeLightbox(); 
 function lbLibDelete(){ if(LB && LB.libId){ const id=LB.libId; onLibDelete(id); if(!filmById(id)) closeLightbox(); } }
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
-  const poster=ctx.poster ? enlargeUrl(ctx.poster) : null;
+  const poster=(ctx.poster && !ctx.adult) ? enlargeUrl(ctx.poster) : null; /* P級は露骨なポスターを出さない */
   let h='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
   if(ctx.titleOrig && ctx.titleOrig!==ctx.title) h+='<div class="dorig">'+esc(ctx.titleOrig)+'</div>';
   h+='<div class="dmeta1" id="dmeta1">'+esc(ctx.meta || detailMeta1(ctx,null))+'</div>';
@@ -1322,7 +1326,7 @@ function renderDetail(){
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
   $('lbbody').innerHTML=h;
   fillLbProv(ctx.tmdbId||null);
-  if(ctx.tmdbId){
+  if(ctx.tmdbId && !ctx.adult){
     const applyBest=path=>{
       if(!path || LB!==ctx) return;
       const img=document.querySelector('.dposter img');
@@ -1843,7 +1847,8 @@ function recSegHTML(){
     + '</div>' + (m==='card' ? modeBarHTML() : '') + '</div>';
 }
 function sphereHTML(){
-  return '<div class="spherewrap">'
+  return '<div class="spheregenrebar" id="spheregenrebar"></div>'
+    + '<div class="spherewrap">'
     + '<div class="spherehead"><div class="sphereheadmain">'
     + '<button type="button" class="spheretitle" id="spheretitle" onclick="sphereOpenCenter()"></button>'
     + '<div class="spheregenres" id="spheregenres"></div></div>'
@@ -1872,23 +1877,117 @@ function sphereRouletteQCap(u){
   const t=Math.max(0,Math.min(1,(u-0.85)/0.15));
   return 0.15+0.85*(t*t*(3-2*t)); /* 回転中は奥に引っ込んで低く（本人2026-12-23） */
 }
-function sphereRoulettePathPoints(from, waypoints, target){
-  const pts=[from].concat(waypoints||[]).concat([target]);
-  const ext=[pts[0]].concat(pts).concat([pts[pts.length-1]]);
-  const out=[];
-  for(let k=1;k<ext.length-2;k++){
-    const p0=ext[k-1], p1=ext[k], p2=ext[k+1], p3=ext[k+2];
-    const seg=Math.max(8,Math.round(Math.hypot(p2.x-p1.x,p2.y-p1.y)/14));
-    for(let i=0;i<seg;i++){
-      const t=i/seg, t2=t*t, t3=t2*t;
-      out.push({
-        x:0.5*((2*p1.x)+(-p0.x+p2.x)*t+(2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+(-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
-        y:0.5*((2*p1.y)+(-p0.y+p2.y)*t+(2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+(-p0.y+3*p1.y-3*p2.y+p3.y)*t3)
-      });
+/* 経路は円弧の連なり（本人2026-12-23「変なところで折り返しするのを
+   やめさせて。カクっと曲がらず滑らかに転がり続けて」）:
+   ランダムな経由点を直線で結ぶと経由点で折り返し・急転換になる。
+   代わりに半径90〜140pxの円弧をはちゃめちゃに繋ぎ（方向は連続、
+   曲率は半径で上限が決まる）、最後はDubins経路（円弧＋直線＋円弧）
+   で当選セルへ正確に着地する。画面外へ出る候補は捨てて引き直す。 */
+function sphereAngDiff(a,b){ let d=a-b; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return d; }
+function sphereMod2pi(a){ a%=2*Math.PI; if(a<0)a+=2*Math.PI; return a; }
+function sphereArcPts(px,py,th,sign,r,ang){
+  const pts=[]; const steps=Math.max(2,Math.ceil(r*ang/6));
+  let x=px,y=py,t=th;
+  for(let i=0;i<steps;i++){
+    const ds=r*ang/steps;
+    if(sign>0){ const cx=x+r*(-Math.sin(t)),cy=y+r*Math.cos(t); t+=ds/r; x=cx+r*Math.sin(t); y=cy-r*Math.cos(t); }
+    else{ const cx=x+r*Math.sin(t),cy=y-r*Math.cos(t); t-=ds/r; x=cx-r*Math.sin(t); y=cy+r*Math.cos(t); }
+    pts.push({x:x,y:y});
+  }
+  return { pts:pts, x:x, y:y, th:t };
+}
+function sphereDubinsWords(d,a,b){
+  const out=[]; const ca=Math.cos(a),cb=Math.cos(b),sa=Math.sin(a),sb=Math.sin(b),cab=Math.cos(a-b);
+  let p2,tmp;
+  p2=2+d*d-2*cab+2*d*(sa-sb);
+  if(p2>=0){ tmp=Math.atan2(cb-ca,d+sa-sb); out.push({word:'LSL',t:sphereMod2pi(-a+tmp),p:Math.sqrt(p2),q:sphereMod2pi(b-tmp)}); }
+  p2=2+d*d-2*cab+2*d*(sb-sa);
+  if(p2>=0){ tmp=Math.atan2(ca-cb,d-sa+sb); out.push({word:'RSR',t:sphereMod2pi(a-tmp),p:Math.sqrt(p2),q:sphereMod2pi(-b+tmp)}); }
+  p2=-2+d*d+2*cab+2*d*(sa+sb);
+  if(p2>=0){ const pp=Math.sqrt(p2); tmp=Math.atan2(-ca-cb,d+sa+sb)-Math.atan2(-2,pp); out.push({word:'LSR',t:sphereMod2pi(-a+tmp),p:pp,q:sphereMod2pi(-b+tmp)}); }
+  p2=d*d-2+2*cab-2*d*(sa+sb);
+  if(p2>=0){ const pp=Math.sqrt(p2); tmp=Math.atan2(ca+cb,d-sa-sb)-Math.atan2(2,pp); out.push({word:'RSL',t:sphereMod2pi(a-tmp),p:pp,q:sphereMod2pi(b-tmp)}); }
+  out.forEach(o=>{ o.len=o.t+o.p+o.q; });
+  out.sort((x,y)=>x.len-y.len);
+  return out;
+}
+function sphereDubinsPts(start,heading,target,endHeading,r){
+  const dx=target.x-start.x, dy=target.y-start.y, dist=Math.hypot(dx,dy), base=Math.atan2(dy,dx);
+  const words=sphereDubinsWords(dist/r,heading-base,endHeading-base);
+  if(!words.length) return null;
+  const wd=words[0], pts=[];
+  let px=start.x, py=start.y, th=heading;
+  const segs=[[wd.word[0],wd.t*r],[wd.word[1],wd.p*r],[wd.word[2],wd.q*r]];
+  for(const seg of segs){
+    const type=seg[0], len=seg[1];
+    if(len<0.01) continue;
+    if(type==='S'){
+      const steps=Math.ceil(len/6);
+      for(let i=0;i<steps;i++){ px+=Math.cos(th)*len/steps; py+=Math.sin(th)*len/steps; pts.push({x:px,y:py}); }
+    } else {
+      const a=sphereArcPts(px,py,th,type==='L'?1:-1,r,len/r);
+      a.pts.forEach(q=>pts.push(q)); px=a.x; py=a.y; th=a.th;
     }
   }
-  out.push({x:target.x,y:target.y});
-  return out;
+  return pts;
+}
+function sphereRoulettePathOnce(from,target,w,h,rand){
+  const inside=(p,m)=>p.x>=m&&p.x<=w-m&&p.y>=64&&p.y<=h-64;
+  let px=from.x, py=from.y, th=rand()*Math.PI*2;
+  const pts=[{x:px,y:py}];
+  const arcs=7+Math.floor(rand()*3);
+  for(let k=0;k<arcs;k++){
+    let done=false;
+    for(let tries=0;tries<24&&!done;tries++){
+      const sign=rand()<0.5?1:-1;
+      const r=90+rand()*50, ang=0.9+rand()*0.8;
+      const a=sphereArcPts(px,py,th,sign,r,ang);
+      if(a.pts.every(q=>inside(q,30))){ a.pts.forEach(q=>pts.push(q)); px=a.x; py=a.y; th=a.th; done=true; }
+    }
+    if(!done){
+      const toC=Math.atan2(h/2-py,w/2-px);
+      const sign=sphereAngDiff(toC,th)>=0?1:-1;
+      const a=sphereArcPts(px,py,th,sign,80,0.7);
+      a.pts.forEach(q=>pts.push(q)); px=a.x; py=a.y; th=a.th;
+    }
+  }
+  let best=null;
+  for(const r of [105,85,130,70]){
+    for(const off of [0,0.6,-0.6,1.2,-1.2]){
+      const eh=Math.atan2(target.y-py,target.x-px)+off;
+      const dp=sphereDubinsPts({x:px,y:py},th,target,eh,r);
+      if(!dp) continue;
+      const oob=dp.filter(q=>!inside(q,16)).length;
+      if(!best||oob<best.oob) best={dp:dp,oob:oob};
+      if(oob===0) break;
+    }
+    if(best&&best.oob===0) break;
+  }
+  if(best) best.dp.forEach(q=>pts.push(q));
+  /* 角を軽く丸める（方向の連続性は保ったまま曲率の跳びだけ均す） */
+  let p=pts;
+  for(let iter=0;iter<2;iter++){
+    const out=[p[0]];
+    for(let i=0;i<p.length-1;i++){
+      const a=p[i], b=p[i+1];
+      out.push({x:a.x*0.75+b.x*0.25,y:a.y*0.75+b.y*0.25});
+      out.push({x:a.x*0.25+b.x*0.75,y:a.y*0.25+b.y*0.75});
+    }
+    out.push(p[p.length-1]); p=out;
+  }
+  p[0]={x:from.x,y:from.y}; p[p.length-1]={x:target.x,y:target.y};
+  return p;
+}
+function sphereRoulettePathPoints(from,target,w,h,rand){
+  rand=rand||Math.random; w=w||390; h=h||620;
+  let best=null, bestOob=1e9;
+  for(let att=0;att<40;att++){
+    const cand=sphereRoulettePathOnce(from,target,w,h,rand);
+    const oob=cand.filter(q=>q.x<24||q.x>w-24||q.y<72||q.y>h-72).length;
+    if(oob<bestOob){ bestOob=oob; best=cand; }
+    if(oob===0) break;
+  }
+  return best;
 }
 function sphereRoulettePointAt(points,u){
   if(!points.length) return {x:0,y:0};
@@ -1946,20 +2045,7 @@ function sphereRouletteSpin(){
   } else {
     target={x:56+Math.random()*Math.max(1,w-112), y:120+Math.random()*Math.max(1,h-240)};
   }
-  /* はちゃめちゃな経由点: 壁のあちこちを跳ね回ってから当選へ */
-  const waypoints=[];
-  const hops=6+Math.floor(Math.random()*3);
-  let px=from.x, py=from.y;
-  for(let k=0;k<hops;k++){
-    let x=px, y=py;
-    for(let tries=0;tries<12;tries++){
-      x=44+Math.random()*Math.max(1,w-88);
-      y=104+Math.random()*Math.max(1,h-208);
-      if(Math.hypot(x-px,y-py)>Math.min(w,h)*0.55) break;
-    }
-    waypoints.push({x:x,y:y}); px=x; py=y;
-  }
-  const points=sphereRoulettePathPoints(from,waypoints,{x:target.cx||target.x,y:target.cy||target.y});
+  const points=sphereRoulettePathPoints(from,{x:target.cx||target.x,y:target.cy||target.y},w,h);
   SPH.roulette={ active:true, done:false, t:0, dur:8.5+Math.random()*2.0,
     points:points, targetIdx:targetIdx,
     target:{x:target.cx||target.x,y:target.cy||target.y} };
@@ -1996,20 +2082,81 @@ function sphereRouletteStep(dt){
   }
   return true;
 }
-const SPH={ items:[], raf:0, dragging:false,
+const SPH={ items:[], allItems:[], genre:'all', raf:0, dragging:false,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
   layout:null, atlasCanvas:null, atlasReset:true, atlasDirtyQ:[],
   hiIdx:-1, hiLoading:-1, lastDrawMs:0, drawTimer:0,
   roulette:{ active:false, done:false, t:0, dur:0, points:[], targetIdx:-1, target:null } };
+/* 壁ジャンル切替（本人2026-12-23「壁の内容をジャンルで切り替えられる
+   ように」「TMDb映画ジャンル19種全部＋B級別枠」「B級にZ級入れちゃ
+   ダメ。低予算でも作品として成立してるカルト寄りだけ」「Z級はZ級で
+   作って。P級はポルノ映画」）:
+   すべて＋19ジャンル＋B級／Z級／P級。B級は投票数が少なく評価が高い
+   カルト寄り（投票150〜3000・平均6.8以上、または専用取得分）、
+   Z級は極端に低評価（投票150以上・平均4.5以下、または専用取得分）、
+   P級はTMDbの成人向けフラグ（adult）。P級は露骨なポスターを出さず
+   色の板で表示する。判定は実データのみで、無いものは入れない。 */
+const SPH_GENRES=[
+  ['all','すべて'],
+  ['アクション','アクション'],['アドベンチャー','アドベンチャー'],
+  ['アニメーション','アニメーション'],['コメディ','コメディ'],
+  ['犯罪','犯罪'],['ドキュメンタリー','ドキュメンタリー'],
+  ['ドラマ','ドラマ'],['ファミリー','ファミリー'],
+  ['ファンタジー','ファンタジー'],['歴史','歴史'],['ホラー','ホラー'],
+  ['音楽','音楽'],['ミステリー','ミステリー'],['恋愛','恋愛'],
+  ['SF','SF'],['テレビ映画','テレビ映画'],['スリラー','スリラー'],
+  ['戦争','戦争'],['西部劇','西部劇'],
+  ['B級','B級'],['Z級','Z級'],['P級','P級']];
+const SPH_GENRE_ALIAS={ 'アニメーション':['アニメーション','アニメ'], '恋愛':['恋愛','ロマンス'] };
+function sphereItemInGenre(it,key){
+  if(!key || key==='all') return true;
+  if(key==='B級') return !!(it.bgrade || (it.vc>=150 && it.vc<=3000 && it.va>=6.8));
+  if(key==='Z級') return !!(it.zgrade || (it.vc>=150 && it.va>0 && it.va<=4.5));
+  if(key==='P級') return it.adult===true;
+  const names=SPH_GENRE_ALIAS[key]||[key];
+  return (it.genres||[]).some(g=>names.indexOf(g)>=0);
+}
+function sphereGenreCounts(){
+  const counts={};
+  SPH_GENRES.forEach(g=>{ counts[g[0]]=0; });
+  (SPH.allItems||[]).forEach(it=>{
+    SPH_GENRES.forEach(g=>{ if(sphereItemInGenre(it,g[0])) counts[g[0]]++; });
+  });
+  return counts;
+}
+function sphereApplyGenre(){
+  const key=SPH.genre||'all';
+  const filtered=(SPH.allItems||[]).filter(it=>sphereItemInGenre(it,key));
+  SPH.items=filtered.length ? filtered : (SPH.allItems||[]).slice();
+  sphereBuildPoints();
+  SPH.items.forEach(it=>sphereImg(it));
+}
+function sphereGenreBar(){
+  const bar=$('spheregenrebar'); if(!bar) return;
+  const counts=sphereGenreCounts();
+  bar.innerHTML=SPH_GENRES.map(g=>
+    '<button type="button" class="tagchip'+((SPH.genre||'all')===g[0]?' on':'')
+    +'" onclick="setWallGenre(\''+g[0]+'\')">'+esc(g[1])
+    +'<span class="gcount">'+(counts[g[0]]||0)+'</span></button>').join('');
+}
+function setWallGenre(key){
+  if(!SPH_GENRES.some(g=>g[0]===key)) return;
+  sphereRouletteCancel();
+  SPH.genre=key;
+  if(typeof UI!=='undefined'){ UI.wallGenre=key; saveUI(); }
+  sphereApplyGenre();
+  SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
+  sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+}
 function sphereCatalogItems(){
   const r=computeRecommendations();
   return r.picks.map(p=>({ key:p.film.key, tmdbId:p.film.tmdbId||null, title:p.film.title,
     titleOrig:p.film.titleOrig||'', year:p.film.year||null, director:p.film.director||'',
     genres:p.film.genres||[], poster:p.film.poster||null, score:p.score }));
 }
-function sphereBuildPoints(){ SPH.layout=null; SPH.center=-1; SPH.centerCand=-1; SPH.atlasReset=true; }
+function sphereBuildPoints(){ SPH.layout=null; SPH.center=-1; SPH.centerCand=-1; SPH.atlasReset=true; SPH.atlasDirtyQ=[]; SPH.hiIdx=-1; SPH.hiLoading=-1; }
 /* v3.7.2 壁ビュー（GPT協議4回目＋本人「飛び出しもっとゆっくり」）:
    球体でも独立カードの山積みでもなく、中心の四角いポスターが手前に
    せり出し、その周りが圧縮される膜レンズ。拡大中心は格子交点ではなく
@@ -2155,15 +2302,16 @@ function sphereCellItemIndex(L,i,j){
   return L.cellItem[cj*L.cols+ci];
 }
 function sphereBuild(){
-  SPH.items=sphereCatalogItems();
+  SPH.allItems=sphereCatalogItems();
+  SPH.genre=(typeof UI!=='undefined' && SPH_GENRES.some(g=>g[0]===UI.wallGenre)) ? UI.wallGenre : 'all';
   SPH.builtRev=dataRev;
-  sphereBuildPoints();
-  SPH.items.forEach(it=>{
+  sphereApplyGenre();
+  SPH.allItems.forEach(it=>{
     const best=it.tmdbId ? bestPosterUrl(it.tmdbId,'movie','w185') : null;
     if(best) it.poster=best;
   });
   SPH.items.forEach(it=>sphereImg(it)); /* 全作品のポスターを順に読み込む（欠けセルを作らない） */
-  SPH.items.filter(it=>!it.poster).slice(0,200).forEach(it=>{
+  SPH.allItems.filter(it=>!it.poster && !it.adult).slice(0,200).forEach(it=>{
     if(!it.tmdbId) return;
     fetchBestPoster(it.tmdbId,'movie').then(path=>{
       if(!path) return;
@@ -2178,39 +2326,84 @@ async function sphereFetchTmdb(){
   const favs=DB.films.filter(f=>f.status==='watched' && typeof f.rating==='number' && f.rating>=4 && tmdbIdForFilm(f))
     .sort((a,b)=>b.rating-a.rating).slice(0,6);
   const rev=dataRev;
-  const paths=[];
+  /* tag: bgrade=B級専用取得 / zgrade=Z級専用取得 / adult=P級専用取得 */
+  const reqs=[];
   favs.forEach(f=>{ const id=tmdbIdForFilm(f);
-    paths.push('/movie/'+id+'/similar?language=ja-JP&page=1');
-    paths.push('/movie/'+id+'/recommendations?language=ja-JP&page=1');
+    reqs.push({url:'/movie/'+id+'/similar?language=ja-JP&page=1'});
+    reqs.push({url:'/movie/'+id+'/recommendations?language=ja-JP&page=1'});
   });
-  /* 密度確保: 人気作・高評価作で球面を隙間なく埋める（500〜1000枚表示域） */
-  for(let pg=1;pg<=14;pg++)
-    paths.push('/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=200&page='+pg);
-  for(let pg=1;pg<=6;pg++)
-    paths.push('/discover/movie?language=ja-JP&sort_by=vote_average.desc&vote_count.gte=1500&page='+pg);
+  /* 密度確保: 人気作・高評価作で壁を隙間なく埋める */
+  for(let pg=1;pg<=8;pg++)
+    reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=200&page='+pg});
+  for(let pg=1;pg<=4;pg++)
+    reqs.push({url:'/discover/movie?language=ja-JP&sort_by=vote_average.desc&vote_count.gte=1500&page='+pg});
+  /* ジャンル19種全部が壁で切り替えられるよう、各ジャンル分も取る */
+  Object.keys(TMDB_GENRES).forEach(gid=>{
+    reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=100&with_genres='+gid+'&page=1'});
+  });
+  /* B級: 低予算でも作品として成立してるカルト寄り。投票が少なく評価が高いものだけ（Z級は入れない） */
+  for(let pg=1;pg<=3;pg++)
+    reqs.push({tag:'bgrade',url:'/discover/movie?language=ja-JP&sort_by=vote_average.desc&vote_count.gte=150&vote_count.lte=3000&vote_average.gte=6.8&with_genres=27|53|878|14|9648|80&page='+pg});
+  /* Z級: 極端に低評価の珍品 */
+  for(let pg=1;pg<=3;pg++)
+    reqs.push({tag:'zgrade',url:'/discover/movie?language=ja-JP&sort_by=vote_average.asc&vote_count.gte=200&vote_average.lte=4.5&page='+pg});
+  /* P級: 成人向けフラグ。露骨なポスターは表示しない（posterを持たせない） */
+  for(let pg=1;pg<=2;pg++)
+    reqs.push({tag:'adult',url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&include_adult=true&page='+pg});
   let settled;
-  try{ settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p))); }catch(e){ return; }
+  try{ settled=await Promise.allSettled(reqs.map(r=>tmdbFetch(r.url))); }catch(e){ return; }
   if(rev!==dataRev) return;
   const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
-  const inSphere=new Set(SPH.items.map(it=>it.tmdbId).filter(Boolean));
+  const byId=new Map();
+  (SPH.allItems||[]).forEach(it=>{ if(it.tmdbId) byId.set(it.tmdbId,it); });
   const cand=[];
-  settled.forEach(r=>{
+  settled.forEach((r,ri)=>{
     if(r.status!=='fulfilled') return;
+    const tag=reqs[ri].tag;
     (r.value.results||[]).forEach(m=>{
-      if(!m || !m.id || !m.poster_path || inLib.has(m.id) || inSphere.has(m.id)) return;
-      inSphere.add(m.id);
-      cand.push({ key:null, tmdbId:m.id, title:m.title||m.original_title||'',
-        titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
-        director:'', genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
-        poster:'https://image.tmdb.org/t/p/w185'+m.poster_path,
-        score:null, pop:m.popularity||0, vc:m.vote_count||0 });
+      if(!m || !m.id || inLib.has(m.id)) return;
+      const isAdult=!!(m.adult || tag==='adult');
+      if(!isAdult && !m.poster_path) return;
+      let it=byId.get(m.id);
+      if(!it){
+        it={ key:null, tmdbId:m.id, title:m.title||m.original_title||'',
+          titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+          director:'', genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
+          poster:isAdult?null:'https://image.tmdb.org/t/p/w185'+m.poster_path,
+          score:null, pop:m.popularity||0, vc:m.vote_count||0, va:m.vote_average||0,
+          adult:isAdult, bgrade:false, zgrade:false };
+        byId.set(m.id,it); cand.push(it);
+      }
+      if(tag==='bgrade' && it.va>=6.8) it.bgrade=true;
+      if(tag==='zgrade' && it.va>0 && it.va<=4.5) it.zgrade=true;
+      if(isAdult){ it.adult=true; it.poster=null; it._img=null; it._imgState='err'; }
+      if(!it.vc && m.vote_count) it.vc=m.vote_count;
+      if(!it.va && m.vote_average) it.va=m.vote_average;
     });
   });
-  if(!cand.length) return;
+  if(!cand.length){ sphereGenreBar(); return; }
   cand.sort((a,b)=>((b.pop*Math.log10(b.vc+10))-(a.pop*Math.log10(a.vc+10))));
-  SPH.items=SPH.items.concat(cand.slice(0, Math.max(0, 1000-SPH.items.length)));
-  sphereBuildPoints();
-  SPH.items.forEach(it=>sphereImg(it));
+  /* 上限1000枚の中で、B級/Z級/P級と各ジャンルが消えないよう優先枠を取る */
+  const cap=Math.max(0,1000-(SPH.allItems||[]).length);
+  const chosen=[], chosenSet=new Set();
+  const take=(list,n)=>{
+    let c=0;
+    for(const it of list){
+      if(c>=n || chosen.length>=cap) break;
+      if(chosenSet.has(it)) continue;
+      chosenSet.add(it); chosen.push(it); c++;
+    }
+  };
+  take(cand.filter(it=>it.bgrade),110);
+  take(cand.filter(it=>it.zgrade),110);
+  take(cand.filter(it=>it.adult),90);
+  SPH_GENRES.slice(1,20).forEach(g=>{
+    take(cand.filter(it=>sphereItemInGenre(it,g[0])),35);
+  });
+  take(cand,cap);
+  SPH.allItems=(SPH.allItems||[]).concat(chosen);
+  sphereApplyGenre();
+  sphereGenreBar();
   sphereDrawSoon();
 }
 function sphereCellAtPoint(L,fx,fy){
@@ -2730,7 +2923,7 @@ function sphereOpenCenter(){
   if(it.key){ openCatalogDetail(it.key); return; }
   openFilmDetail({ kind:'sphere', tmdbId:it.tmdbId||null, title:it.title,
     titleOrig:it.titleOrig||'', year:it.year||null, director:it.director||'',
-    genres:it.genres||[], poster:it.poster||null, score:(typeof it.score==='number')?it.score:null });
+    genres:it.genres||[], poster:it.adult?null:(it.poster||null), adult:!!it.adult, score:(typeof it.score==='number')?it.score:null });
 }
 async function sphereAdd(status){
   const it=sphereCenterItem(); if(!it || SPH.adding) return;
@@ -2833,6 +3026,7 @@ function sphereMount(){
       sphereStart();
     });
   }
+  sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
   sphereRouletteButton();
@@ -2840,6 +3034,7 @@ function sphereMount(){
 function sphereResume(){
   if(recViewMode()!=='sphere') return;
   if(SPH.builtRev!==dataRev || SPH.pending || !$('spherecv')){ delete renderedRev.rec; renderRec(); return; }
+  sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
 }
@@ -4267,9 +4462,9 @@ function renderCast(){
 
 /* ================= UI settings (device-local only, never synced) ================= */
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', win95:true, wtheme:'1' };
+const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', win95:true, wtheme:'1' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -4294,6 +4489,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.8', d:'2026年12月23日', notes:[
+    '壁ルーレットの経路を直した。変なところで折り返したりカクっと曲がったりせず、円弧を繋いで滑らかに転がり続けて、減速して止まるようになった。はちゃめちゃさとゴロゴロした重さ、奥に引っ込んだ低さはそのまま',
+    '壁の内容をジャンルで切り替えられるようになった。すべて＋映画ジャンル19種（アクション／アドベンチャー／アニメーション／コメディ／犯罪／ドキュメンタリー／ドラマ／ファミリー／ファンタジー／歴史／ホラー／音楽／ミステリー／恋愛／SF／テレビ映画／スリラー／戦争／西部劇）＋B級／Z級／P級の別枠。ルーレットも選んだジャンルの中から選ぶ。B級は投票が少なく評価が高いカルト寄り、Z級は極端に低評価の珍品、P級は成人向け（ポスターは出さず色の板で表示）']},
   { v:'3.8.7', d:'2026年12月23日', notes:[
     '下部タブの下に余白が残っていた問題を根本から直した。画面の骨組みを図鑑・33RPMと同じ形に戻し、下部タブは画面最下部に密着して余白がなくなり、壁はそのすぐ上まで広がる']},
   { v:'3.8.6', d:'2026年12月23日', notes:[
@@ -5159,7 +5357,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.7';
+const APP_VERSION='3.8.8';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
