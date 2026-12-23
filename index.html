@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.79">
+<meta name="app-version" content="3.9.80">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4628,13 +4628,25 @@ let searchMode='browse'; /* トップはこの画面（本人2026-12-23「この
 let searchProvider=null; /* {id,name,logo,mon:'flatrate'|'rentbuy'} */
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
-const LS_SEARCH_PROVIDERS='movie.searchproviders.v3'; /* v3: 有名どころだけ（旧キャッシュ破棄） */
+const LS_SEARCH_PROVIDERS='movie.searchproviders.v4'; /* v4: 並び順＋TVer（旧キャッシュ破棄） */
 /* v3.9.69 本人「この辺のサブスク見たことないんだけどなんなの」:
    JP表示優先度の上位に Filmzie・Dekkoo 等の無名サービスが混ざる
    （実API確認）。日本で普通に使える有名なものだけ許可リストで絞る。
    Netflix/Prime Video/Apple TV/Disney+/Hulu/U-NEXT/Amazon Video/
    Apple TV Store/ABEMA/FOD/MUBI（実APIの provider_id で確認済み） */
 const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,10,2,1884,2683,11];
+/* v3.9.80 本人「サブスクのアイコンの並び順を変えてほしい。アマプラ、
+   unext、netflix、disney plus、apple tv hulu、残り適当に」「tverとかもないね」:
+   並びはこの順（9アマプラ/84U-NEXT/8Netflix/337Disney+/350Apple TV/15Hulu、
+   残りは10Amazon Video/2Apple TV Store/1884ABEMA/2683FOD/11MUBI/TVer）。
+   TVerはTMDbの配信データに無い（実APIでJP・全体とも不在を確認）ので
+   一覧検索はできず、アイコンを押すとTVerを開く形で入れる。 */
+const SEARCH_PROVIDER_ORDER=[9,84,8,337,350,15,10,2,1884,2683,11,-1];
+const TVER_PROVIDER={ id:-1, name:'TVer', logo:'https://www.google.com/s2/favicons?domain=tver.jp&sz=128', pri:999 };
+function sortSearchProviders(list){
+  const rank=id=>{ const i=SEARCH_PROVIDER_ORDER.indexOf(id); return i<0?999:i; };
+  return (list||[]).slice().sort((a,b)=>rank(a.id)-rank(b.id) || (a.pri||0)-(b.pri||0));
+}
 const LS_NOWUP='movie.nowup.v2'; /* v3.9.61 件数拡大で旧キャッシュ破棄 */
 const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','アメリカ','en'],
   ['GB','イギリス','en'],['FR','フランス','fr'],['IT','イタリア','it'],
@@ -5534,6 +5546,13 @@ function provBaseNames(list){
     else { plain[n]=true; delete ads[n]; if(p.logo_path) logos[n]=p.logo_path; }
     if(!logos[n] && p.logo_path) logos[n]=p.logo_path;
   }
+  /* v3.9.80 詳細の観る欄も検索と同じ並び（アマプラ→U-NEXT→Netflix→
+     Disney+→Apple TV→Hulu→残り） */
+  const nameOrder=['Amazon Prime Video','U-NEXT','Netflix','Disney Plus','Apple TV','Hulu'];
+  order.sort((a,b)=>{
+    const ia=nameOrder.indexOf(a), ib=nameOrder.indexOf(b);
+    return (ia<0?99:ia)-(ib<0?99:ib);
+  });
   return order.map(n=>({ name: ads[n] ? n+'（広告付き）' : n, logo: logos[n]||null }));
 }
 function provNames(list){
@@ -6442,6 +6461,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.80', d:'2026年12月24日', notes:[
+    'サブスクのアイコンの並び順をアマプラ、U-NEXT、Netflix、Disney+、Apple TV、Huluの順にした。TVerも入れた（TVerは配信データに無いので、押すとTVerを開く形）',
+  ]},
   { v:'3.9.79', d:'2026年12月24日', notes:[
     'ヘッダーを点検して、版表示を読みやすくした。今までは保存時刻と重なって読めなかったので、ヘッダーの並びの中に入れて大きくした。開いた時に新しい版を確認して、あれば1回だけ読み直す形にした',
   ]},
@@ -7125,6 +7147,7 @@ function setSearchSvcTab(t){
 }
 function openSearchProvider(id){
   const pr=searchProviders.find(x=>x.id===id); if(!pr) return;
+  if(pr.id===-1){ window.open('https://tver.jp/','_blank','noopener'); return; } /* TVerはTMDbに配信データが無いので開く形 v3.9.80 */
   searchProvider={ id:pr.id, name:pr.name, logo:pr.logo, mon:searchSvcTab };
   if(['movie','drama','anime'].indexOf(searchKind)<0) searchKind='movie';
   searchMode='browse'; searchFilterOpen=null;
@@ -7143,7 +7166,7 @@ async function loadSearchProviders(){
   try{
     const c=JSON.parse(storeGet(LS_SEARCH_PROVIDERS)||'null');
     if(c && (Date.now()-c.at)<7*24*3600*1000 && Array.isArray(c.list) && c.list.length){
-      searchProviders=c.list;
+      searchProviders=sortSearchProviders(c.list.some(x=>x.id===-1)?c.list:c.list.concat([TVER_PROVIDER]));
       if(searchMode==='browse' && currentView==='search') renderSearchHead();
       return;
     }
@@ -7169,8 +7192,7 @@ async function loadSearchProviders(){
           byId[pr.provider_id]={ id:pr.provider_id, name:pr.provider_name||'', logo:pr.logo_path, pri:pri };
       });
     });
-    const list=Object.keys(byId).map(k=>byId[k])
-      .sort((a,b)=>a.pri-b.pri || a.name.localeCompare(b.name)).slice(0,24);
+    const list=sortSearchProviders(Object.keys(byId).map(k=>byId[k]).concat([TVER_PROVIDER]));
     if(list.length){
       searchProviders=list;
       try{ storeSet(LS_SEARCH_PROVIDERS, JSON.stringify({ at:Date.now(), list:list })); }catch(e){}
@@ -7206,7 +7228,7 @@ function searchSvcRowHTML(){
     h+='<div class="svcrow">'+searchProviders.map(pr=>
       '<button type="button" class="svcbtn'+(searchProvider&&searchProvider.id===pr.id?' on':'')
       +'" aria-label="'+escA(pr.name)+'で検索" onclick="openSearchProvider('+pr.id+')">'
-      +'<img src="https://image.tmdb.org/t/p/w92'+escA(pr.logo)+'" alt="" loading="lazy">'
+      +'<img src="'+(pr.logo.indexOf('http')===0?escA(pr.logo):'https://image.tmdb.org/t/p/w92'+escA(pr.logo))+'" alt="" loading="lazy">'
       +'</button>').join('')+'</div>';
   } else {
     h+='<div class="note">読み込み中…</div>';
@@ -8218,7 +8240,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.79';
+const APP_VERSION='3.9.80';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
