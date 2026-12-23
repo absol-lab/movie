@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.43">
+<meta name="app-version" content="3.9.44">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -606,7 +606,15 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .searchfilters::-webkit-scrollbar{ display:none; }
 .searchfilters .tagchip{ flex:none; white-space:nowrap; min-height:30px; padding:3px 10px; font-size:12px; line-height:1.3; letter-spacing:.06em; justify-content:center; }
 /* v3.9.31 本人「履歴デカすぎ」: 見出し帯と行を全体の寸法感（切替12.5px・シート13.5px）に合わせてコンパクトに */
-#searchhist .secttl{ font-size:12.5px; line-height:1.3; margin:6px 0 0; padding:2px 8px; letter-spacing:.06em; }
+/* v3.9.44 本人「でてるけど。意味わかってる？」: 履歴は画面の流れの中に
+   常駐させない。検索タブを押した時だけ検索ヘッドの下に重ねて出し、
+   スクロール・入力・外側タップ等の他の操作で消える一時表示にする。 */
+#searchhead{ position:relative; }
+#searchhist{ position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:40;
+  background:var(--panel); border:1px solid var(--line); border-radius:12px;
+  padding:0 8px 4px; box-shadow:0 12px 32px rgba(0,0,0,.45);
+  max-height:60dvh; overflow-y:auto; }
+#searchhist .secttl{ font-size:12.5px; line-height:1.3; margin:0; padding:2px 8px; letter-spacing:.06em; }
 .histrow{ display:flex; align-items:center; gap:8px; width:100%; text-align:left;
   padding:6px 4px; background:none; border:none; border-bottom:1px solid var(--line2);
   font:inherit; font-size:13.5px; line-height:1.3; color:var(--tx); cursor:pointer; }
@@ -4433,15 +4441,17 @@ function searchFilterBarHTML(){
   }
   return h;
 }
-function openSearchFilter(key){ searchFilterOpen=key; renderSearchHead(); }
-function closeSearchFilter(){ searchFilterOpen=null; renderSearchHead(); }
+function openSearchFilter(key){ hideSearchHist(); searchFilterOpen=key; renderSearchHead(); }
+function closeSearchFilter(){ hideSearchHist(); searchFilterOpen=null; renderSearchHead(); }
 function setSearchFilter(key,val){
+  hideSearchHist();
   if(!Object.prototype.hasOwnProperty.call(searchFilter,key)) return;
   searchFilter[key]=val; searchFilterOpen=null;
   renderSearchHead();
   applySearchFilterState();
 }
 function clearSearchFilter(){
+  hideSearchHist();
   searchFilter.genre='all'; searchFilter.year='all'; searchFilter.country='all';
   searchFilterOpen=null;
   renderSearchHead();
@@ -5963,6 +5973,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.44', d:'2026年12月23日', notes:[
+    '検索履歴が出っぱなしになっていたのを直した。履歴は画面の中に常駐させず、検索タブを押した時だけ重ねて表示し、スクロール・入力・種類や絞り込みの操作・外側をタップしたら消える。開いた時・他の画面から戻った時・結果が出ている時は表示しない',
+  ]},
   { v:'3.9.43', d:'2026年12月23日', notes:[
     'キャストのカードを押すと、その人の出演作が全部出るようにした。登録した映画と代表作だけだった中身を、出演作全部（公開日順／評価高い順の切り替え付き）にした。詳細を開いた時に検索欄や履歴が上に残って一覧に戻ったように見えていたのも直した',
     '検索履歴が出っぱなしになっていたのを直した。履歴は検索タブを押した時の一回だけ表示し、種類を切り替えたり描き直したりしても復活しない',
@@ -6430,10 +6443,37 @@ const SEARCH_KINDS=[['movie','映画'],['drama','ドラマ'],['anime','アニメ
 let searchKind='movie';
 let tvQuery='', tvResults=[], tvMsg='', tvSeq=0, tvTimer=null;
 const LS_SEARCH_HIST='movie.searchhistory.v1';
-/* v3.9.35 本人「検索履歴は検索タブを押した時だけ表示する」:
-   タブ押下でだけ armed になり、入力・検索実行・履歴タップ・他画面へ
-   移ると解除。入力を消しても再表示しない。 */
-let searchHistArmed=false;
+/* v3.9.44 本人「検索履歴は検索タブを押した時だけ表示する」
+   「でてるけど。意味わかってる？」:
+   旧方式は表示した履歴のDOMが画面の流れの中に残り続け、消す操作が
+   無かったため出っぱなしになった。今は表示状態を searchHistVisible
+   一つで持ち、検索タブ押下の時だけ true になる。スクロール・入力・
+   検索実行・履歴タップ・種類/絞り込み操作・外側タップ・他画面移動・
+   詳細表示で hideSearchHist() が状態とDOMの両方を消す。開いた時・
+   戻った時・結果表示中は出ない。入力を消しても再表示しない。 */
+let searchHistVisible=false;
+let searchHistShownAt=0;
+function hideSearchHist(){
+  if(!searchHistVisible) return;
+  searchHistVisible=false;
+  const el=$('searchhist'); if(el) el.remove();
+}
+/* 他の操作で消す: 履歴の外側（検索タブ自体を除く）を押したら消える。
+   検索タブは showView 側で表示/非表示を切り替える。 */
+document.addEventListener('pointerdown', function(e){
+  if(!searchHistVisible) return;
+  const t=e.target;
+  if(t && t.closest && (t.closest('#searchhist') || t.closest('#nav button[data-v="search"]'))) return;
+  hideSearchHist();
+}, true);
+/* スクロールしたら消える。タブ押下直後の scrollTo(0,0) や画面遷移で
+   即消えないよう、表示直後400msと先頭付近は除く。履歴自体の
+   スクロールは window まで伝わらないので消えない。 */
+window.addEventListener('scroll', function(){
+  if(!searchHistVisible) return;
+  if(Date.now()-searchHistShownAt<400) return;
+  if(Math.abs(window.scrollY||0)>4) hideSearchHist();
+}, { passive:true });
 function searchHistLoad(){
   try{ const a=JSON.parse(storeGet(LS_SEARCH_HIST)||'[]'); return Array.isArray(a)?a:[]; }
   catch(e){ return []; }
@@ -6444,10 +6484,10 @@ function searchHistSave(q){
   a.unshift({ q:q, kind:searchKind, at:Date.now() });
   storeSet(LS_SEARCH_HIST, JSON.stringify(a.slice(0,20)));
 }
-function searchHistClear(){ searchHistArmed=false; storeDel(LS_SEARCH_HIST); renderSearchHead(); }
+function searchHistClear(){ hideSearchHist(); storeDel(LS_SEARCH_HIST); renderSearchHead(); }
 function searchHistTap(i){
   const h=searchHistLoad()[i]; if(!h) return;
-  searchHistArmed=false;
+  hideSearchHist();
   searchKind=h.kind; renderSearch();
   const inp=$('searchq'); if(inp) inp.value=h.q;
   onSearchQueryInput(h.q); doSearchSubmit();
@@ -6472,7 +6512,7 @@ function syncSearchHead(){
   const w=$('searchhead'); if(!w) return;
   const inDetail=!!(personDetail || castDetail || dirDetail);
   w.style.display=inDetail ? 'none' : '';
-  if(inDetail) searchHistArmed=false;
+  if(inDetail) hideSearchHist();
 }
 function renderSearchHead(){
   const wrap=$('searchhead'); if(!wrap) return;
@@ -6489,15 +6529,11 @@ function renderSearchHead(){
   h+=searchFilterBarHTML(); /* v3.9.37 ジャンル・年・国の絞り込み */
   /* v3.9.29: 履歴は入力欄と分離した入れ物に入れ、表示/非表示はその場で
      切り替える。入力中に検索欄ごと差し替えるとIME合成（濁点等）が壊れる。 */
-  /* v3.9.39 本人「検索履歴でっぱなし」: タブ押下で armed でも、題名が
-     入っている（結果が出ている）時は履歴を出さない。従来は検索欄を
-     描き直すたび armed のまま履歴が再表示され、出っぱなしになった。 */
-  const hist=(searchHistArmed && !String(q||'').trim()) ? searchHistLoad() : [];
-  /* v3.9.43 本人「検索履歴でっぱなし」再発: armed が種類切替・再描画を
-     またいで残り、検索欄を描き直すたび履歴が復活していた。表示した
-     その場で armed を消費する一回表示にし、次に検索タブを押すまで
-     二度と出さない（表示中の行自体はタップできるまま残る）。 */
-  if(hist.length) searchHistArmed=false;
+  /* v3.9.44: 履歴は searchHistVisible の時だけ。題名が入っている
+     （結果が出ている）時は出さない。描き直しで勝手に復活はしない
+     （表示状態は検索タブ押下でだけ立つ）。履歴が空なら状態も落とす。 */
+  const hist=(searchHistVisible && !String(q||'').trim()) ? searchHistLoad() : [];
+  if(!hist.length) searchHistVisible=false;
   if(hist.length){
     h+='<div id="searchhist">'
       +'<div class="secttl" style="display:flex;align-items:center">検索履歴'
@@ -6510,7 +6546,7 @@ function renderSearchHead(){
 }
 function setSearchKind(k){
   if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
-  searchHistArmed=false; /* v3.9.43 種類を切り替えたら履歴は消す */
+  hideSearchHist(); /* v3.9.44 種類を切り替えたら履歴は消す */
   searchKind=k; searchFilterOpen=null; renderSearch();
   if((k==='drama'||k==='anime') && !tvQuery.trim() && searchFilterActive()) runTvDiscover();
 }
@@ -6538,7 +6574,7 @@ function renderSearch(){
 }
 let searchHistTimer=null;
 function onSearchQueryInput(v){
-  searchHistArmed=false;
+  hideSearchHist();
   if(searchKind==='movie'){ onTmdbQueryInput(v); onCatalogQuery(v); }
   else if(searchKind==='drama'||searchKind==='anime') onTvQueryInput(v);
   else onPersonQueryInput(searchKind, v);
@@ -6553,15 +6589,13 @@ function renderSearchHeadKeepFocus(v){
      中の入力欄が消えて濁点（は＋゛→ば）の合成が壊れていた。履歴の
      入れ物の表示だけをその場で切り替え、入力欄には触れない。
      合成中は切り替え自体も compositionend まで遅らせる。 */
-  const hist=$('searchhist'); if(!hist) return;
-  /* 入力中は合成中でも履歴だけは即隠す（入力欄自体には触れないので
-     IME合成は壊れない）。空の時の再表示だけ合成終了まで待つ。 */
-  if(v.trim()){ hist.style.display='none'; return; }
-  if(searchComposing) return;
-  hist.style.display = searchHistArmed ? '' : 'none';
+  /* 入力したら履歴は消す（入力欄自体には触れないのでIME合成は
+     壊れない）。入力を消して空に戻しても履歴は再表示しない。
+     再表示は検索タブを押した時だけ（v3.9.44）。 */
+  if(v.trim()) hideSearchHist();
 }
 function doSearchSubmit(){
-  searchHistArmed=false;
+  hideSearchHist();
   const inp=$('searchq'); const q=((inp&&inp.value)||'').trim();
   if(q) searchHistSave(q);
   if(searchKind==='movie'){ tmdbQuery=q; if(q) runTmdbSearch(q,1,false); }
@@ -6717,8 +6751,15 @@ function showView(name, fromTab){
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
-  searchHistArmed = (name==='search' && fromTab===true
-    && !String(searchQueryOf()||'').trim()); /* v3.9.39 結果表示中は履歴を出さない */
+  /* v3.9.44 履歴は検索タブを押した時だけ出す。開いた時・他の画面から
+     戻った時（fromTabでない遷移）・題名が入って結果が出ている時・
+     人物詳細中は出さない。検索画面で履歴が出ている時に検索タブを
+     もう一度押したら消す。 */
+  const wantHist=(name==='search' && fromTab===true
+    && !String(searchQueryOf()||'').trim()
+    && !(personDetail || castDetail || dirDetail));
+  searchHistVisible = wantHist && !(prev==='search' && searchHistVisible);
+  if(searchHistVisible) searchHistShownAt=Date.now();
   if(name!=='rec') sphereStop();
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
@@ -7069,7 +7110,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.43';
+const APP_VERSION='3.9.44';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
