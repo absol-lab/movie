@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.42">
+<meta name="app-version" content="3.9.43">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -5635,6 +5635,7 @@ function personDetailHTML(kind){
         +PERSON_WORKS_SORTS.map(x=>'<div class="rpwitem'+(sel===x[0]?' on':'')+'" data-k="'+x[0]+'" onclick="tapPersonWheel(\''+x[0]+'\')">'+x[1]+'</div>').join('')
         +'</div></div></div></div>';
     }
+    h+='<div class="secttl">'+(kind==='directors'?'監督作':'出演作')+' <span style="color:var(--sub);font-size:.78em">— '+personDetail.works.length+'本</span></div>';
     h+=gridHTML(personWorksSorted().map(x=>personWorkCardHTML(x.m,x.i)).join(''));
   }
   else h+='<div class="empty">見つかりませんでした</div>';
@@ -5704,6 +5705,7 @@ function directorCardHTML(d){
 function openDirector(name){ dirDetail=name; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){} }
 function closeDirector(){ dirDetail=null; renderDirectors(); }
 function renderDirectors(){
+  syncSearchHead();
   const wrap=$('directorswrap'); if(!wrap) return;
   if(!$('dirbody')){
     wrap.innerHTML=searchBarHTML('dirq','監督名で検索',personSearch.directors.q,'onDirQueryInput','doDirSearch')+'<div id="dirbody"></div>';
@@ -5817,8 +5819,12 @@ function castStats(){
 }
 function castCardHTML(p){
   const img=p.profile ? 'https://image.tmdb.org/t/p/w185'+p.profile : null;
+  /* v3.9.43 本人「キャストのカード押したらなんか戻ったんだけど」
+     「キャストの中身を作って。出演作ね」: 旧・登録作＋代表作8本だけの
+     中身をやめ、TMDb人物詳細の出演作全部（公開日順／評価高い順の
+     ホイール付き）を開く。検索側の人物カードと同じ中身に統一。 */
   return slimCardHTML({ poster:img, title:p.name, showTitle:true,
-    onclick:'openCast('+p.id+')',
+    onclick:"openPersonDetail('cast',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'))\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
     band:[['出演', p.films.length+'本'], ['観た', p.watched+'本']] });
 }
 function openCast(id){
@@ -5873,6 +5879,7 @@ function castWorkCardHTML(m, i){
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
 function renderCast(){
+  syncSearchHead();
   const wrap=$('castwrap'); if(!wrap) return;
   if(!$('castbody')){
     wrap.innerHTML=searchBarHTML('castq','キャスト名で検索',personSearch.cast.q,'onCastQueryInput','doCastSearch')+'<div id="castbody"></div>';
@@ -5956,6 +5963,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.43', d:'2026年12月23日', notes:[
+    'キャストのカードを押すと、その人の出演作が全部出るようにした。登録した映画と代表作だけだった中身を、出演作全部（公開日順／評価高い順の切り替え付き）にした。詳細を開いた時に検索欄や履歴が上に残って一覧に戻ったように見えていたのも直した',
+    '検索履歴が出っぱなしになっていたのを直した。履歴は検索タブを押した時の一回だけ表示し、種類を切り替えたり描き直したりしても復活しない',
+  ]},
   { v:'3.9.42', d:'2026年12月23日', notes:[
     '監督・キャストの作品一覧の順番切替を、記録の並び替えと同じホイールピッカーの表示にした。下から出る回転ドラムで、中央が選択中、右上の完了で確定する',
   ]},
@@ -6453,6 +6464,16 @@ function searchQueryOf(){
   if(searchKind==='drama'||searchKind==='anime') return tvQuery;
   return personSearch[searchKind].q;
 }
+/* v3.9.43 本人「キャストのカード押したらなんか戻ったんだけど」:
+   人物詳細を開いても検索欄・種類ボタン・履歴が上に残り、先頭へ
+   戻ると一覧に戻ったように見えていた。詳細中は検索ヘッドごと隠し、
+   詳細（出演作）が画面の先頭に来る形にする。 */
+function syncSearchHead(){
+  const w=$('searchhead'); if(!w) return;
+  const inDetail=!!(personDetail || castDetail || dirDetail);
+  w.style.display=inDetail ? 'none' : '';
+  if(inDetail) searchHistArmed=false;
+}
 function renderSearchHead(){
   const wrap=$('searchhead'); if(!wrap) return;
   const q=searchQueryOf();
@@ -6472,6 +6493,11 @@ function renderSearchHead(){
      入っている（結果が出ている）時は履歴を出さない。従来は検索欄を
      描き直すたび armed のまま履歴が再表示され、出っぱなしになった。 */
   const hist=(searchHistArmed && !String(q||'').trim()) ? searchHistLoad() : [];
+  /* v3.9.43 本人「検索履歴でっぱなし」再発: armed が種類切替・再描画を
+     またいで残り、検索欄を描き直すたび履歴が復活していた。表示した
+     その場で armed を消費する一回表示にし、次に検索タブを押すまで
+     二度と出さない（表示中の行自体はタップできるまま残る）。 */
+  if(hist.length) searchHistArmed=false;
   if(hist.length){
     h+='<div id="searchhist">'
       +'<div class="secttl" style="display:flex;align-items:center">検索履歴'
@@ -6484,11 +6510,13 @@ function renderSearchHead(){
 }
 function setSearchKind(k){
   if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
+  searchHistArmed=false; /* v3.9.43 種類を切り替えたら履歴は消す */
   searchKind=k; searchFilterOpen=null; renderSearch();
   if((k==='drama'||k==='anime') && !tvQuery.trim() && searchFilterActive()) runTvDiscover();
 }
 function renderSearch(){
   renderSearchHead();
+  syncSearchHead();
   const bodies={ movie:'searchbody-movie', drama:'searchbody-tv', anime:'searchbody-tv',
     directors:'searchbody-directors', cast:'searchbody-cast' };
   Object.keys(bodies).forEach(k=>{
@@ -7041,7 +7069,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.42';
+const APP_VERSION='3.9.43';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
