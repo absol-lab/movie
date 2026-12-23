@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.8">
+<meta name="app-version" content="3.9.9">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -405,6 +405,42 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .mytab.on{ background:#D99A16; color:#190A05; }
 .mytab.fan{ background:#ffe3d3; color:#c65a1e; }
 .mytab.fan.on{ background:#ff7a1a; color:#fff; }
+
+/* 記録右下の浮かぶピル（v3.9.9、Filmarks形・色はPopcorn） */
+.recfloat{ position:fixed; right:14px; bottom:calc(82px + env(safe-area-inset-bottom, 0px)); z-index:29; display:flex; align-items:center; background:#ECE0CC; color:#26324E; border:2px solid #D99A16; border-radius:999px; padding:5px 6px; box-shadow:0 8px 22px rgba(0,0,0,.38); }
+.recfloat .rfbtn{ background:none; border:none; font:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; min-width:46px; height:44px; padding:0 8px; border-radius:999px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recfloat .rfbtn svg{ width:23px; height:23px; display:block; }
+.recfloat .rfbtn.on{ background:#D99A16; color:#190A05; }
+.recfloat .rfmedia{ font-size:14px; font-weight:800; white-space:nowrap; }
+.recpickwrap{ position:fixed; inset:0; z-index:40; background:rgba(10,6,2,.48); }
+.recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:10px 18px calc(18px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; }
+@keyframes recpickup{ from{ transform:translateY(46px); opacity:.4; } to{ transform:none; opacity:1; } }
+.recpick .rpgrab{ width:44px; height:5px; border-radius:999px; background:#D99A16; margin:2px auto 10px; }
+.recpick h3{ margin:4px 0 8px; font-size:16px; }
+.recpick .rpopt{ display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; border-bottom:1px solid rgba(38,50,78,.16); font:inherit; font-size:15px; color:inherit; text-align:left; padding:14px 4px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .rpopt.on{ font-weight:800; color:#8A5E00; }
+.recpick .rpopt .rpcheck{ color:#D99A16; font-weight:900; }
+.recpick .rpchips{ display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 4px; }
+.recpick .rpchip{ background:#fff8ea; color:#26324E; border:1.5px solid rgba(38,50,78,.35); border-radius:999px; font:inherit; font-size:13.5px; font-weight:700; padding:8px 14px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .rpchip.on{ background:#D99A16; border-color:#D99A16; color:#190A05; }
+
+.recpick .rphead{ display:flex; align-items:center; justify-content:space-between; }
+.recpick .rplayout{ display:flex; gap:4px; background:rgba(38,50,78,.10); border-radius:10px; padding:3px; }
+.recpick .rplayout button{ background:none; border:none; font:inherit; color:#26324E; width:44px; height:36px; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none; }
+.recpick .rplayout button svg{ width:21px; height:21px; display:block; }
+.recpick .rplayout button.on{ background:#D99A16; color:#190A05; }
+.recpick .rpradio{ width:21px; height:21px; flex:none; border-radius:50%; border:2px solid rgba(38,50,78,.45); display:inline-flex; align-items:center; justify-content:center; margin-right:12px; }
+.recpick .rpopt.on .rpradio{ border-color:#D99A16; }
+.recpick .rpopt.on .rpradio::after{ content:''; width:11px; height:11px; border-radius:50%; background:#D99A16; }
+.recpick .rpopt .rpleft{ display:flex; align-items:center; }
+.reclist{ display:flex; flex-direction:column; }
+.rlrow{ display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; border-bottom:1px solid rgba(128,128,128,.25); font:inherit; color:inherit; text-align:left; padding:8px 2px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.rlrow .rlposter{ width:46px; height:69px; flex:none; overflow:hidden; background:rgba(128,128,128,.3); display:flex; align-items:center; justify-content:center; font-size:10px; padding:2px; text-align:center; }
+.rlrow .rlposter img{ width:100%; height:100%; object-fit:cover; display:block; }
+.rlrow .rlmain{ flex:1 1 auto; min-width:0; }
+.rlrow .rltitle{ font-weight:800; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rlrow .rlmeta{ font-size:12px; opacity:.72; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rlrow .rlrate{ flex:none; font-size:13px; font-weight:800; color:#B57E0A; }
 .fanbtn{ display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex:none; padding:7px 14px; border-radius:6px; border:1px solid #ff7a1a; background:none; color:#ff7a1a; font:inherit; font-weight:800; font-size:13px; cursor:pointer; -webkit-touch-callout:none; user-select:none; }
 .fanbtn svg{ width:17px; height:17px; display:block; }
 .fanbtn.on{ background:#ff7a1a; color:#fff; }
@@ -906,6 +942,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
     <button data-v="search" onclick="showView('search')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
     <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
+  <div id="recfloat"></div>
   <div id="verBadge"></div>
 
   <div id="settingspanel" class="ovpanel"><div class="pin">
@@ -1064,7 +1101,8 @@ function normalizeFilm(f){
     status: (f.status==='want' || f.status==='none') ? f.status : 'watched',
     rating: (typeof f.rating==='number') ? f.rating : null,
     memo: (typeof f.memo==='string') ? f.memo : null,
-    watchedDate: f.watchedDate || null
+    watchedDate: f.watchedDate || null,
+    mediaType: (f.mediaType==='tv'||f.mediaType==='anime') ? f.mediaType : 'movie'
   };
 }
 function normalizeFan(f){
@@ -3260,9 +3298,106 @@ function sphereResume(){
    大きな3タブ（目=観た／クリップ=観たい／Fan）＋ポスターグリッド。
    カレンダー／統計は右上の小さいアイコンから開く。 */
 let myTab='watched';
-function setMyTab(t){ if(['watched','want','fan'].indexOf(t)<0) return; myTab=t; delete renderedRev.recordsHead; renderRecordsHead(); }
+function setMyTab(t){ if(['watched','want','fan'].indexOf(t)<0) return; myTab=t; delete renderedRev.recordsHead; renderRecordsHead(); renderRecFloat(); }
 const FM_AVATAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.2" r="4"/><path d="M3.5 21c1-4.4 4.4-6.6 8.5-6.6s7.5 2.2 8.5 6.6Z"/></svg>';
 const FM_STATS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>';
+
+/* 記録右下ピル（v3.9.9）: 並び替え／絞り込み／映画・ドラマ・アニメ切替。
+   並び替え項目はFilmarksと同じ10項目。投稿日は登録順（配列順）で判定する
+   （作品ごとの登録日時フィールドは無いため、捏造せず順序だけ使う）。 */
+const REC_SORT_LABELS={'post-desc':'投稿日新しい順','post-asc':'投稿日古い順','score-desc':'スコア高い順','score-asc':'スコア低い順','year-desc':'製作年新しい順','year-asc':'製作年古い順','title-asc':'タイトル昇順','title-desc':'タイトル降順','watched-desc':'鑑賞日新しい順','watched-asc':'鑑賞日古い順'};
+const REC_FILTER_LABELS={'all':'すべて','rated':'評価あり','unrated':'未評価','memo':'メモあり','dated':'鑑賞日あり'};
+const REC_MEDIA_LABELS={'all':'すべて','movie':'映画','tv':'ドラマ','anime':'アニメ'};
+let recPick=null;
+function recYearOf(f){ if(typeof f.year==='number') return f.year; const c=f.catalogKey?CATALOG_BY_KEY[f.catalogKey]:null; return (c&&typeof c.year==='number')?c.year:null; }
+function recGenresOf(f){ const c=f.catalogKey?CATALOG_BY_KEY[f.catalogKey]:null; return (c&&Array.isArray(c.genres))?c.genres:[]; }
+function applyRecordsList(list){
+  const idx={}; DB.films.forEach((f,i)=>{ idx[f.id]=i; });
+  let out=list.filter(f=>{
+    if(UI.recMedia!=='all' && (f.mediaType||'movie')!==UI.recMedia) return false;
+    if(UI.recFilter==='rated' && typeof f.rating!=='number') return false;
+    if(UI.recFilter==='unrated' && typeof f.rating==='number') return false;
+    if(UI.recFilter==='memo' && !(f.memo&&String(f.memo).trim())) return false;
+    if(UI.recFilter==='dated' && !f.watchedDate) return false;
+    if(UI.recGenre && recGenresOf(f).indexOf(UI.recGenre)<0) return false;
+    return true;
+  });
+  const numLast=(v,dir)=> v==null ? (dir>0?Infinity:-Infinity) : v;
+  out.sort((a,b)=>{
+    switch(UI.recSort){
+      case 'post-asc': return idx[a.id]-idx[b.id];
+      case 'score-desc': return numLast(b.rating,-1)-numLast(a.rating,-1) || idx[b.id]-idx[a.id];
+      case 'score-asc': return numLast(a.rating,1)-numLast(b.rating,1) || idx[b.id]-idx[a.id];
+      case 'year-desc': return numLast(recYearOf(b),-1)-numLast(recYearOf(a),-1) || idx[b.id]-idx[a.id];
+      case 'year-asc': return numLast(recYearOf(a),1)-numLast(recYearOf(b),1) || idx[b.id]-idx[a.id];
+      case 'title-asc': return String(a.title||'').localeCompare(String(b.title||''),'ja');
+      case 'title-desc': return String(b.title||'').localeCompare(String(a.title||''),'ja');
+      case 'watched-desc': return String(b.watchedDate||'').localeCompare(String(a.watchedDate||'')) || idx[b.id]-idx[a.id];
+      case 'watched-asc': { const da=a.watchedDate||'9999', db=b.watchedDate||'9999'; return da.localeCompare(db) || idx[a.id]-idx[b.id]; }
+      default: return idx[b.id]-idx[a.id]; /* post-desc */
+    }
+  });
+  return out;
+}
+function recFloatVisible(){ return currentView==='records' && recordsSeg==='main' && myTab!=='fan'; }
+const RF_SORT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v13M7 17l-3.5-3.5M7 17l3.5-3.5M17 20V7M17 7l-3.5 3.5M17 7l3.5 3.5"/></svg>';
+const RF_GRID='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>';
+const RF_LIST='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg>';
+const RF_FILTER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+function renderRecFloat(){
+  const wrap=$('recfloat'); if(!wrap) return;
+  if(!recFloatVisible()){ wrap.innerHTML=''; recPick=null; return; }
+  const filterOn = UI.recFilter!=='all' || !!UI.recGenre;
+  let h='<div class="recfloat">'
+    +'<button type="button" class="rfbtn" aria-label="並び替え" onclick="openRecPick(\'sort\')">'+RF_SORT+'</button>'
+    +'<button type="button" class="rfbtn'+(filterOn?' on':'')+'" aria-label="表示設定" onclick="openRecPick(\'display\')">'+RF_FILTER+'</button>'
+    +'<button type="button" class="rfbtn rfmedia" aria-label="映画・ドラマ・アニメ切替" onclick="openRecPick(\'media\')">'+REC_MEDIA_LABELS[UI.recMedia]+'</button>'
+    +'</div>';
+  if(recPick){
+    h+='<div class="recpickwrap" onclick="if(event.target===this)closeRecPick()"><div class="recpick"><div class="rpgrab"></div>';
+    if(recPick==='sort'){
+      h+='<h3>並び替え</h3>'+REC_SORTS.map(k=>'<button type="button" class="rpopt'+(UI.recSort===k?' on':'')+'" onclick="setRecSort(\''+k+'\')"><span>'+REC_SORT_LABELS[k]+'</span>'+(UI.recSort===k?'<span class="rpcheck">✓</span>':'')+'</button>').join('');
+    } else if(recPick==='media'){
+      h+='<h3>種類</h3>'+['all','movie','tv','anime'].map(k=>'<button type="button" class="rpopt'+(UI.recMedia===k?' on':'')+'" onclick="setRecMedia(\''+k+'\')"><span>'+REC_MEDIA_LABELS[k]+'</span>'+(UI.recMedia===k?'<span class="rpcheck">✓</span>':'')+'</button>').join('');
+    } else {
+      h+='<div class="rphead"><h3>表示設定</h3><div class="rplayout">'
+        +'<button type="button" class="'+(UI.recLayout!=='list'?'on':'')+'" aria-label="グリッド表示" onclick="setRecLayout(\'grid\')">'+RF_GRID+'</button>'
+        +'<button type="button" class="'+(UI.recLayout==='list'?'on':'')+'" aria-label="リスト表示" onclick="setRecLayout(\'list\')">'+RF_LIST+'</button>'
+        +'</div></div>'
+        +['all','movie','tv','anime'].map(k=>'<button type="button" class="rpopt'+(UI.recMedia===k?' on':'')+'" onclick="setRecMedia(\''+k+'\',true)"><span class="rpleft"><span class="rpradio"></span>'+REC_MEDIA_LABELS[k]+'</span></button>').join('')
+        +'<h3 style="margin-top:16px">絞り込み</h3><div class="rpchips">'
+        +Object.keys(REC_FILTER_LABELS).map(k=>'<button type="button" class="rpchip'+(UI.recFilter===k?' on':'')+'" onclick="setRecFilter(\''+k+'\')">'+REC_FILTER_LABELS[k]+'</button>').join('')
+        +'</div>';
+      const genres={};
+      DB.films.forEach(f=>{ if(f.status===myTab) recGenresOf(f).forEach(g=>{ genres[g]=1; }); });
+      const gl=Object.keys(genres).sort((a,b)=>a.localeCompare(b,'ja'));
+      if(gl.length){
+        h+='<h3 style="margin-top:14px">ジャンル</h3><div class="rpchips">'
+          +'<button type="button" class="rpchip'+(!UI.recGenre?' on':'')+'" onclick="setRecGenre(\'\')">すべて</button>'
+          +gl.map(g=>'<button type="button" class="rpchip'+(UI.recGenre===g?' on':'')+'" onclick="setRecGenre(\''+escA(g)+'\')">'+esc(g)+'</button>').join('')
+          +'</div>';
+      }
+    }
+    h+='</div></div>';
+  }
+  wrap.innerHTML=h;
+}
+function openRecPick(k){ recPick=k; renderRecFloat(); }
+function closeRecPick(){ recPick=null; renderRecFloat(); }
+function recListChanged(){ saveUI(); delete renderedRev.recordsHead; renderRecordsHead(); renderRecFloat(); }
+function setRecSort(k){ if(REC_SORTS.indexOf(k)<0) return; UI.recSort=k; recPick=null; recListChanged(); }
+function setRecMedia(k,keepOpen){ if(['all','movie','tv','anime'].indexOf(k)<0) return; UI.recMedia=k; if(!keepOpen) recPick=null; recListChanged(); }
+function setRecLayout(k){ if(k!=='grid'&&k!=='list') return; UI.recLayout=k; recListChanged(); }
+function setRecFilter(k){ if(!REC_FILTER_LABELS[k]) return; UI.recFilter=k; recListChanged(); }
+function setRecGenre(g){ UI.recGenre=g||''; recListChanged(); }
+function recListRowHTML(f){
+  const poster=confirmedPosterUrl(tmdbIdForFilm(f), f.mediaType||'movie', posterFor(f), 'w185');
+  const meta=[recYearOf(f)||'', f.director||'', f.watchedDate||''].filter(Boolean).join(' ／ ');
+  return '<button type="button" class="rlrow" onclick="openLibDetail(\''+f.id+'\')" aria-label="'+escA(f.title||'')+'">'
+    +'<span class="rlposter">'+(poster?'<img src="'+escA(poster)+'" alt="" loading="lazy" onerror="this.remove()">':esc(f.title||''))+'</span>'
+    +'<span class="rlmain"><span class="rltitle">'+esc(f.title||'')+'</span><span class="rlmeta" style="display:block">'+esc(meta)+'</span></span>'
+    +'<span class="rlrate">'+(typeof f.rating==='number'?'★ '+f.rating:'—')+'</span></button>';
+}
 function renderRecordsHead(){
   const wrap=$('recordshead'); if(!wrap) return;
   if(renderedRev.recordsHead===dataRev) return;
@@ -3286,9 +3421,10 @@ function renderRecordsHead(){
         onclick:'openFan('+i+')', band:[['', f.kind==='directors'?'監督':'キャスト']] })).join(''))
       : '<div class="empty">まだFanがいません。監督・キャストのページで Fan! を押すとここに並びます</div>';
   } else {
-    const list = myTab==='watched' ? watched : want;
-    h+= list.length ? gridHTML(list.map(libCardHTML).join(''))
-      : '<div class="empty">'+(myTab==='watched'?'まだ観た映画がありません':'観たい映画がまだありません')+'</div>';
+    const base = myTab==='watched' ? watched : want;
+    const list = applyRecordsList(base);
+    h+= list.length ? (UI.recLayout==='list' ? '<div class="reclist">'+list.map(recListRowHTML).join('')+'</div>' : gridHTML(list.map(libCardHTML).join('')))
+      : '<div class="empty">'+(base.length?'条件に合う作品がありません':(myTab==='watched'?'まだ観た映画がありません':'観たい映画がまだありません'))+'</div>';
   }
   wrap.innerHTML=h;
   scanProviders();
@@ -3319,6 +3455,7 @@ function renderRecords(){
   if(tw) tw.style.display = recordsSeg==='stats' ? '' : 'none';
   if(recordsSeg==='cal') renderCalendar();
   else if(recordsSeg==='stats') renderStats();
+  renderRecFloat();
 }
 
 /* ================= view: カレンダー ================= */
@@ -4697,10 +4834,11 @@ function renderCast(){
 }
 
 /* ================= UI settings (device-local only, never synced) ================= */
+const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', win95:true, wtheme:'1' };
+const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; if(['all','rated','unrated','memo','dated'].indexOf(UI.recFilter)<0) UI.recFilter='all'; if(typeof UI.recGenre!=='string') UI.recGenre=''; if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -4725,6 +4863,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.9', d:'2026年12月23日', notes:[
+    '記録画面の右下に、Filmarksみたいな浮かぶピルを付けた。左の並び替えを押すと下からピッカーが出て、投稿日・スコア・製作年・タイトル・鑑賞日の新しい順／古い順などで並び替えられる。真ん中は絞り込み（評価あり・未評価・メモあり・鑑賞日あり・ジャンル）、右は映画／ドラマ／アニメの切替。色はこのアプリのマスタード色']},
   { v:'3.9.8', d:'2026年12月23日', notes:[
     '観た／観たいの黄色をFilmarksの黄色から、このアプリのマスタード色に合わせた。カード下の帯、詳細のボタン、記録の大きなタブ、上映予定の旗、星の評価まで全部同じマスタード']},
   { v:'3.9.7', d:'2026年12月23日', notes:[
@@ -5306,6 +5446,7 @@ function showView(name){
   }
   try{ window.scrollTo(0,0); }catch(e){}
   renderView(name);
+  renderRecFloat();
   if(name==='rec') sphereResume();
   if(newSec) wireCardMarqueesIn(newSec);
   pinNav();
@@ -5621,7 +5762,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.8';
+const APP_VERSION='3.9.9';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
