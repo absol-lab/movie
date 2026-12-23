@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.8.0">
+<meta name="app-version" content="3.8.1">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -1841,7 +1841,7 @@ function sphereHTML(){
    中心追従で出て、中心再タップで詳細、もう一度回せる。 */
 function sphereRouletteEase(u){
   u=Math.max(0,Math.min(1,u));
-  return 1-Math.pow(1-u,3); /* 速く動き回り、減速して止まる */
+  return u*u*u*(u*(u*6-15)+10); /* 重いものがゴロゴロ転がる慣性: ゆっくり転がり出し、勢いを保って、長く減速して止まる */
 }
 function sphereRouletteQCap(u){
   /* 移動中は潜った中間の膨らみ、終盤で浮き上がってせり出す */
@@ -1936,7 +1936,7 @@ function sphereRouletteSpin(){
     waypoints.push({x:x,y:y}); px=x; py=y;
   }
   const points=sphereRoulettePathPoints(from,waypoints,{x:target.cx||target.x,y:target.cy||target.y});
-  SPH.roulette={ active:true, done:false, t:0, dur:3.8+Math.random()*0.7,
+  SPH.roulette={ active:true, done:false, t:0, dur:8.5+Math.random()*2.0,
     points:points, targetIdx:targetIdx,
     target:{x:target.cx||target.x,y:target.cy||target.y} };
   SPH.dragging=false;
@@ -4265,6 +4265,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.8.1', d:'2026年12月23日', notes:[
+    '壁のルーレットをゆっくりにした。はちゃめちゃに動き回る経路はそのままに、重いものがゴロゴロ転がるような速度と慣性で、ゆっくり転がり出して勢いを保ち、長く減速して止まるようになった']},
   { v:'3.8.0', d:'2026年12月23日', notes:[
     'ルーレットを壁の中に入れた。壁の下のルーレットを押すと、膨らみが壁の中を潜ったままはちゃめちゃに動き回って、減速してランダムな1本の上で止まり、せり出して確定する。中心をもう一度押すと詳細が開き、もう一度回すこともできる。表示切替はカード／壁に戻した',
     'おすすめタブ下部の判定基準スライダーを画面から消した']},
@@ -5117,7 +5119,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.8.0';
+const APP_VERSION='3.8.1';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
