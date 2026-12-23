@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.21">
+<meta name="app-version" content="3.9.22">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -14,7 +14,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#D99A16">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"></noscript>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{ --bg:#141210; --panel:#1e1a17; --panel2:#262019; --line:#3a332a; --line2:#2c2620; --tx:#ece5d8; --sub:#a99e8c; --acc:#d8a24a; --acc2:#7fb0a5; --red:#e5484d; --green:#46a758; }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -521,7 +520,6 @@ button.dprow{ cursor:pointer; }
 .dtrailerrow{ display:flex; gap:8px; }
 .dtrailerrow .dtrailerbtn{ flex:1; min-width:0; justify-content:center; }
 #lightbox .dtraileropen{ margin-top:8px; justify-content:center; }
-#lightbox .dtrailersignin{ margin-bottom:8px; justify-content:center; } /* v3.9.21 本人「弾くのところにyoutubeの動画と同期させてたじゃん。あれ確か最初広告うざいって話してた」: 33RPMの弾く画面と同じサインインの入口を予告編の上に */
 /* 自分の記録: 評価・鑑賞日を2列、メモ全幅、削除は右下の小ボタン。
    本人2026-12-23「鑑賞日の幅がデカすぎて星とぶつかってる。コンパクトに、
    全体的にもっと」: 鑑賞日は日付が入る幅だけ（152px）に固定し星の列と
@@ -1470,7 +1468,7 @@ function renderDetail(){
     +detailToggleHTML(ctx)
     +'</div></div>';
   /* 予告編は1枠: まず検索リンク、公式トレーラーが見つかれば同じ枠が再生ボタンに変わる */
-  h+='<div class="dtrailer" id="dtrailer">'+detailTrailerSignInHTML()+'<a class="dtrailerbtn" href="https://www.youtube.com/results?search_query='
+  h+='<div class="dtrailer" id="dtrailer">'+'<a class="dtrailerbtn" href="https://www.youtube.com/results?search_query='
     +encodeURIComponent((ctx.title||'')+' 予告編')+'" target="_blank" rel="noopener">予告編を検索</a></div>';
   if(ctx.reasons && ctx.reasons.length)
     h+='<div class="axchips">'+ctx.reasons.map(r=>'<span class="axchip">'+esc(r)+'</span>').join('')+'</div>';
@@ -1571,34 +1569,42 @@ async function detailFetch(ctx){
   if(tr){
     ctx._trailerKey=tr.key;
     const el=$('dtrailer');
-    if(el) el.innerHTML=detailTrailerSignInHTML()+'<div class="dtrailerrow"><button class="dtrailerbtn" onclick="detailPlayTrailer(\''+escA(tr.key)+'\')">▶ 予告編を再生</button>'
+    if(el) el.innerHTML='<div class="dtrailerrow"><button class="dtrailerbtn" onclick="detailPlayTrailer(\''+escA(tr.key)+'\')">▶ 予告編を再生</button>'
       +'<a class="dtrailerbtn" href="https://www.youtube.com/watch?v='+encodeURIComponent(tr.key)+'" target="_blank" rel="noopener">YouTubeアプリで開く</a></div>';
   }
 }
-/* v3.9.21 本人「弾くのところにyoutubeの動画と同期させてたじゃん。
-   あれ確か最初広告うざいって話してた」: 33RPMの弾く画面（動画と同期）
-   と同じ方式をソースから移植。ホーム画面アプリは自分のサインイン状態を
-   持つので、Popcornの中でサインインしないと埋め込みにPremiumが渡らず
-   広告が出る（33RPM v3.180〜v3.202の経緯そのまま）。入口は予告編の上の
-   「YouTubeにサインイン」。GSIのトークンフローがこのアプリのWebViewの
-   中でポップアップとしてGoogleサインインを回すので、セッションがこの
-   アプリの保存領域に残り、ポップアップは自分で閉じて、開いていた映画の
-   詳細から離れない。アクセストークン自体は使わず保持もしない。目的は
-   セッションだけ。再生中の予告編はサインイン後に作り直して、サインイン
-   済みの保存領域で生まれた埋め込みにする（33RPMが同期画面を作り直すのと
-   同じ）。正直な限界（33RPMにも記録済み）: 埋め込みがそのセッションを
-   見れるかはWebKit側の判断で、アプリからは保証できない。GSIライブラリ
-   自体が読み込めていない時だけ旧来の画面ごと移動に落とし、その時は
-   開いていた映画を控えて、次にアプリを開いた時にその映画へ戻す。 */
-const YT_SIGNIN_CLIENT_ID='386087008053-de53ufnkvcnbjslkuhmq2l2pm9fj4c2t.apps.googleusercontent.com';
+/* v3.9.21〜v3.9.22 YouTubeサインイン（本人「弾くのところにyoutubeの
+   動画と同期させてたじゃん。あれ確か最初広告うざいって話してた」
+   「一度ログインしたら記憶するようにしといてね」「サインイン済みに
+   なってるのに広告出る」「サインインは設定に移動させて欲しい。
+   予告編の上からは消す」）。
+   差の特定: 33RPMで効いているのは v3.180 の画面ごと移動でYouTube
+   本体（youtube.com）へ進んでサインインしたセッションが、そのアプリの
+   保存領域に第一者として残っている形。Popcorn v3.9.21 はGSIポップ
+   アップ（accounts.google.com側のサインイン）だけで、youtube.com
+   本体のセッションがこのアプリの保存領域に無く、埋め込みにPremiumが
+   渡らず広告が出た（表示だけサインイン済みになった）。
+   修正: 入口を設定の「YouTube」へ移し（33RPM v3.182と同じ置き場所）、
+   サインインは33RPM v3.180/181と同じ画面ごと移動（ServiceLogin
+   service=youtube、continueはGoogleドメイン内からyoutube.comへ）に
+   した。終わったらホーム画面から開き直す（33RPM設定の注意書きと
+   同じ）。一度サインインしたら localStorage movie.ytSignedIn に
+   記憶し、次回以降は毎回ログインさせない（設定に状態が出る）。
+   埋め込みは33RPM tsEmbedHtml・図鑑 playViewerVideo と同じ形
+   （youtube.com、storage-access、referrerpolicy、rel=0。Popcornだけ
+   付けていた mute=0 と origin は外した。音は読み込み後のunMuteで出す）。
+   正直な限界: 埋め込みがそのセッションを見れるかはWebKit側の判断で
+   アプリからは保証できない。実機で広告が出ないかが最終判定。 */
+const YT_SIGNED_KEY='movie.ytSignedIn';
 let ytSignedInSession=false;
-function detailTrailerSignInHTML(){
-  return '<button class="dtrailerbtn dtrailersignin" onclick="detailYtSignIn()">'+(ytSignedInSession?'YouTubeにサインイン済み':'YouTubeにサインイン')+'</button>';
+try{ const _yt=JSON.parse(localStorage.getItem(YT_SIGNED_KEY)||'null'); ytSignedInSession=!!(_yt && _yt.at); }catch(e){}
+function rememberYtSignedIn(){
+  ytSignedInSession=true;
+  try{ localStorage.setItem(YT_SIGNED_KEY, JSON.stringify({at:Date.now()})); }catch(e){}
 }
 function stashDetailBeforeYtJump(){
   try{
-    if(!LB) return;
-    const ctx=JSON.parse(JSON.stringify(LB,(k,v)=>k==='_d'?undefined:v));
+    const ctx=LB ? JSON.parse(JSON.stringify(LB,(k,v)=>k==='_d'?undefined:v)) : null;
     localStorage.setItem('movie.ytPlace', JSON.stringify({ctx:ctx, at:Date.now()}));
   }catch(e){}
 }
@@ -1608,32 +1614,14 @@ function restoreDetailAfterYtJump(){
   if(!raw) return;
   let st=null;
   try{ st=JSON.parse(raw); }catch(e){}
-  if(!st || !st.at || (Date.now()-st.at)>30*60*1000 || !st.ctx) return;
-  if(!(st.ctx.title || st.ctx.tmdbId || st.ctx.libId || st.ctx.key)) return;
+  if(!st || !st.at || (Date.now()-st.at)>30*60*1000) return;
+  /* サインインの画面ごと移動から戻ってきた＝一度ログインした。
+     記憶して、次回以降は毎回ログインさせない。 */
+  rememberYtSignedIn();
+  if(!st.ctx || !(st.ctx.title || st.ctx.tmdbId || st.ctx.libId || st.ctx.key)) return;
   openFilmDetail(st.ctx);
 }
-function detailYtSignIn(){
-  const gsi=(typeof window!=='undefined' && window.google && window.google.accounts) ? window.google.accounts.oauth2 : null;
-  if(gsi){
-    try{
-      const tc=gsi.initTokenClient({
-        client_id: YT_SIGNIN_CLIENT_ID, scope: 'openid email', ux_mode: 'popup',
-        callback: function(resp){
-          if(resp && resp.access_token){
-            ytSignedInSession=true;
-            /* 再生中の埋め込みはサインイン前に生まれている。作り直して
-               サインイン済みの保存領域で生まれた埋め込みにする。
-               詳細シート自体は離れていないので映画にはそのまま戻っている。 */
-            if(LB && LB._trailerPlaying && LB._trailerKey) detailPlayTrailer(LB._trailerKey);
-            else { const b=document.querySelector('.dtrailersignin'); if(b) b.textContent='YouTubeにサインイン済み'; }
-          }
-        },
-        error_callback: function(){ /* 閉じた・拒まれたポップアップでは何も変わらない */ }
-      });
-      tc.requestAccessToken();
-      return;
-    }catch(e){ /* 画面ごと移動へ落とす */ }
-  }
+function ytSignIn(){
   stashDetailBeforeYtJump();
   location.href='https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F';
 }
@@ -1642,7 +1630,7 @@ function detailPlayTrailer(key){
   if(LB){ LB._trailerKey=key; LB._trailerPlaying=true; }
   /* 本人2026-12-23「予告編見たけど音出ない」: ambientセッションは消音
      スイッチで無音になる。予告編再生中だけplaybackに切り替え、
-     mute=0で開始し、読み込み後にunMuteも送る。閉じたらambientへ戻す。 */
+     読み込み後にunMuteと音量100を送る。閉じたらambientへ戻す。 */
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   /* 本人2026-12-23「予告youtube使うならプレミアムで見れるようにしなきゃ」:
      youtube-nocookie.com はログイン状態が渡らずPremiumが効かない（広告が
@@ -1651,7 +1639,7 @@ function detailPlayTrailer(key){
      制限し、ホーム画面アプリの保存領域もSafari/YouTubeアプリと別なので、
      アプリ内再生でPremiumが効く保証はできない。確実にPremiumで見る道として
      YouTubeアプリで開くリンク（watch URLはiOSでアプリが開く）を併置する。 */
-  el.innerHTML=detailTrailerSignInHTML()+'<iframe id="dtrailerframe" src="https://www.youtube.com/embed/'+encodeURIComponent(key)+'?autoplay=1&mute=0&playsinline=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+  el.innerHTML='<iframe id="dtrailerframe" src="https://www.youtube.com/embed/'+encodeURIComponent(key)+'?autoplay=1&enablejsapi=1&playsinline=1&rel=0" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
     +'<a class="dtrailerbtn dtraileropen" href="https://www.youtube.com/watch?v='+encodeURIComponent(key)+'" target="_blank" rel="noopener">YouTubeアプリで開く（Premium）</a>';
   const fr=$('dtrailerframe');
   if(fr) fr.addEventListener('load',()=>{
@@ -4983,6 +4971,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.22', d:'2026年12月23日', notes:[
+    'YouTubeのサインインを設定へ移した。予告編の上からは消した。設定の「YouTube」から入れる',
+    '一度サインインしたら記憶する。次回以降は毎回ログインしなくていい。設定にサインイン済みかどうかが出る',
+    'サインイン済みでも広告が出ていたのを直した。33RPMで効いているのはYouTube本体へ進んでサインインする形で、PopcornはGoogle側のサインインだけだった。33RPMと同じくYouTube本体へ進む形にし、終わったらホーム画面から開き直すと記憶される。予告編の埋め込みも33RPM・図鑑と全く同じ形に揃えた'] },
   { v:'3.9.21', d:'2026年12月23日', notes:[
     '予告編の上に「YouTubeにサインイン」を付けた。33RPMの弾く画面（動画と同期）と同じ方式で、ここからサインインすればPopcornの中でもPremiumが効く形。サインインはアプリの中で完結して、終わったら開いていた映画に戻る。再生中の予告編はサインイン後に作り直す。埋め込みの属性も33RPMと同じにした'] },
   { v:'3.9.20', d:'2026年12月23日', notes:[
@@ -5198,6 +5190,7 @@ function renderSettings(){
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
     + setRow(SR_ICONS.snd,'サウンド', UI.sndOn ? 'オン' : 'オフ', "openPanel('sound')")
     + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
+    + setRow(SR_ICONS.about,'YouTube', ytSignedInSession ? 'サインイン済み' : '未サインイン', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
@@ -5206,7 +5199,7 @@ function renderSettings(){
   el.innerHTML=h;
   renderSyncStatus();
 }
-const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'TMDb連携', font:'文字設定', lh:'行間', display:'画面の質感', sound:'サウンド', data:'データ', about:'このアプリについて' };
+const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'TMDb連携', youtube:'YouTube', font:'文字設定', lh:'行間', display:'画面の質感', sound:'サウンド', data:'データ', about:'このアプリについて' };
 let panelKey=null;
 function openPanel(key){
   panelKey=key;
@@ -5248,6 +5241,11 @@ function renderPanel(){
       +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="saveTmdbToken()">保存</button>'
       +(tok ? '<button class="btn" onclick="clearTmdbToken()">消去</button>' : '')+'</div></div>';
+  }
+  else if(key==='youtube'){
+    h='<div class="card"><div style="font-weight:700">YouTube</div>'
+      +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" onclick="ytSignIn()">'+(ytSignedInSession?'YouTubeにサインイン済み（もう一度）':'YouTubeにサインイン')+'</button></div>'
+      +'<div class="note" style="margin-top:6px">予告編の再生で Premium を効かせるためのサインインです。終わったら、ホーム画面からアプリを開き直してください。一度サインインすれば記憶するので、次回以降は毎回ログインしなくて大丈夫です。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -5910,7 +5908,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.21';
+const APP_VERSION='3.9.22';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
