@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.73">
+<meta name="app-version" content="3.9.74">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4814,7 +4814,7 @@ function applySearchFilterState(){
     const q=tvQuery.trim();
     if(q) runTvSearch(q);
     else if(searchFilterActive() || searchProvider) runTvDiscover();
-    else { tvResults=[]; tvMsg=''; renderTvBody(); }
+    else loadTvInitial();
   }
 }
 async function loadTmdbInitial(){
@@ -6435,6 +6435,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.74', d:'2026年12月23日', notes:[
+    'ドラマとアニメのトップに新作を表示するようにした',
+  ]},
   { v:'3.9.73', d:'2026年12月23日', notes:[
     '観たの星ポップアップを開く時に画面が点滅するのを直した。星は0.5刻みまで付けられるようにした（星の左半分を押すと0.5）。アプデはアプリを開いた時だけにした（使っている途中に再読み込みしない）。ポスター選択の表示を速くした（詳細を開いた時点で裏で先読み）',
   ]},
@@ -7006,6 +7009,8 @@ const SEARCH_KINDS=[['movie','映画'],['drama','ドラマ'],['anime','アニメ
   ['directors','監督'],['cast','キャスト']];
 let searchKind='movie';
 let tvQuery='', tvResults=[], tvMsg='', tvSeq=0, tvTimer=null;
+let tvMode='initial', tvInitialKind=null, tvInitialLoading=false;
+const LS_TVNEW='movie.tvnew.v1';
 const LS_SEARCH_HIST='movie.searchhistory.v1';
 /* v3.9.47 本人Filmarksスクショ2枚「filmarksはこの画面がトップで」
    「検索押したらこうなる」＋「サブスクで検索できるボタンもつけて。アイコンで」:
@@ -7232,7 +7237,9 @@ function setSearchKind(k){
     const inp=$('searchq');
     if(inp){ try{ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
   }
-  if((k==='drama'||k==='anime') && !tvQuery.trim() && (searchFilterActive() || searchProvider)) runTvDiscover();
+  if((k==='drama'||k==='anime') && !tvQuery.trim()){
+    if(searchFilterActive() || searchProvider) runTvDiscover(); else loadTvInitial();
+  }
   if(k==='movie' && !tmdbQuery.trim() && searchProvider) runTmdbDiscover();
 }
 function renderSearch(){
@@ -7301,11 +7308,12 @@ function doSearchSubmit(){
 function onTvQueryInput(v){
   tvQuery=v;
   if(tvTimer) clearTimeout(tvTimer);
-  if(!v.trim()){ tvSeq++; tvResults=[]; tvMsg='';
-    if(searchFilterActive()) runTvDiscover(); else renderTvBody(); return; }
+  if(!v.trim()){ tvSeq++;
+    if(searchFilterActive() || searchProvider) runTvDiscover(); else loadTvInitial(); return; }
   tvTimer=setTimeout(()=>{ tvTimer=null; runTvSearch(v.trim()); }, 450);
 }
 async function runTvSearch(q){
+  tvMode='search';
   const seq=++tvSeq;
   if(!getTmdbToken()){ tvMsg=''; tvResults=[]; renderTvBody(); return; }
   tvMsg='検索中…'; renderTvBody();
@@ -7368,6 +7376,7 @@ function tvCardHTML(m,i){
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null } });
 }
 async function runTvDiscover(){
+  tvMode='discover';
   const seq=++tvSeq;
   if(!getTmdbToken()){ tvResults=[]; tvMsg=''; renderTvBody(); return; }
   tvMsg='検索中…'; renderTvBody();
@@ -7389,19 +7398,78 @@ async function runTvDiscover(){
   }
   renderTvBody();
 }
+/* v3.9.74 本人「ドラマとアニメはトップに話題作でも表示しといて」
+   →「話題作じゃなく新作で」: トップに新作（放送開始が新しい順）を出す。
+   映画の今公開中と同じく12時間キャッシュ。票数の下限で無名の
+   垂れ流しを除く（アニメは新作の票が集まりにくいので低め）。 */
+async function loadTvInitial(){
+  const kind=searchKind;
+  if(kind!=='drama' && kind!=='anime') return;
+  tvMode='initial';
+  if(tvInitialLoading && tvInitialKind===kind) return;
+  if(!getTmdbToken()){ tvResults=[]; tvMsg=''; renderTvBody(); return; }
+  try{
+    const c=JSON.parse(storeGet(LS_TVNEW)||'{}');
+    const e=c[kind];
+    if(e && (Date.now()-e.at)<12*3600*1000 && Array.isArray(e.items) && e.items.length){
+      tvResults=e.items; tvInitialKind=kind; tvMsg=''; renderTvBody(); return;
+    }
+  }catch(err){}
+  tvInitialLoading=true; tvInitialKind=kind;
+  if(!tvResults.length){ tvMsg='読み込み中…'; renderTvBody(); }
+  const seq=++tvSeq;
+  try{
+    const today=new Date(); const pad=n=>String(n).padStart(2,'0');
+    const lte=today.getFullYear()+'-'+pad(today.getMonth()+1)+'-'+pad(today.getDate());
+    const base='/discover/tv?language=ja-JP&include_adult=false&sort_by=first_air_date.desc'
+      +'&first_air_date.lte='+lte
+      +(kind==='anime' ? '&with_genres=16&vote_count.gte=3'
+                       : '&without_genres=16&vote_count.gte=10');
+    const settled=await Promise.allSettled([1,2,3].map(pg=>tmdbFetch(base+'&page='+pg)));
+    if(seq!==tvSeq){ tvInitialLoading=false; return; }
+    const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    if(!ok.length) throw settled[0].reason;
+    const byId={}, out=[];
+    ok.forEach(j=>{ (j.results||[]).forEach(m=>{
+      if(m && m.id && m.poster_path && !byId[m.id]){ byId[m.id]=1; out.push(m); }
+    });});
+    out.sort((a,b)=>String(b.first_air_date||'').localeCompare(String(a.first_air_date||''))
+      || (b.popularity||0)-(a.popularity||0));
+    tvResults=out.slice(0,60); tvMsg=tvResults.length?'':'見つかりませんでした';
+    try{ const c=JSON.parse(storeGet(LS_TVNEW)||'{}'); c[kind]={ at:Date.now(), items:tvResults };
+      storeSet(LS_TVNEW, JSON.stringify(c)); }catch(err){}
+  }catch(e){
+    if(seq!==tvSeq){ tvInitialLoading=false; return; }
+    tvResults=[]; tvMsg=(e&&e.message)?e.message:String(e);
+  }
+  tvInitialLoading=false;
+  renderTvBody();
+}
 function renderTvBody(){
   const wrap=$('tvwrap'); if(!wrap) return;
   const mt=searchKind==='anime'?'anime':'tv';
   let h='';
   if(!getTmdbToken()){
     h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
-  } else if(tvQuery.trim() || searchFilterActive() || searchProvider || searchMode==='browse'){
+  } else if(tvQuery.trim() || searchFilterActive() || searchProvider){
     if(tvMsg) h+='<div class="note">'+esc(tvMsg)+'</div>';
     if(tvResults.length) h+=modeBarHTML()+gridHTML(tvResults.map(tvCardHTML).join(''));
   } else {
+    /* v3.9.74: トップは新作を先に、その下に登録した作品 */
+    if(tvMode==='initial' && tvInitialKind===searchKind && tvResults.length){
+      h+='<div class="secttl">新作</div>'+modeBarHTML()
+        +gridHTML(tvResults.map(tvCardHTML).join(''));
+    } else if(tvMsg){
+      h+='<div class="note">'+esc(tvMsg)+'</div>';
+    }
+    if(searchMode!=='input' && !tvInitialLoading
+       && !(tvMode==='initial' && tvInitialKind===searchKind && tvResults.length)){
+      setTimeout(()=>{ if(!tvQuery.trim() && !searchFilterActive() && !searchProvider) loadTvInitial(); },0);
+    }
     const lib=DB.films.filter(f=>(f.mediaType||'movie')===mt);
     const watched=lib.filter(f=>f.status==='watched'), want=lib.filter(f=>f.status==='want');
-    h+='<div class="secttl">登録した'+(mt==='anime'?'アニメ':'ドラマ')+'</div>'+modeBarHTML();
+    h+='<div class="secttl">登録した'+(mt==='anime'?'アニメ':'ドラマ')+'</div>'
+      +((tvMode==='initial' && tvInitialKind===searchKind && tvResults.length)?'':modeBarHTML());
     h+='<div class="secttl">観た（'+watched.length+'）</div>'
       +(watched.length?gridHTML(watched.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
     h+='<div class="secttl">観たい（'+want.length+'）</div>'
@@ -8058,7 +8126,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.73';
+const APP_VERSION='3.9.74';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
