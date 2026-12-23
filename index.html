@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.4">
+<meta name="app-version" content="3.9.5">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -49,7 +49,7 @@ h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px
    （下部タブ）がステータスバー高さ（実測59pt）だけ縮み、タブの下に余白が残る
    （図鑑 v2.22／33RPM v3.107 の教訓。body固定・overflow:hidden の世代は全部
    同じ浮き方をした）。 */
-main{ padding:12px 14px 0; max-width:640px; margin:0 auto; position:relative; min-height:calc(100dvh + 1px); }
+main{ padding:12px 14px 0; width:100%; max-width:640px; margin:0 auto; position:relative; min-height:calc(100dvh + 1px); }
 .view{ display:none; touch-action:pan-y; }
 .view.on{ display:block; }
 .view.enter-r{ animation:enterR .28s cubic-bezier(.3,.9,.3,1); position:relative; z-index:2; }
@@ -131,7 +131,7 @@ figure.work .cardfoot .btnrow{ margin-top:0; }
 figure.work .fieldrow input[type="date"]{ max-width:100%; min-width:0; }
 figure.work .fieldrow input[type="text"].memo{ min-width:0; }
 figure.work select.selin{ max-width:100%; }
-.grid{ display:grid; gap:10px; margin-top:8px; margin-bottom:6px; align-items:start; }
+.grid{ display:grid; gap:10px; margin-top:8px; margin-bottom:6px; align-items:start; width:100%; }
 .grid.wide{ grid-template-columns:1fr; }
 .grid.def{ grid-template-columns:1fr 1fr; }
 .grid.compact{ grid-template-columns:repeat(3,1fr); gap:10px; }
@@ -387,13 +387,17 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .grid.micro .fmband .fm svg{ width:14px; height:14px; } .grid.micro .fmband .fml{ font-size:8.5px; }
 .matchchip{ position:absolute; right:4px; top:4px; z-index:3; background:rgba(0,0,0,.62); color:#ffd76a; font-size:10px; font-weight:800; padding:2px 6px; border-radius:999px; pointer-events:none; line-height:1.3; }
 /* ---------- 記録マイページ（v3.6.0、Filmarks構造） ---------- */
+/* 記録画面は画面幅いっぱい（本人2026-12-23「記録画面が中央に狭く寄って
+   左右に大きな余白。画面幅いっぱいに広げる」） */
+#v-records, #recordshead, #recordsseg, #calwrap, #statswrap{ width:100%; max-width:none; }
+#v-records .grid, #v-records .mytabs, #v-records .profilerow{ width:100%; }
 .profilerow{ display:flex; align-items:center; gap:14px; padding:6px 2px 14px; }
 .profavatar{ width:64px; height:64px; flex:none; border-radius:50%; background:rgba(128,128,128,.35); color:var(--sub); display:flex; align-items:center; justify-content:center; overflow:hidden; }
 .profavatar svg{ width:44px; height:44px; }
 .profname{ font-size:1.25em; font-weight:800; letter-spacing:.02em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .profstats{ margin-left:auto; flex:none; width:40px; height:40px; background:none; border:none; color:var(--sub); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none; }
 .profstats svg{ width:24px; height:24px; }
-.mytabs{ display:flex; margin:0 -14px 14px; }
+.mytabs{ display:flex; margin:0 0 14px; width:100%; }
 .mytab{ flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:9px 2px 10px; border:none; font:inherit; cursor:pointer; color:#8a6d00; background:#fff3b0; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .mytab svg{ width:24px; height:24px; display:block; }
 .mytab .myn{ font-size:15px; font-weight:800; line-height:1.2; }
@@ -424,37 +428,37 @@ figure.work .ph{ position:relative; }
    人物名が「デヴィッド・リ…」と省略されていた。Filmarksの詳細を型に
    px寸法で締める: 題名20／メタ12／人物名13.5（省略せず折り返す）／
    ポスター118で右列を広く取る。行間はシート内で1.45に固定。 */
-#lightbox .lbcard{ width:100%; max-width:min(560px,100%); min-width:0; overflow-x:hidden; overscroll-behavior-x:none; /* v3.9.3 本人「横スク廃止して」: 詳細シートは横スクロール禁止・全部画面幅に収める */ max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px); text-align:left; padding:18px 14px 16px; line-height:1.45; filter:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#lightbox .lbcard{ width:100%; max-width:min(560px,100%); min-width:0; overflow-x:hidden; overscroll-behavior-x:none; /* v3.9.3 本人「横スク廃止して」: 詳細シートは横スクロール禁止・全部画面幅に収める */ max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px); text-align:left; padding:14px 14px 12px; line-height:1.4; filter:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
 #lbbody{ min-width:0; max-width:100%; overflow-x:hidden; }
 #lbbody *{ max-width:100%; }
 #lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em; padding-right:40px; filter:none; text-shadow:none; }
 #lightbox .dttl .dyr{ color:var(--sub); font-weight:600; font-size:14px; white-space:nowrap; }
 #lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; overflow-wrap:anywhere; }
 #lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; overflow-wrap:anywhere; }
-.dtop{ display:flex; gap:10px; margin-top:12px; align-items:flex-start; max-width:100%; } /* v3.9.4 本人「ポスターとキャストとかの間の余白がきもい。Filmarksと同じ間隔に詰める」 */
+.dtop{ display:flex; gap:10px; margin-top:9px; align-items:flex-start; max-width:100%; } /* v3.9.4 本人「ポスターとキャストとかの間の余白がきもい。Filmarksと同じ間隔に詰める」 */
 .dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督/脚本/キャスト灰色行 */
 .dposter{ position:relative; width:136px; }
 .dposter img{ width:136px; aspect-ratio:2/3; object-fit:cover; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
 .dposter .pfb2{ width:136px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
 .drightcol{ flex:1; min-width:0; } /* v3.9.2 本人「見たとかみたいの位置違くね？」: Filmarksでは観た/観たいは右側・キャスト欄の下（もっと見るの近く）。左ポスターの下ではない */
 .dpeople{ min-width:0; }
-.dphead{ font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.08em; margin:9px 0 3px; line-height:1.3; }
+.dphead{ font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.08em; margin:6px 0 2px; line-height:1.3; }
 .dphead:first-child{ margin-top:0; }
-.dprow{ display:block; width:100%; text-align:left; padding:6px 9px; margin-bottom:4px;
+.dprow{ display:block; width:100%; text-align:left; padding:5px 9px; margin-bottom:3px;
   background:rgba(128,128,128,.16); border:none; border-radius:8px; font:inherit;
   font-size:13.5px; line-height:1.35; color:var(--tx); }
 button.dprow{ cursor:pointer; }
 .dprow .dpn{ font-weight:700; display:block; overflow-wrap:anywhere; }
 .dprow .dpc{ color:var(--sub); font-size:11px; display:block; overflow-wrap:anywhere; }
 .dmore{ color:var(--acc); font-size:12.5px; font-weight:700; padding:3px 2px; cursor:pointer; background:none; border:none; font:inherit; line-height:1.4; }
-.dvote{ display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; line-height:1.3; }
+.dvote{ display:flex; align-items:center; gap:6px; margin-top:6px; flex-wrap:wrap; line-height:1.3; }
 .dvote .vstars{ color:var(--acc); font-size:14px; letter-spacing:1px; }
 .dvote .vnum{ font-weight:800; font-size:15px; }
 .dvote .vsub{ color:var(--sub); font-size:10.5px; width:100%; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
-.dtoggle{ display:flex; gap:0; margin-top:12px; } /* Filmarksの黄色ボタンは右列幅で2分割・隙間なし */
+.dtoggle{ display:flex; gap:0; margin-top:8px; } /* Filmarksの黄色ボタンは右列幅で2分割・隙間なし */
 .dtoggle button{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-  min-height:56px; padding:8px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
+  min-height:48px; padding:6px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
   font:inherit; font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; line-height:1.3;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dtoggle button svg{ width:20px; height:20px; display:block; flex:none; }
@@ -462,15 +466,15 @@ button.dprow{ cursor:pointer; }
 .dtoggle button:first-child{ border-radius:8px 0 0 8px; }
 .dtoggle button:last-child{ border-radius:0 8px 8px 0; }
 /* 予告編は1枠だけ: 検索リンク→（公式が見つかれば）再生ボタン→再生画面 */
-.dtrailer{ margin-top:12px; }
+.dtrailer{ margin-top:9px; }
 #lightbox .dtrailerbtn{ display:flex; align-items:center; justify-content:flex-start; width:100%;
-  min-height:42px; padding:9px; text-align:center; background:rgba(128,128,128,.16);
+  min-height:38px; padding:7px 9px; text-align:center; background:rgba(128,128,128,.16);
   border:none; border-radius:8px; color:var(--tx); font:inherit; font-weight:700;
   font-size:13.5px; line-height:1.3; text-decoration:none; cursor:pointer;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dtrailer iframe{ width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; display:block; background:#000; }
 /* 自分の記録: 評価・鑑賞日を2列、メモ全幅、削除は右下の小ボタン */
-.dactions{ margin-top:14px; border-top:1px solid var(--line); padding-top:11px; }
+.dactions{ margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
 .dactgrid{ display:grid; grid-template-columns:1fr 1.25fr; gap:8px; }
 .dactgrid label{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--sub); font-weight:700; letter-spacing:.05em; line-height:1.3; min-width:0; }
 .dactions select.selin, .dactions input[type="date"], .dactions input[type="text"].memo{
@@ -482,11 +486,16 @@ body.win95 #lightbox .dactions input[type="text"].memo{
   background:var(--wsunken); color:var(--wsunkentx); border-radius:0;
   border:1px solid; border-color:var(--wdark) var(--whi) var(--whi) var(--wdark);
   box-shadow:inset 1px 1px 0 var(--wshadow); color-scheme:light; }
-.dmemorow{ margin-top:8px; }
+.dmemorow{ margin-top:6px; }
 .ddelrow{ display:flex; justify-content:flex-end; margin-top:6px; }
 #lightbox .ddelbtn{ min-height:34px; padding:5px 12px; font-size:12.5px; border-radius:8px; }
-.dsect{ margin-top:18px; }
-.dsecttl{ font-weight:800; font-size:15px; letter-spacing:.04em; margin-bottom:6px; line-height:1.35; }
+/* 自分の評価=星5つタップ（本人2026-12-23「自分の評価は星で付ける形に。星5つで」ドロップダウン廃止） */
+.dstars{ display:flex; gap:2px; align-items:center; min-height:40px; }
+.dstars button{ background:none; border:none; padding:2px; font-size:26px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.dstars button.on{ color:#f5c518; }
+.dstars button.half{ color:#b98a1e; }
+.dsect{ margin-top:12px; }
+.dsecttl{ font-weight:800; font-size:15px; letter-spacing:.04em; margin-bottom:4px; line-height:1.35; }
 #lbprov{ border-top:none; padding-top:0; margin-top:0; font-size:13px; line-height:1.5; }
 .provrow{ display:flex; gap:8px; padding:3px 0; line-height:1.5; }
 .provrow .pl{ flex:none; width:60px; color:var(--sub); font-size:12px; }
@@ -496,7 +505,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
   padding:5px 2px 7px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; line-height:1.35;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .provtab.on{ color:var(--tx); border-bottom-color:var(--acc); }
-.provpanel{ display:none; padding:10px 0 2px; }
+.provpanel{ display:none; padding:7px 0 2px; }
 .provpanel.on{ display:block; }
 .provlogos{ display:flex; flex-wrap:wrap; gap:10px; }
 .provlogo{ width:52px; text-align:center; text-decoration:none; color:inherit; display:block; }
@@ -1162,7 +1171,7 @@ function posterTap(el){
     tmdbId: tid ? parseInt(tid,10) : null, meta:el.getAttribute('data-meta')||'' });
 }
 function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/') : url; }
-function closeLightbox(){ const lb=$('lightbox'); if(lb) lb.classList.remove('open'); LB=null; }
+function closeLightbox(){ const lb=$('lightbox'); if(lb) lb.classList.remove('open'); LB=null; try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){} }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・キャスト／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
@@ -1272,20 +1281,36 @@ function detailVoteHTML(ctx, d){
   if(typeof ctx.score==='number') h+='<span class="vmatch">マッチ度 '+ctx.score+'</span>';
   return h;
 }
+function detailStarsHTML(rating){
+  let h='<div class="dstars" role="radiogroup" aria-label="自分の評価">';
+  for(let i=1;i<=5;i++){
+    const cls=(typeof rating==='number' && rating>=i) ? 'on'
+      : (typeof rating==='number' && rating>=i-0.5) ? 'half' : '';
+    h+='<button type="button" class="'+cls+'" aria-label="星'+i+'" onclick="lbStarTap('+i+')">★</button>';
+  }
+  return h+'</div>';
+}
 function detailActionsHTML(ctx){
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
     : (ctx.tmdbId ? DB.films.find(f=>f.tmdbId===ctx.tmdbId) : null));
   if(lib){
-    ctx.libId=lib.id;
-    return '<div class="dactgrid"><label>自分の評価<select class="selin" id="lb-rating" onchange="lbLibRating(this.value)">'+ratingOptions(lib.rating)+'</select></label>'
+    ctx.libId=lib.id; ctx._rating=(typeof lib.rating==='number')?lib.rating:null;
+    return '<div class="dactgrid"><label>自分の評価'+detailStarsHTML(lib.rating)+'</label>'
       +'<label>鑑賞日<input type="date" value="'+escA(lib.watchedDate||'')+'" onchange="lbLibDate(this.value)"></label></div>'
       +'<div class="dmemorow"><input type="text" class="memo" placeholder="メモ" value="'+escA(lib.memo||'')+'" onchange="lbLibMemo(this.value)"></div>'
       +'<div class="ddelrow"><button class="btn small danger ddelbtn" onclick="lbLibDelete()">削除</button></div>';
   }
-  return '<div class="dactgrid"><label>自分の評価<select class="selin" id="lb-rating">'+ratingOptions(null)+'</select></label></div>';
+  return '<div class="dactgrid"><label>自分の評価'+detailStarsHTML(ctx._rating)+'</label></div>';
 }
-function lbRatingVal(){ const sel=$('lb-rating'); return (sel && sel.value) ? parseFloat(sel.value) : null; }
+function lbStarTap(n){
+  if(!LB) return;
+  const cur=(typeof LB._rating==='number')?LB._rating:null;
+  LB._rating=(cur===n)?null:n; /* 同じ星をもう一度押したら消える */
+  if(LB.libId){ onLibRating(LB.libId, LB._rating); renderAll(); }
+  const el=$('dactions'); if(el) el.innerHTML=detailActionsHTML(LB);
+}
+function lbRatingVal(){ return (LB && typeof LB._rating==='number') ? LB._rating : null; }
 function lbAdd(status){
   if(!LB) return;
   const ctx=LB, rating=lbRatingVal();
@@ -1442,7 +1467,19 @@ async function detailFetch(ctx){
 }
 function detailPlayTrailer(key){
   const el=$('dtrailer'); if(!el) return;
-  el.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(key)+'?autoplay=1&playsinline=1" title="予告編" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  /* 本人2026-12-23「予告編見たけど音出ない」: ambientセッションは消音
+     スイッチで無音になる。予告編再生中だけplaybackに切り替え、
+     mute=0で開始し、読み込み後にunMuteも送る。閉じたらambientへ戻す。 */
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  el.innerHTML='<iframe id="dtrailerframe" src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(key)+'?autoplay=1&mute=0&playsinline=1&enablejsapi=1" title="予告編" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  const fr=$('dtrailerframe');
+  if(fr) fr.addEventListener('load',()=>{
+    try{
+      fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
+      fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
+      fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
+    }catch(e){}
+  });
 }
 function openSimilarDetail(i){
   const m=SIMITEMS[i]; if(!m) return;
@@ -2125,11 +2162,12 @@ const SPH={ items:[], allItems:[], genre:'all', raf:0, dragging:false,
    ように」「TMDb映画ジャンル19種全部＋B級別枠」「B級にZ級入れちゃ
    ダメ。低予算でも作品として成立してるカルト寄りだけ」「Z級はZ級で
    作って。P級はポルノ映画」）:
-   すべて＋19ジャンル＋B級／Z級／P級。B級は投票数が少なく評価が高い
-   カルト寄り（投票150〜3000・平均6.8以上、または専用取得分）、
-   Z級は極端に低評価（投票150以上・平均4.5以下、または専用取得分）、
-   P級はTMDbの成人向けフラグ（adult）。P級は露骨なポスターを出さず
-   色の板で表示する。判定は実データのみで、無いものは入れない。 */
+   すべて＋19ジャンル＋B級／Z級／P級。判定はGPT協議（2026-12-23）方式:
+   投票・平均・adult単独では入れない。誤分類防止優先のスコア＋必須条件＋
+   除外ガード（大作・名作保護・ハード除外ID）。キーワード名・予算・収入・
+   製作会社・シリーズを作品詳細から取り、判定できないものは分類しない。
+   予算・収入0は欠損。優先順位 P>Z>B。P級は露骨なポスターを出さず
+   色の板で表示する。 */
 const SPH_GENRES=[
   ['all','すべて'],
   ['アクション','アクション'],['アドベンチャー','アドベンチャー'],
@@ -2142,11 +2180,74 @@ const SPH_GENRES=[
   ['戦争','戦争'],['西部劇','西部劇'],
   ['B級','B級'],['Z級','Z級'],['P級','P級']];
 const SPH_GENRE_ALIAS={ 'アニメーション':['アニメーション','アニメ'], '恋愛':['恋愛','ロマンス'] };
+const SPH_CLS_EXCLUDE={1218925:1,12493:1,1170608:1}; /* チェンソーマン/天国と地獄/デューンPART3 */
+function sphereClassify(it,d){
+  /* d=作品詳細（budget/revenue/production_companies/belongs_to_collection/
+     keywords/genres/adult）。実データが無い項目は加点も必須充足もしない。 */
+  if(!it || !d) return null;
+  if(it.tmdbId && SPH_CLS_EXCLUDE[it.tmdbId]) return null;
+  const vc=it.vc||d.vote_count||0, va=it.va||d.vote_average||0;
+  const year=it.year||(d.release_date?parseInt(d.release_date.slice(0,4),10):null);
+  const budget=(typeof d.budget==='number' && d.budget>0)?d.budget:null;
+  const revenue=(typeof d.revenue==='number' && d.revenue>0)?d.revenue:null;
+  const kws=((d.keywords&&d.keywords.keywords)||[]).map(k=>String(k.name||'').toLowerCase());
+  const hasKw=list=>list.some(k=>kws.indexOf(k)>=0);
+  const companies=(d.production_companies||[]).map(c=>String(c.name||'').toLowerCase());
+  const hasCo=list=>companies.some(c=>list.some(x=>c.indexOf(x)>=0));
+  const genres=it.genres||(d.genres||[]).map(g=>g.name);
+  const isAnime=genres.indexOf('アニメーション')>=0||genres.indexOf('アニメ')>=0;
+  /* 大作除外ガード先行 */
+  const bigBudget=!year?100000000:year<1980?20000000:year<1990?30000000:year<2000?50000000:year<2010?75000000:100000000;
+  if(vc>=10000) return null;
+  if(budget!==null && budget>=bigBudget) return null;
+  if(revenue!==null && revenue>=300000000) return null;
+  if(d.belongs_to_collection && ((budget!==null&&budget>=50000000)||vc>=5000)) return null;
+  const clearTag=hasKw(['b-movie','z-movie','mockbuster','pornographic film','softcore','hardcore']);
+  if(vc>=500 && va>=7.8 && !clearTag) return null; /* 名作保護 */
+  /* P級: adult単独禁止。Pキーワード＋複数根拠 */
+  const pKw=hasKw(['pornographic film','pornography','hardcore','softcore','sexploitation','adult film','erotic film']);
+  const pCo=hasCo(['vivid','wicked pictures','digital playground','penthouse','hustler','evil angel','brazzers','marc dorcel','private media']);
+  let pScore=0;
+  if(hasKw(['pornographic film','pornography'])) pScore+=4;
+  if(hasKw(['hardcore'])) pScore+=4;
+  if(hasKw(['softcore'])) pScore+=3;
+  if(hasKw(['sexploitation'])) pScore+=3;
+  if(hasKw(['erotic film','adult film'])) pScore+=2;
+  if(d.adult||it.adult) pScore+=2;
+  if(pCo) pScore+=2;
+  if(pKw && (d.adult||it.adult||hasKw(['softcore','hardcore'])||pCo) && pScore>=5) return 'P級';
+  /* Z級: Zタグ/制作形態＋極低予算かZ系会社。低評価だけでは入れない */
+  const zKw=hasKw(['z-movie','mockbuster','so bad it\'s good','so bad its good']);
+  const zCo=hasCo(['the asylum','polonia','wild eye releasing','srscinema','srs cinema']);
+  let zScore=0;
+  if(hasKw(['z-movie'])) zScore+=4;
+  if(hasKw(['mockbuster'])) zScore+=3;
+  if(hasKw(['so bad it\'s good','so bad its good'])) zScore+=3;
+  if(budget!==null&&budget<=500000) zScore+=3; else if(budget!==null&&budget<=2000000) zScore+=2;
+  if(zCo) zScore+=3;
+  if(va>0&&va<=4.5) zScore+=1;
+  if(vc>=200) zScore+=1;
+  if(zKw && ((budget!==null&&budget<=2000000)||zCo) && zScore>=7) return 'Z級';
+  /* B級: 親和ジャンル＋B傾向＋（低予算かB専門会社）。評価加点なし。アニメ自動除外 */
+  if(isAnime) return null;
+  const bGenre=genres.some(g=>['ホラー','スリラー','SF','ファンタジー','ミステリー','犯罪','アクション','西部劇'].indexOf(g)>=0);
+  const bKw=hasKw(['b-movie','cult film','exploitation film','grindhouse','slasher','monster movie','drive-in']);
+  const bCo=hasCo(['troma','full moon','cannon films','cannon group','new world pictures','american international pictures','hammer film']);
+  const lowBudget=budget!==null&&budget<=15000000;
+  let bScore=0;
+  if(hasKw(['b-movie'])) bScore+=3;
+  if(hasKw(['cult film','exploitation film','grindhouse'])) bScore+=2;
+  if(hasKw(['slasher','monster movie','drive-in'])) bScore+=1;
+  if(budget!==null&&budget<=5000000) bScore+=3; else if(lowBudget) bScore+=2;
+  if(bCo) bScore+=3;
+  if(bGenre) bScore+=1;
+  if(vc>0&&vc<=3000) bScore+=1;
+  if(bGenre && bKw && (lowBudget||bCo) && bScore>=5) return 'B級';
+  return null;
+}
 function sphereItemInGenre(it,key){
   if(!key || key==='all') return true;
-  if(key==='B級') return !!(it.bgrade || (it.vc>=150 && it.vc<=3000 && it.va>=6.8));
-  if(key==='Z級') return !!(it.zgrade || (it.vc>=150 && it.va>0 && it.va<=4.5));
-  if(key==='P級') return it.adult===true;
+  if(key==='B級'||key==='Z級'||key==='P級') return it.cls===key;
   const names=SPH_GENRE_ALIAS[key]||[key];
   return (it.genres||[]).some(g=>names.indexOf(g)>=0);
 }
@@ -2384,15 +2485,24 @@ async function sphereFetchTmdb(){
   Object.keys(TMDB_GENRES).forEach(gid=>{
     reqs.push({url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=100&with_genres='+gid+'&page=1'});
   });
-  /* B級: 低予算でも作品として成立してるカルト寄り。投票が少なく評価が高いものだけ（Z級は入れない） */
-  for(let pg=1;pg<=3;pg++)
-    reqs.push({tag:'bgrade',url:'/discover/movie?language=ja-JP&sort_by=vote_average.desc&vote_count.gte=150&vote_count.lte=3000&vote_average.gte=6.8&with_genres=27|53|878|14|9648|80&page='+pg});
-  /* Z級: 極端に低評価の珍品 */
-  for(let pg=1;pg<=3;pg++)
-    reqs.push({tag:'zgrade',url:'/discover/movie?language=ja-JP&sort_by=vote_average.asc&vote_count.gte=200&vote_average.lte=4.5&page='+pg});
-  /* P級: 成人向けフラグ。露骨なポスターは表示しない（posterを持たせない） */
-  for(let pg=1;pg<=2;pg++)
-    reqs.push({tag:'adult',url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&include_adult=true&page='+pg});
+  /* B/Z/P候補: キーワード名を/search/keywordで実在確認してからIDを使う
+     （推測ハードコード禁止）。候補は後段で作品詳細を取りsphereClassifyで判定。 */
+  const clsKwNames=['b-movie','cult film','exploitation film','grindhouse','z-movie','mockbuster','pornographic film','softcore','erotic film'];
+  const kwIds={};
+  try{
+    const kwRes=await Promise.allSettled(clsKwNames.map(n=>tmdbFetch('/search/keyword?query='+encodeURIComponent(n))));
+    kwRes.forEach((r,i)=>{
+      if(r.status!=='fulfilled') return;
+      const hit=((r.value&&r.value.results)||[]).find(k=>String(k.name||'').toLowerCase()===clsKwNames[i]);
+      if(hit && hit.id) kwIds[clsKwNames[i]]=hit.id;
+    });
+  }catch(e){}
+  if(rev!==dataRev) return;
+  Object.keys(kwIds).forEach(n=>{
+    const adultKw=(n==='pornographic film'||n==='softcore'||n==='erotic film');
+    for(let pg=1;pg<=2;pg++)
+      reqs.push({tag:'clscand',url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=20&with_keywords='+kwIds[n]+(adultKw?'&include_adult=true':'')+'&page='+pg});
+  });
   let settled;
   try{ settled=await Promise.allSettled(reqs.map(r=>tmdbFetch(r.url))); }catch(e){ return; }
   if(rev!==dataRev) return;
@@ -2405,7 +2515,7 @@ async function sphereFetchTmdb(){
     const tag=reqs[ri].tag;
     (r.value.results||[]).forEach(m=>{
       if(!m || !m.id || inLib.has(m.id)) return;
-      const isAdult=!!(m.adult || tag==='adult');
+      const isAdult=!!m.adult;
       if(!isAdult && !m.poster_path) return;
       let it=byId.get(m.id);
       if(!it){
@@ -2414,11 +2524,10 @@ async function sphereFetchTmdb(){
           director:'', genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
           poster:isAdult?null:'https://image.tmdb.org/t/p/w185'+m.poster_path,
           score:null, pop:m.popularity||0, vc:m.vote_count||0, va:m.vote_average||0,
-          adult:isAdult, bgrade:false, zgrade:false, originLang:m.original_language||null };
+          adult:isAdult, cls:null, clsCand:false, originLang:m.original_language||null };
         byId.set(m.id,it); cand.push(it);
       }
-      if(tag==='bgrade' && it.va>=6.8) it.bgrade=true;
-      if(tag==='zgrade' && it.va>0 && it.va<=4.5) it.zgrade=true;
+      if(tag==='clscand') it.clsCand=true;
       if(isAdult){ it.adult=true; it.poster=null; it._img=null; it._imgState='err'; }
       if(!it.vc && m.vote_count) it.vc=m.vote_count;
       if(!it.va && m.vote_average) it.va=m.vote_average;
@@ -2426,6 +2535,20 @@ async function sphereFetchTmdb(){
   });
   if(!cand.length){ sphereGenreBar(); return; }
   cand.sort((a,b)=>((b.pop*Math.log10(b.vc+10))-(a.pop*Math.log10(a.vc+10))));
+  /* B/Z/P判定: 候補だけ作品詳細（予算・会社・キーワード等）を取って判定 */
+  const clsPool=cand.filter(it=>it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]).slice(0,180);
+  for(let i=0;i<clsPool.length;i+=12){
+    if(rev!==dataRev) return;
+    const batch=clsPool.slice(i,i+12);
+    const details=await Promise.allSettled(batch.map(it=>
+      tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=keywords')));
+    details.forEach((r,j)=>{
+      if(r.status!=='fulfilled' || !r.value) return;
+      const it=batch[j];
+      it.cls=sphereClassify(it,r.value);
+      if(it.cls==='P級' || it.adult){ it.adult=it.adult||it.cls==='P級'; it.poster=null; it._img=null; it._imgState='err'; }
+    });
+  }
   /* 上限1000枚の中で、B級/Z級/P級と各ジャンルが消えないよう優先枠を取る */
   const cap=Math.max(0,1000-(SPH.allItems||[]).length);
   const chosen=[], chosenSet=new Set();
@@ -2437,9 +2560,9 @@ async function sphereFetchTmdb(){
       chosenSet.add(it); chosen.push(it); c++;
     }
   };
-  take(cand.filter(it=>it.bgrade),110);
-  take(cand.filter(it=>it.zgrade),110);
-  take(cand.filter(it=>it.adult),90);
+  take(cand.filter(it=>it.cls==='B級'),110);
+  take(cand.filter(it=>it.cls==='Z級'),110);
+  take(cand.filter(it=>it.cls==='P級'),90);
   SPH_GENRES.slice(1,20).forEach(g=>{
     take(cand.filter(it=>sphereItemInGenre(it,g[0])),35);
   });
@@ -4552,6 +4675,12 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.5', d:'2026年12月23日', notes:[
+    '詳細全体の縦の間隔をFilmarks並みに詰めた。観るまでの幅が狭くなった',
+    '予告編を再生した時に音が出るようにした',
+    '自分の評価は星5つをタップして付ける形にした（ドロップダウン廃止）。同じ星をもう一度押すと消える',
+    '記録画面を画面幅いっぱいに広げた。プロフィール・タブ・サイズ切替・カードグリッド全部が左右の余白なしで並ぶ',
+    'B級／Z級／P級の基準を作り直した。投票数や平均や成人向けフラグだけでは入れず、キーワード・予算・製作会社などの複数根拠と大作・名作の除外ガードで判定する。チェンソーマンや天国と地獄がB級に、デューンがP級に入る誤分類を防ぐ']},
   { v:'3.9.4', d:'2026年12月23日', notes:[
     '詳細のポスターとキャスト欄の間の余白をFilmarksと同じ間隔に詰めた。ポスターもFilmarksと同じくらい大きくした']},
   { v:'3.9.3', d:'2026年12月23日', notes:[
@@ -5435,7 +5564,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.4';
+const APP_VERSION='3.9.5';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
