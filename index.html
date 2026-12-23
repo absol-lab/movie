@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.57">
+<meta name="app-version" content="3.9.58">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Popcorn">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#D99A16">
 <script>/* v3.9.34 本人「すぐにアプデされるようにして欲しい」: 本体が読み終わる前に
    最新版の確認を始める。先頭4KBだけ取り、版数が新しければ本体側が即取り直す。 */
@@ -26,7 +26,7 @@ window.__updProbe=(function(){try{return fetch(location.pathname+"?cv="+Date.now
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html,body{ margin:0; padding:0; background:var(--bg); color:var(--tx); font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; touch-action:manipulation; }
 html{ background:#141210; }
-body{ padding-bottom:96px; font-size:16px; line-height:1.6; -webkit-text-size-adjust:100%; }
+body{ padding-top:var(--hdrh, calc(env(safe-area-inset-top, 0px) + 33px)); padding-bottom:96px; font-size:16px; line-height:1.6; -webkit-text-size-adjust:100%; }
 button{ font:inherit; color:inherit; background:none; border:none; cursor:pointer; padding:0; }
 input,textarea,select{ font:inherit; color:inherit; }
 input,textarea,select{ font-size:max(16px,1em); } /* iOS: 入力欄が16px未満だとフォーカス時に自動ズームして戻らなくなる。入力欄は常に16px以上（ピンチズームは残す） */
@@ -40,7 +40,14 @@ a{ color:var(--acc); }
    （winテーマ、ヘッダー30-34px）の寸法を移植。ロゴは削除済みのまま復活させない。
    Arcanum: .toprow padding-top safe+2/bottom2/左右7/gap4、
    ベル・歯車ボタン32x28・svg20、件数表示11px、同期ドット8px。 */
-header{ position:sticky; top:0; z-index:20; background:rgba(20,18,16,.92); backdrop-filter:blur(8px); padding:calc(env(safe-area-inset-top, 0px) + 2px) 7px 2px; border-bottom:1px solid var(--line); }
+/* v3.9.58 本人「上がボケてる」「これと同じにして」「多分ボケるのは
+   位置の問題だからフォーマットと位置をArcanumに合わせて」:
+   Arcanum v5.82.374 header.top の型を移植。sticky＋backdrop-filter
+   ぼかし＋black-translucent の組み合わせで、iOSの上端スクロール
+   エッジぼかしがヘッダー全体（版・保存時刻・ベル・歯車）にかかって
+   いた。Arcanumは fixed＋無地背景＋status-bar default で鮮明。
+   body は --hdrh（fitHeaderTop が実測）分の padding-top を持つ。 */
+header{ position:fixed; top:0; left:0; right:0; z-index:30; background:var(--bg); padding:calc(env(safe-area-inset-top, 0px) + 2px) 7px 2px; border-bottom:1px solid var(--line); }
 h1{ font-size:1.06em; margin:0; letter-spacing:.14em; font-weight:700; }
 h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px; }
 #syncbar{ display:flex; align-items:center; gap:7px; margin-top:7px; background:none; border:none; color:var(--sub); font-size:.8em; padding:4px 0; cursor:pointer; text-align:left; width:100%; }
@@ -359,7 +366,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #nav button{ flex:1; position:relative; z-index:1; background:none; border:none; color:var(--sub); height:100%; cursor:pointer; letter-spacing:.02em; font-size:10px; white-space:nowrap; padding:0 1px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
 #nav button svg{ width:21px; height:21px; flex:none; }
 #nav button.on{ color:var(--tx); font-weight:700; }
-#verBadge{ position:fixed; top:calc(env(safe-area-inset-top, 0px) + 2px); left:0; right:0; text-align:center; z-index:39; font-size:11px; font-weight:700; letter-spacing:.03em; color:#ece5d8; opacity:1; pointer-events:none; white-space:nowrap; }
+#verBadge{ position:fixed; top:calc(env(safe-area-inset-top, 0px) + 21px); left:auto; right:88px; text-align:center; z-index:39; font-size:9px; font-weight:700; letter-spacing:.03em; color:#ece5d8; opacity:1; pointer-events:none; white-space:nowrap; } /* v3.9.58: Arcanum win #verBadge の位置・寸法（上中央はステータスバーのぼかし域だった） */
 /* ---------- lightbox ---------- */
 #lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.78); display:none; align-items:flex-start; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 18px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); backdrop-filter:none; -webkit-backdrop-filter:none; } /* v3.9.1 本人「詳細シートの上がボケてる」: シート上端を画面上端から離し、題名付近にぼかし（上端のスクロールエッジ／背景ぼかし）がかからない形 */
 #lightbox.open{ display:flex; animation:fadein .25s ease; }
@@ -811,7 +818,7 @@ body.win95 header{
   box-shadow:inset 0 1px 0 var(--whi), inset 0 -1px 0 var(--wshadow);
 }
 body.win95 h1 .en{ color:#631319; }
-body.win95 #savetime{ color:#4a3517; }
+body.win95 #savetime{ color:#190A05; }
 body.win95 #verBadge{ color:#190A05; opacity:1; font-family:var(--wfont); }
 body.win95 #bellbtn, body.win95 #gearbtn{
   background:var(--panel); color:var(--wfacetx); border-radius:0;
@@ -1096,8 +1103,8 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
     <div class="hrow">
       <span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span>
       <span id="savetime"></span>
-      <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span id="bellbadge"></span></button>
-      <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.2 2.6a.6.6 0 01-.55.9H5.35a.6.6 0 01-.55-.9L6 16z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg><span id="bellbadge"></span></button>
+      <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
   </header>
 
@@ -6126,6 +6133,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.58', d:'2026年12月23日', notes:[
+    '上のヘッダー（版表示・保存時刻・ベル・歯車）がボケて見えたのを、Arcanumと同じフォーマットと位置に合わせて直した。ヘッダーを固定＋無地にして上端のぼかしがかからない形にし、版表示もArcanumと同じ右下の位置へ移した',
+  ]},
   { v:'3.9.57', d:'2026年12月23日', notes:[
     '予告タブの並びを、予告動画の下に映画のタイトルとジャンルなどを詰め、その下にキャストのカードを横スクロールで並べ、その下に紹介文、の順にした。キャストのカードを押すとその人の出演作へ行ける',
   ]},
@@ -7694,8 +7704,14 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.57';
+const APP_VERSION='3.9.58';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
+/* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
+   --hdrh に渡し、body の padding-top が追従する。 */
+function fitHeaderTop(){ const hdr=document.querySelector('header'); if(hdr) document.documentElement.style.setProperty('--hdrh', hdr.offsetHeight+'px'); }
+fitHeaderTop();
+window.addEventListener('resize', fitHeaderTop);
+window.addEventListener('orientationchange', fitHeaderTop);
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
   sp.classList.remove('wait'); sp.classList.add('hide');
