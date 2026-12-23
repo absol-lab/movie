@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.74">
+<meta name="app-version" content="3.9.75">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2222,11 +2222,12 @@ function ytSignIn(){
       callback: function(resp){
         if(resp && resp.access_token){
           rememberYtSignedIn();
-          ytSignInNote('Googleサインイン済みです。広告が残る時は「YouTubeにログイン」で開いた画面の中でログインしてください。');
-          const b=$('ytsigninbtn'); if(b) b.textContent='Googleサインイン済み（もう一度）';
+          ytSignInNote('ログイン済みです。予告編を再生して広告が出ないか確認してください。広告が残る時は、ホーム画面から開き直してもう一度再生してください。');
+          const b=$('ytsigninbtn'); if(b) b.textContent='ログイン済み（もう一度）';
           /* 再生中の埋め込みはサインイン前に生まれている。作り直して
              サインイン済みの保存領域で生まれた埋め込みにする。 */
           if(LB && LB._trailerPlaying && LB._trailerKey) detailPlayTrailer(LB._trailerKey);
+          if(typeof currentView!=='undefined' && currentView==='trailer' && typeof trailerStop==='function' && typeof trailerSyncCurrent==='function'){ trailerStop(); trailerSyncCurrent(); }
         }
       },
       error_callback: function(){ /* 閉じた・拒まれたポップアップでは何も変わらない */ }
@@ -6435,6 +6436,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.75', d:'2026年12月23日', notes:[
+    '設定の「YouTubeにログイン」を押すとYouTubeアプリに飛んでいたのを直した。33RPMの弾く画面と同じく、アプリの中でポップアップでログインが完結する形にした',
+  ]},
   { v:'3.9.74', d:'2026年12月23日', notes:[
     'ドラマとアニメのトップに新作を表示するようにした',
   ]},
@@ -6881,20 +6885,23 @@ function renderPanel(){
   }
   else if(key==='youtube'){
     h='<div class="card"><div style="font-weight:700">YouTube</div>'
-      /* v3.9.33 本人「YouTubeにログインを押すとYouTubeアプリに飛んじゃう」:
-         youtube.com への素のリンクはiOSのユニバーサルリンクでアプリが開く。
-         v3.9.53 本人「広告消したい」「ログイン押したら」400エラー:
-         v3.9.33 の戻り先（continue=このアプリ）は service=youtube では
-         Googleに弾かれて400になる（実測）。戻り先は youtube.com 本体で
-         なければならない。ただし押す先自体は accounts.google.com の
-         素のリンク（targetなし）なので、アプリ内ブラウザのシートで開き、
-         ログイン後の youtube.com への移動はシートの中で起きる。
-         youtube.com を直接踏まないのでYouTubeアプリに飛ばず、シート内で
-         YouTube本体の第一者セッションが作れる（Arcanum実機解決形
-         2026-11-17と同じ土台＋トラッキング防止オフで埋め込み広告なし）。 */
-      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F">YouTubeにログイン</a>'
-      +'<button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'サインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">「YouTubeにログイン」で開いた画面の中でログインし、YouTubeの画面が出たら左上の✕で閉じてから予告編を再生してください。Premiumのアカウントなら広告なしになります。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
+      /* v3.9.75 本人「ログイン押したらアプリ飛ぶ」＋「33RPMの弾くタブで
+         どうやってログイン・広告なしを成立させたか、ソースを実物で確認
+         して同じ形に」。33RPM現行 tsYtSignIn（music-standalone実ソース
+         確認）: 主経路はGSIポップアップ（initTokenClient、ux_mode popup、
+         scope openid email、同じクライアントID）で、アプリの中で
+         サインインが完結し、セッションがこのアプリの保存領域に残る。
+         埋め込みは tsEmbedHtml と同形（youtube.com、storage-access、
+         referrerpolicy、rel=0）で既に一致。v3.9.53 の素リンク
+         （ServiceLogin→continue youtube.com）は、押した先が
+         accounts.google.com でも、ログイン後の youtube.com への移動が
+         iOSユニバーサルリンクでYouTubeアプリを開いてしまった（実機）。
+         修正: 素リンクを廃止し、33RPMと同じGSIポップアップを唯一の
+         入口にする。33RPMにあるGSI未読込時の画面ごと移動フォール
+         バックは、まさにアプリへ飛ぶ経路なので入れず、読み込んで
+         もう一度押す形にする（ytSignIn内）。 */
+      +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'ログイン済み（もう一度）':'YouTubeにログイン')+'</button></div>'
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">押すとアプリの中でログイン画面が開きます（YouTubeアプリには飛びません）。ログインしたら予告編を再生してください。Premiumのアカウントなら広告なしになります。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -8126,7 +8133,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.74';
+const APP_VERSION='3.9.75';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
