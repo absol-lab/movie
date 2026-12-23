@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.15">
+<meta name="app-version" content="3.9.16">
 <title>Popcorn</title>
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-512.png">
@@ -65,11 +65,11 @@ main{ padding:12px 14px 0; width:100%; max-width:640px; margin:0 auto; position:
 @keyframes fadein{ from{ opacity:0; transform:translateX(8px);} to{ opacity:1; transform:none;} }
 @media (prefers-reduced-motion: reduce){ .view.enter-r,.view.enter-l,.view.exit-l,.view.exit-r{ animation:none; } #splash{ transition:none; } }
 /* ---------- generic (Musilabo) ---------- */
-.secttl{ font-size:1em; margin:16px 2px 8px; letter-spacing:.06em; font-weight:700; }
+.secttl{ font-size:.95em; margin:12px 2px 6px; letter-spacing:.06em; font-weight:700; }
 .secttl:first-child{ margin-top:2px; }
 .note{ color:var(--sub); font-size:.83em; line-height:1.65; margin:6px 2px; }
 .card{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
-.btn{ appearance:none; border:1px solid var(--line); background:var(--panel2); color:var(--tx); border-radius:999px; padding:11px 18px; min-height:48px; font-size:.85em; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+.btn{ appearance:none; border:1px solid var(--line); background:var(--panel2); color:var(--tx); border-radius:999px; padding:9px 16px; min-height:44px; font-size:.85em; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
 .btn.primary{ background:var(--acc); border-color:var(--acc); color:#1c1508; font-weight:700; }
 .btn.small{ min-height:44px; padding:8px 14px; font-size:.8em; }
 .btn.on{ background:var(--acc); color:#1c1508; border-color:var(--acc); font-weight:700; }
@@ -78,8 +78,8 @@ main{ padding:12px 14px 0; width:100%; max-width:640px; margin:0 auto; position:
 textarea,input.textin,select.textin{ width:100%; background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:11px 12px; font-size:max(16px,.92em); }
 textarea{ min-height:56px; resize:vertical; }
 .selin{ background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:9px 10px; font-size:max(16px,.92em); }
-.chiprow{ display:flex; gap:7px; flex-wrap:wrap; margin:8px 0 4px; }
-.tagchip,.chip{ border:1px solid var(--line); background:var(--panel); color:var(--sub); border-radius:999px; padding:7px 13px; font-size:.8em; min-height:44px; cursor:pointer; display:inline-flex; align-items:center; }
+.chiprow{ display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 2px; }
+.tagchip,.chip{ border:1px solid var(--line); background:var(--panel); color:var(--sub); border-radius:999px; padding:5px 12px; font-size:12.5px; min-height:36px; cursor:pointer; display:inline-flex; align-items:center; }
 .tagchip.on,.chip.on{ background:var(--acc); color:#1c1508; border-color:var(--acc); font-weight:700; }
 span.tagchip,span.chip{ cursor:default; }
 .axchips{ display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
@@ -131,7 +131,7 @@ figure.work .cardfoot .btnrow{ margin-top:0; }
 figure.work .fieldrow input[type="date"]{ max-width:100%; min-width:0; }
 figure.work .fieldrow input[type="text"].memo{ min-width:0; }
 figure.work select.selin{ max-width:100%; }
-.grid{ display:grid; gap:10px; margin-top:8px; margin-bottom:6px; align-items:start; width:100%; }
+.grid{ display:grid; gap:10px; margin-top:6px; margin-bottom:4px; align-items:start; width:100%; }
 .grid.wide{ grid-template-columns:minmax(0,1fr); }
 .grid.def{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 .grid.compact{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
@@ -150,7 +150,7 @@ figure.work select.selin{ max-width:100%; }
 .grid.micro figure.work .yrs{ font-size:8.5px; -webkit-line-clamp:1; }
 .grid.mini figure.work .btn, .grid.micro figure.work .btn{ min-height:40px; padding:6px 8px; font-size:11px; width:100%; }
 .grid.mini figure.work .provline, .grid.micro figure.work .provline{ font-size:10px; line-height:1.45; }
-.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:5px; justify-content:flex-start; } /* v3.6.8 サイズ切替は左寄せ（全タブ共通） */
+.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:4px; justify-content:flex-start; } /* v3.6.8 サイズ切替は左寄せ（全タブ共通） */
 .modebar{ display:flex; margin-top:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
 .modebar button{ flex:1; background:none; border:none; border-left:1px solid var(--line); padding:9px 0; font-size:12.5px; letter-spacing:.06em; color:var(--sub); font-family:inherit; min-height:48px; cursor:pointer; }
 .modebar button svg{ width:19px; height:19px; display:block; margin:0 auto; }
@@ -555,8 +555,9 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .doverview{ font-size:13.5px; line-height:1.75; overflow-wrap:anywhere; }
 .dtagline{ font-weight:800; font-size:14.5px; line-height:1.5; margin-bottom:6px; }
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
-.searchkinds{ display:flex; gap:6px; margin:10px 0 4px; overflow-x:auto; }
-.searchkinds .tagchip{ flex:1; white-space:nowrap; }
+.searchkinds{ display:flex; gap:6px; margin:8px 0 2px; overflow-x:auto; scrollbar-width:none; } /* v3.9.16 本人「上の映画/ドラマ等のボックスがデカすぎ。33RPMの切替型に」: 33RPM .sortseg 実測（min-height36・padding5px 13px・12.5px・gap6・flex:noneで文字幅） */
+.searchkinds::-webkit-scrollbar{ display:none; }
+.searchkinds .tagchip{ flex:none; white-space:nowrap; min-height:36px; padding:5px 13px; font-size:12.5px; letter-spacing:.06em; justify-content:center; }
 .histrow{ display:flex; align-items:center; gap:8px; width:100%; text-align:left;
   padding:11px 4px; background:none; border:none; border-bottom:1px solid var(--line2);
   font:inherit; color:var(--tx); cursor:pointer; }
@@ -3666,8 +3667,8 @@ function renderInput(){
      下の登録一覧にしか無かった。画面上部に左寄せセグメントを戻し、
      TMDb結果・カタログ・登録一覧の全グリッドに効かせる（重複は下で削除）。 */
   h+=modeBarHTML();
-  /* --- TMDb search (top) --- */
-  h+='<div class="secttl">TMDbで探す</div>';
+  /* --- TMDb search (top) --- v3.9.16 本人「TMDbで探す／カタログから探すは
+     ボタンじゃないよね。いる？」: 見出しバーを消し、結果はそのまま並べる。 */
   const tok=getTmdbToken();
   if(!tok){
     h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
@@ -3675,8 +3676,7 @@ function renderInput(){
     h+=searchBarHTML('tmdbq','映画のタイトルで検索',tmdbQuery,'onTmdbQueryInput','doTmdbSearch');
     h+='<div id="tmdbresults">'+tmdbResultsHTML()+'</div>';
   }
-  /* --- catalog search --- */
-  h+='<div class="secttl">カタログから探す</div>';
+  /* --- catalog search ---（見出しバーなし v3.9.16） */
   h+='<div class="searchrow"><input class="textin" id="catq" type="search" placeholder="タイトル・監督で検索" value="'+escA(catalogQuery)+'" oninput="onCatalogQuery(this.value)"></div>';
   h+='<div id="catlist" style="margin-top:10px">'+catalogListHTML()+'</div>';
   wrap.innerHTML=h;
@@ -4889,6 +4889,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.16', d:'2026年12月23日', notes:[
+    '検索画面の「TMDbで探す」「カタログから探す」の見出しバーを消した。ボタンではないので置かない。検索結果はそのまま並ぶ',
+    '映画／ドラマ／アニメ／監督／キャストの切替ボックスを小さくした。33RPMの切替と同じ寸法（高さ36px・文字12.5px）で、横いっぱいに伸ばさず文字の幅だけ。全体の寸法も詰めた（見出し・チップ・ボタン・グリッドの間隔）'] },
   { v:'3.9.15', d:'2026年12月23日', notes:[
     '検索画面にカードのサイズ切替を戻した。映画の検索では下の方にしか無く、見えなくなっていた。画面の上に左寄せで置き、TMDbの結果・カタログ・登録した映画の全部に効く。おすすめ・ドラマ・アニメ・監督・キャスト・記録にも同じ切替がある'] },
   { v:'3.9.14', d:'2026年12月23日', notes:[
@@ -5801,7 +5804,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.15';
+const APP_VERSION='3.9.16';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
