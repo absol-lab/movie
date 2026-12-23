@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.34">
+<meta name="app-version" content="3.9.35">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -986,7 +986,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
 
   <nav id="nav"><div id="navind"></div>
     <button data-v="rec" class="on" onclick="showView('rec')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>おすすめ</span></button>
-    <button data-v="search" onclick="showView('search')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
+    <button data-v="search" onclick="showView('search',true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><span>検索</span></button>
     <button data-v="records" onclick="showView('records')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M13.5 8v2M13.5 11.5v2M13.5 15v2"/></svg><span>記録</span></button>
   </nav>
   <div id="recfloat"></div>
@@ -4717,7 +4717,9 @@ function loadMoreTmdb(){
 
 async function registerTmdb(i, status, ratingArg){
   const m=tmdbResults[i]; if(!m) return;
-  if(filmByTmdbId(m.id)){ alert('すでに登録されています。'); return; }
+  /* v3.9.35 本人「これうざい」: 登録・登録済みのダイアログは出さない。
+     結果は帯のチェック表示で分かる。 */
+  if(filmByTmdbId(m.id)) return;
   const rating=(typeof ratingArg==='number') ? ratingArg : null;
   let director='', runtime=null;
   try{
@@ -4734,7 +4736,6 @@ async function registerTmdb(i, status, ratingArg){
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
     status:(status==='want'?'want':'watched'), rating:(status==='want'?null:rating), memo:null, watchedDate:null });
   touch(); renderAll();
-  alert('登録しました');
 }
 
 /* ================= watch providers (TMDb / JustWatch, region JP) =================
@@ -5554,6 +5555,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.35', d:'2026年12月23日', notes:[
+    '登録した時に出ていた「登録しました」のダイアログをやめた。登録済み・保存・インポートの同種のダイアログも全部やめた（削除とインポート置き換えの確認は残した）',
+    '検索履歴は検索タブを押した時だけ表示するようにした。入力を消した時や他の画面から戻った時には出ない',
+  ]},
   { v:'3.9.34', d:'2026年12月23日', notes:[
     'すぐにアプデされる形にした。開き直した時・画面に戻った時に毎回最新版を確認し、新しければその場で取り直す。開いたままでも1分ごとに確認する',
     '壁のジャンル選択に観たい・名作・傑作を入れた。観たいは自分の観たいリストだけの壁、名作はTMDb平均8.0以上・投票1000以上、傑作は平均8.4以上・投票3000以上の実データ判定',
@@ -5907,7 +5912,7 @@ function renderPanel(){
     h='<div class="card"><div style="font-weight:700">データ</div><div class="btnrow">'
       +'<button class="btn" onclick="exportData()">エクスポート</button>'
       +'<button class="btn" onclick="document.getElementById(\'importfile\').click()">インポート</button>'
-      +'</div><div class="note" style="margin-top:6px">インポートは movie.json と同じ形式の JSON を読み込み、今のデータを置き換えます。</div></div>';
+      +'</div><div class="note" style="margin-top:6px">インポートは movie.json と同じ形式の JSON を読み込み、今のデータを置き換えます。</div><div class="note" id="importstat" style="margin-top:6px"></div></div>';
   }
   else if(key==='profile'){
     h='<div class="card"><div style="font-weight:700">名前</div>'
@@ -5947,7 +5952,6 @@ function saveTmdbToken(){
   DB.tmdbToken=v; touch(); /* 同期データにも保存（空なら削除が伝播） */
   storeDel(LS_CAST); ensureCastData(); /* 古いキャッシュを捨てて取り直す */
   refreshSettings(); renderInput();
-  alert('保存しました。');
 }
 function clearTmdbToken(){
   storeDel(LS_TMDB); storeSet(LS_TMDB_SYNCED,'1');
@@ -5970,9 +5974,9 @@ function importDataFile(input){
       DB=d;
       DB.updatedAt=Date.now(); /* imported data wins the next sync and uploads */
       saveLocal(); reconcileTmdbToken(); scheduleSync(); renderAll();
-      alert('インポートしました（映画'+DB.films.length+'件）。');
+      const ist=$('importstat'); if(ist) ist.textContent='インポートしました（映画'+DB.films.length+'件）。';
     }catch(e){
-      alert('読み込めませんでした：'+((e && e.message) ? e.message : e));
+      const ist=$('importstat'); if(ist) ist.textContent='読み込めませんでした：'+((e && e.message) ? e.message : e);
     }
   };
   reader.readAsText(file);
@@ -5990,6 +5994,10 @@ const SEARCH_KINDS=[['movie','映画'],['drama','ドラマ'],['anime','アニメ
 let searchKind='movie';
 let tvQuery='', tvResults=[], tvMsg='', tvSeq=0, tvTimer=null;
 const LS_SEARCH_HIST='movie.searchhistory.v1';
+/* v3.9.35 本人「検索履歴は検索タブを押した時だけ表示する」:
+   タブ押下でだけ armed になり、入力・検索実行・履歴タップ・他画面へ
+   移ると解除。入力を消しても再表示しない。 */
+let searchHistArmed=false;
 function searchHistLoad(){
   try{ const a=JSON.parse(storeGet(LS_SEARCH_HIST)||'[]'); return Array.isArray(a)?a:[]; }
   catch(e){ return []; }
@@ -6000,9 +6008,10 @@ function searchHistSave(q){
   a.unshift({ q:q, kind:searchKind, at:Date.now() });
   storeSet(LS_SEARCH_HIST, JSON.stringify(a.slice(0,20)));
 }
-function searchHistClear(){ storeDel(LS_SEARCH_HIST); renderSearchHead(); }
+function searchHistClear(){ searchHistArmed=false; storeDel(LS_SEARCH_HIST); renderSearchHead(); }
 function searchHistTap(i){
   const h=searchHistLoad()[i]; if(!h) return;
+  searchHistArmed=false;
   searchKind=h.kind; renderSearch();
   const inp=$('searchq'); if(inp) inp.value=h.q;
   onSearchQueryInput(h.q); doSearchSubmit();
@@ -6033,9 +6042,9 @@ function renderSearchHead(){
     +'" onclick="setSearchKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>';
   /* v3.9.29: 履歴は入力欄と分離した入れ物に入れ、表示/非表示はその場で
      切り替える。入力中に検索欄ごと差し替えるとIME合成（濁点等）が壊れる。 */
-  const hist=searchHistLoad();
+  const hist=searchHistArmed ? searchHistLoad() : [];
   if(hist.length){
-    h+='<div id="searchhist"'+(q.trim()?' style="display:none"':'')+'>'
+    h+='<div id="searchhist">'
       +'<div class="secttl" style="display:flex;align-items:center">検索履歴'
       +'<button type="button" class="histdel" style="margin-left:auto" onclick="searchHistClear()">履歴を削除</button></div>'
       +hist.map((x,i)=>'<button type="button" class="histrow" onclick="searchHistTap('+i+')">'
@@ -6066,6 +6075,7 @@ function renderSearch(){
 }
 let searchHistTimer=null;
 function onSearchQueryInput(v){
+  searchHistArmed=false;
   if(searchKind==='movie'){ onTmdbQueryInput(v); onCatalogQuery(v); }
   else if(searchKind==='drama'||searchKind==='anime') onTvQueryInput(v);
   else onPersonQueryInput(searchKind, v);
@@ -6082,9 +6092,10 @@ function renderSearchHeadKeepFocus(v){
      合成中は切り替え自体も compositionend まで遅らせる。 */
   if(searchComposing) return;
   const hist=$('searchhist'); if(!hist) return;
-  hist.style.display = v.trim() ? 'none' : '';
+  hist.style.display = (searchHistArmed && !v.trim()) ? '' : 'none';
 }
 function doSearchSubmit(){
+  searchHistArmed=false;
   const inp=$('searchq'); const q=((inp&&inp.value)||'').trim();
   if(q) searchHistSave(q);
   if(searchKind==='movie'){ tmdbQuery=q; if(q) runTmdbSearch(q,1,false); }
@@ -6188,7 +6199,7 @@ function renderView(name){
   if(name==='set') renderSettings();
 }
 
-function showView(name){
+function showView(name, fromTab){
   /* 旧ビュー名は新タブへ張り替える（古い保存状態・旧リンクで壊れない） */
   const ALIAS={ home:'rec', criteria:'rec', settings:'set' };
   if(name==='directors' || name==='cast' || name==='works' || name==='input'){
@@ -6201,6 +6212,7 @@ function showView(name){
   else if(name==='stats'){ recordsSeg='stats'; name='records'; }
   if(NAV_VIEWS.indexOf(name)<0 && name!=='set') name='rec';
   const prev=currentView;
+  searchHistArmed = (name==='search' && fromTab===true);
   if(name!=='rec') sphereStop();
   currentView=name;
   const oldSec=$('v-'+prev), newSec=$('v-'+name);
@@ -6543,7 +6555,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.34';
+const APP_VERSION='3.9.35';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1';
