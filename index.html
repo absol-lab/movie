@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.139">
+<meta name="app-version" content="3.9.140">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1002,6 +1002,9 @@ body.win95[data-wtheme="1"] #lightbox .lbcard .provnone,
 body.win95[data-wtheme="1"] #lightbox .lbcard .dactgrid label,
 body.win95[data-wtheme="1"] #lightbox .lbcard .ostmeta{ color:#5A4A3A; }
 body.win95[data-wtheme="1"] #lightbox .lbcard .provtab.on{ color:#14100C; }
+/* v3.9.140 本人「アイコンがない」: 上の濃い茶がON（赤地）にも効いて
+   目／クリップと文字が赤に沈んでいた。ONは生成りに戻す（地と文字色はセット） */
+body.win95[data-wtheme="1"] #lightbox .lbcard .dtoggle button.on{ color:#FFF3D6; }
 body.win95[data-wtheme="1"] header{
   background-color:#641824;
   background-image:none;
@@ -1907,14 +1910,15 @@ function detailPeopleHTML(ctx, d, showAll, castOnly){
 function detailToggleHTML(ctx){
   /* Filmarksの観た/観たい人数の位置（右側・キャスト欄の下、もっと見るの
      近く）に自分のトグルを置く（他サービスの数値は捏造しない）。
-     v3.9.2 本人「見たとかみたいの位置違くね？」で左ポスター下から移動。 */
+     v3.9.2 本人「見たとかみたいの位置違くね？」で左ポスター下から移動。
+     v3.9.140 本人「みたいとみたの位置逆」: 左=観たい、右=観た。 */
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
     : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null));
   const watched=lib && lib.status==='watched', want=lib && lib.status==='want';
   return '<div class="dtoggle">'
-    +'<button type="button" class="'+(watched?'on':'')+'" onclick="lbToggleStatus(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
     +'<button type="button" class="'+(want?'on':'')+'" onclick="lbToggleStatus(\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
+    +'<button type="button" class="'+(watched?'on':'')+'" onclick="lbToggleStatus(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
     +'</div>';
 }
 function lbToggleStatus(status){
@@ -1928,7 +1932,7 @@ function lbToggleStatus(status){
     touch();
     /* v3.9.73 点滅防止: 詳細全体と裏の画面を描き直さず、その場で塗る */
     document.querySelectorAll('.dtoggle button').forEach((b,i)=>{
-      b.classList.toggle('on', lib.status===(i===0?'watched':'want'));
+      b.classList.toggle('on', lib.status===(i===0?'want':'watched')); /* v3.9.140 左=観たい・右=観た */
     });
     const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(ctx);
     if(status==='watched' && lib.status==='watched') openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
@@ -7804,6 +7808,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.140', d:'2026年12月24日', notes:[
+    '詳細の観たいと観たの位置を入れ替えた。左が観たい、右が観た',
+    '観た／観たいが選ばれている時にアイコンと文字が赤い地に沈んで見えなかったのを直した。選ばれている時は生成りのアイコンと文字になる'] },
   { v:'3.9.139', d:'2026年12月24日', notes:[
     '詳細の出演・脚本・監督を「キャスト」1欄にまとめた。監督や脚本は名前の下に役割が出て、同じ人が複数やっている場合は1行にまとまる',
     'あらすじが英語のまま出るのを直した。日本語のあらすじが無い作品は日本語Wikipediaで補い、それも無ければ監督・出演・ジャンルから日本語の紹介を組む。英語の文章は出さない'] },
@@ -10236,7 +10243,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.139';
+const APP_VERSION='3.9.140';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
