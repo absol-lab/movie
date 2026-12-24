@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.116">
+<meta name="app-version" content="3.9.117">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -74,17 +74,17 @@ h1.appname{ font-size:16px; font-weight:700; letter-spacing:.04em; margin:0; whi
    同じ浮き方をした）。 */
 main{ padding:12px 14px 0; width:100%; max-width:640px; margin:0 auto; position:relative; min-height:calc(100dvh + 1px); }
 .view{ display:none; touch-action:pan-y; }
-.view.on{ display:block; }
+.view.on{ display:block; background:var(--bg); } /* v3.9.117 本人「何この動き」: 新しい画面に地が無く半透明で入るため前の画面が透けて重なっていた。地を不透明にする */
 .view.enter-r{ animation:enterR .28s cubic-bezier(.3,.9,.3,1); position:relative; z-index:2; }
 .view.enter-l{ animation:enterL .28s cubic-bezier(.3,.9,.3,1); position:relative; z-index:2; }
 .view.leaving,.view.underlay{ display:block; position:absolute; top:12px; left:14px; right:14px; pointer-events:none; z-index:1; }
 .view.exit-l{ animation:exitL .24s ease forwards; }
 .view.exit-r{ animation:exitR .24s ease forwards; }
-.view.swiping{ position:relative; z-index:2; }
-@keyframes enterR{ from{ transform:translateX(56px); opacity:0; } to{ transform:none; opacity:1; } }
-@keyframes enterL{ from{ transform:translateX(-56px); opacity:0; } to{ transform:none; opacity:1; } }
-@keyframes exitL{ to{ transform:translateX(-26%); opacity:.35; } }
-@keyframes exitR{ to{ transform:translateX(26%); opacity:.35; } }
+.view.swiping{ position:relative; z-index:2; background:var(--bg); box-shadow:-12px 0 24px rgba(0,0,0,.25); } /* v3.9.117 スワイプ戻りでも今の画面は不透明 */
+@keyframes enterR{ from{ transform:translateX(56px); } to{ transform:none; } } /* v3.9.117 透明度で入らない（前の画面が透ける） */
+@keyframes enterL{ from{ transform:translateX(-56px); } to{ transform:none; } }
+@keyframes exitL{ to{ transform:translateX(-26%); } } /* v3.9.117 前の画面も薄くしない */
+@keyframes exitR{ to{ transform:translateX(26%); } }
 @keyframes fadein{ from{ opacity:0; } to{ opacity:1; } } /* v3.9.60 B案: ライトボックスはフェード.25秒（横ずれ廃止。下シートの出方はPopcorn現行が正で不変） */
 @keyframes popIn{ from{ opacity:0; transform:translateY(6px) scale(.97);} to{ opacity:1; transform:none;} } /* v3.9.60 B案: 小メニューは33RPM popIn .2秒 */
 @keyframes toastIn{ from{ opacity:0; transform:translate(-50%,8px);} to{ opacity:1; transform:translate(-50%,0);} }
@@ -797,6 +797,10 @@ body:has(#v-trailer.on) header{ flex:none; }
 body:has(#v-trailer.on) main{ flex:1 1 auto; min-height:0; width:100%; max-width:none; display:flex; flex-direction:column; padding:0; }
 body:has(#v-trailer.on) #v-trailer{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
 body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+/* v3.9.117 本人「こうならないようにして」: 予告画面全体で文字選択・コピー吹き出しを出さない */
+#v-trailer, #v-trailer *{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+#v-trailer img{ -webkit-user-drag:none; }
+#v-trailer.on{ background:#000; }
 .trailerfeed{ flex:1 1 auto; min-height:300px; overflow-y:auto; overflow-x:hidden;
   scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none;
   background:#000; margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px));
@@ -7275,6 +7279,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.117', d:'2026年12月24日', notes:[
+    '予告画面で文字選択のコピー吹き出しが出ないようにした',
+    '画面が移る時に前の画面が透けて重なる動きを直した。新しい画面は不透明な地で滑ってくる'] },
   { v:'3.9.116', d:'2026年12月24日', notes:[
     '予告の真ん中に出る一時停止の印を消した。止まったらその場ですぐ再生し直すので、印が出たまま止まらない',
     '予告の音が、画面を触らなくても出るようにした。予告タブを開く操作自体で音を許可し、再生が始まったら自動で音を出す'] },
@@ -8970,7 +8977,7 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
         try{ el.setPointerCapture(e.pointerId); }catch(_){}
         followEl.style.transition='none';
         const u=ue();
-        if(u){ u.style.transition='none'; u.style.transform='translateX(-26%)'; u.style.opacity='.55'; }
+        if(u){ u.style.transition='none'; u.style.transform='translateX(-26%)'; u.style.opacity='1'; }
       } else if(Math.abs(dy)>10 && Math.abs(dy)>=Math.abs(dx)){ d=null; }
       return;
     }
@@ -8981,7 +8988,7 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
       const w=followEl.offsetWidth||window.innerWidth;
       const p=Math.min(1, dd/Math.max(w,1));
       u.style.transform='translateX('+(-26*(1-p))+'%)';
-      u.style.opacity=String(.55+.45*p);
+      u.style.opacity='1';
     }
   });
   function fin(e){
@@ -8999,7 +9006,7 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
     } else {
       followEl.style.transition='transform .2s cubic-bezier(.3,.9,.3,1)';
       followEl.style.transform='';
-      if(u){ u.style.transition='transform .2s ease, opacity .2s ease'; u.style.transform='translateX(-26%)'; u.style.opacity='.55'; }
+      if(u){ u.style.transition='transform .2s ease, opacity .2s ease'; u.style.transform='translateX(-26%)'; u.style.opacity='1'; }
       setTimeout(()=>{
         if(u){ u.style.transform=''; u.style.opacity=''; u.style.transition=''; }
         followEl.style.transition='';
@@ -9078,7 +9085,7 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
           d.prev.classList.add('underlay');
           d.prev.style.transition='none';
           d.prev.style.transform='translateX(-26%)';
-          d.prev.style.opacity='.55';
+          d.prev.style.opacity='1';
         }
       } else if(Math.abs(dy)>10 && Math.abs(dy)>=Math.abs(dx)){ d=null; }
       return;
@@ -9089,7 +9096,7 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     d.cur.style.transform='translateX('+dd+'px)';
     if(d.prev){
       d.prev.style.transform='translateX('+(-26*(1-p))+'%)';
-      d.prev.style.opacity=String(.55+.45*p);
+      d.prev.style.opacity='1';
     }
   });
   function fin(e){
@@ -9134,7 +9141,7 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
       cur.style.transform='';
       if(prev){
         prev.style.transition='transform .2s ease, opacity .2s ease';
-        prev.style.transform='translateX(-26%)'; prev.style.opacity='.55';
+        prev.style.transform='translateX(-26%)'; prev.style.opacity='1';
       }
       setTimeout(()=>{
         if(prev){ prev.classList.remove('underlay'); prev.style.transform=''; prev.style.opacity=''; prev.style.transition=''; }
@@ -9284,7 +9291,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.116';
+const APP_VERSION='3.9.117';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
