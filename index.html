@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.92">
+<meta name="app-version" content="3.9.93">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3254,7 +3254,9 @@ function wallSvcRowHTML(){
      してほしい」: 壁のジャンル／年の下に検索トップと同じアイコン横並び。
      v3.9.89 本人「アイコン押したら壁に表示される映画がそのサブスクの
      映画だけになるって意味だよ」: 検索へ飛ばさず、壁そのものを絞る。
-     もう一度押すと解除。TVerは配信データが無いので開く形のまま。 */
+     もう一度押すと解除。TVerは配信データが無く、v3.9.93 本人
+     「サブスクアイコン押すとtverだけアプリに飛ばされる」で外部へ
+     飛ばさず、押したら理由をトーストで出すだけにした。 */
   if(typeof searchProviders==='undefined' || !searchProviders.length){
     if(typeof loadSearchProviders==='function') setTimeout(loadSearchProviders,0);
     return '';
@@ -3271,7 +3273,7 @@ function wallSvcRowHTML(){
       +(SPH.providerFetching?'（読み込み中…）':'')+'</div>' : '');
 }
 function openWallProvider(id){
-  if(id===-1){ window.open('https://tver.jp/','_blank','noopener'); return; }
+  if(id===-1){ toast('TVerは配信データが無いので、ここでは絞り込めない'); return; } /* v3.9.93 外部アプリへ飛ばさない */
   const pr=(typeof searchProviders!=='undefined'?searchProviders:[]).find(x=>x.id===id);
   if(!pr) return;
   sphereInertiaCancel();
@@ -4918,7 +4920,8 @@ const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,10,2,1884,2683,11];
    並びはこの順（9アマプラ/84U-NEXT/8Netflix/337Disney+/350Apple TV/15Hulu、
    残りは10Amazon Video/2Apple TV Store/1884ABEMA/2683FOD/11MUBI/TVer）。
    TVerはTMDbの配信データに無い（実APIでJP・全体とも不在を確認）ので
-   一覧検索はできず、アイコンを押すとTVerを開く形で入れる。 */
+   一覧検索はできない。v3.9.93 本人「tverだけアプリに飛ばされる」で、
+   アイコンを押しても外部へ飛ばさず理由をトーストで出すだけにした。 */
 const SEARCH_PROVIDER_ORDER=[9,84,8,337,350,15,10,2,1884,2683,11,-1];
 const TVER_PROVIDER={ id:-1, name:'TVer', logo:'https://www.google.com/s2/favicons?domain=tver.jp&sz=128', pri:999 };
 function sortSearchProviders(list){
@@ -6772,6 +6775,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.93', d:'2026年12月24日', notes:[
+    'TVerのアイコンを押してもTVerアプリへ飛ばないようにした。TVerは配信データが無いので絞り込みはできず、押すとその理由が出るだけにした（検索・壁の両方）'] },
   { v:'3.9.92', d:'2026年12月24日', notes:[
     '上映中・上映予定の旗をカードの大きさに合わせるようにした。小さいカード（4列・5列）では旗も小さくなり、大きいカード（1列・2列）では少し大きくなる。3列は今まで通り'] },
   { v:'3.9.91', d:'2026年12月24日', notes:[
@@ -7522,7 +7527,7 @@ function setSearchSvcTab(t){
 function openSearchProvider(id){
   const pr=searchProviders.find(x=>x.id===id); if(!pr) return;
   if(!providerInSvcTab(pr.id,searchSvcTab)) return; /* v3.9.90 タブ外のアイコンは開かない */
-  if(pr.id===-1){ window.open('https://tver.jp/','_blank','noopener'); return; } /* TVerはTMDbに配信データが無いので開く形 v3.9.80 */
+  if(pr.id===-1){ toast('TVerは配信データが無いので、ここでは絞り込めない'); return; } /* v3.9.93 本人「tverだけアプリに飛ばされる」: 外部へ飛ばさない */
   searchProvider={ id:pr.id, name:pr.name, logo:pr.logo, mon:searchSvcTab };
   if(['movie','drama','anime'].indexOf(searchKind)<0) searchKind='movie';
   searchMode='browse'; searchFilterOpen=null;
@@ -8642,7 +8647,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.92';
+const APP_VERSION='3.9.93';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
