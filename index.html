@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.144">
+<meta name="app-version" content="3.9.145">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -128,7 +128,11 @@ a.btn{ text-decoration:none; }
 .cinetime{ border:1px solid var(--line); border-radius:999px; padding:8px 16px; min-height:44px; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; font-size:16px; font-weight:700; line-height:1.2; background:var(--panel); color:var(--wfacetx,#14100C); }
 .cinetime small{ font-size:11px; color:var(--wfacesub,#5A4A3A); }
 .cinetime.past{ opacity:.45; }
+a.cinetime{ text-decoration:none; cursor:pointer; }
+a.cinetime:active{ background:#E8D9B8; }
+.cinetime .seatstatus{ display:block; font-size:10.5px; color:#8E2434; font-weight:800; line-height:1.2; }
 .cinefmt{ font-size:12px; color:var(--sub); margin-top:10px; font-weight:700; }
+.cinehint{ padding:8px 2px 2px; font-size:12.5px; color:var(--gold); font-weight:700; }
 .cineempty{ color:var(--sub); line-height:1.7; padding:18px 2px; }
 .cineprefbtn{ position:fixed; right:16px; bottom:calc(22px + env(safe-area-inset-bottom,0px)); z-index:135; border:none; border-radius:999px; background:var(--acc); color:#1c1508; font:inherit; font-size:16px; font-weight:800; padding:13px 22px; min-height:52px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); }
 .cineprefsheet{ position:fixed; inset:0; z-index:140; background:rgba(10,6,2,.48); display:flex; align-items:flex-end; }
@@ -2542,7 +2546,7 @@ function cinemaResultsHTML(){
   if(!areas.length) return '<div class="cineempty">この日は上映が見つからなかったよ。</div>';
   const checked=new Set(cinemaCheckins().map(x=>x.theater));
   const now=new Date(); const isToday=c.dateOff===0;
-  let h='';
+  let h='<div class="cinehint">時刻を押すと、その回の座席が見れるよ</div>';
   for(const a of areas){
     h+='<div class="cinearea">'+esc(a.name||'')+(a.distanceKm!=null?' <span style="font-size:13px;color:var(--sub);font-weight:700">約'+a.distanceKm+'km</span>':'')+'</div>';
     for(const t of (a.theaters||[])){
@@ -2554,9 +2558,15 @@ function cinemaResultsHTML(){
         h+='<div class="cinetimes">';
         for(const tm of (g.times||[])){
           const start=typeof tm==='string'?tm:tm.start, end=typeof tm==='string'?'':(tm.end||'');
+          const seatUrl=typeof tm==='string'?'':(tm.url||''), seatStatus=typeof tm==='string'?'':(tm.status||'');
           let past=false;
           if(isToday && start){ const p=start.split(':'); const d=new Date(); d.setHours(parseInt(p[0],10),parseInt(p[1],10),0,0); past=d<now; }
-          h+='<span class="cinetime'+(past?' past':'')+'">'+esc(start)+(end?'<small>〜 '+esc(end)+'</small>':'')+'</span>';
+          const inner=esc(start)+(end?'<small>〜 '+esc(end)+'</small>':'')+(seatStatus?'<span class="seatstatus">'+esc(seatStatus)+'</span>':'');
+          /* v3.9.145 本人「上映時間押したらそこの座席も見れるようにして」:
+             時刻を押すとその回の公式座席・予約ページを開く */
+          h+=(seatUrl&&!past)
+            ? '<a class="cinetime" href="'+escA(seatUrl)+'" target="_blank" rel="noopener" aria-label="'+escA(start+'の座席を見る')+'">'+inner+'</a>'
+            : '<span class="cinetime'+(past?' past':'')+'">'+inner+'</span>';
         }
         h+='</div>';
       }
@@ -7961,6 +7971,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.145', d:'2026年12月25日', notes:[
+    '上映時刻を押すと、その回の座席（映画館公式の座席・予約ページ）が開くようにした。残席状況が取れる回は時刻の下に出す'] },
   { v:'3.9.144', d:'2026年12月25日', notes:[
     '映画館検索の「現在地」「お気に入り」タブと上映時刻が、生成りの地に薄い文字で読めなかったのを直した。生成りの上は黒い文字、選んでいるタブは赤い地に生成りの文字にした。見出しの本数も濃い茶にした'] },
   { v:'3.9.143', d:'2026年12月25日', notes:[
@@ -10413,7 +10425,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.144';
+const APP_VERSION='3.9.145';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
