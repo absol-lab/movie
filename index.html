@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.141">
+<meta name="app-version" content="3.9.142">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3905,7 +3905,8 @@ async function sphereFetchProvider(pr){
     settled.forEach(r=>{
       if(r.status!=='fulfilled') return;
       (r.value.results||[]).forEach(m=>{
-        if(!m || !m.id || !m.poster_path || ids.has(m.id) || isExtraWork(m)) return;
+        if(!m || !m.id || !m.poster_path || ids.has(m.id) || isExtraWork(m)
+          || provFilterExcludes('movie',m.id,[pr.id],'flatrate')) return;
         ids.add(m.id);
         if(inLib.has(m.id)) return;
         let it=byId.get(m.id);
@@ -5801,7 +5802,9 @@ async function runTmdbDiscover(page, append){
     const byId={}, out=append ? tmdbResults.slice() : [];
     out.forEach(m=>{ byId[m.id]=1; });
     ok.forEach(j=>{ (j.results||[]).forEach(m=>{
-      if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
+      if(m && m.id && !byId[m.id]
+        && !provFilterExcludes('movie',m.id,(searchProvider||[]).map(pr=>pr.id),searchSvcTab)){
+        byId[m.id]=1; out.push(m); }
     });});
     tmdbResults=append ? out : out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
     tmdbPage=append ? page : 2;
@@ -6474,7 +6477,7 @@ async function registerTmdb(i, status, ratingArg, quiet){
    Availability data comes only from TMDb's /watch/providers response
    (JustWatch-sourced). Nothing is hand-written per film. Results are
    cached per film in localStorage and stay fresh for 12 hours. */
-const LS_PROVIDERS='movie.providers.v2'; /* v2: HBO Max補正入り（旧キャッシュ破棄） v3.9.141 */
+const LS_PROVIDERS='movie.providers.v3'; /* v3: チャンネル分離＋実機確認済み補正（旧キャッシュ破棄） v3.9.142 */
 const PROVIDER_TTL=12*60*60*1000;
 let provCache=null;
 const provInflight={};
@@ -6523,9 +6526,50 @@ function provNameRank(n){
    Prime Video（HBO Maxチャンネル、プライム特典とは別料金）を補う。
    映画もHBO Max on U-Nextがある作品は同じ扱い。TMDbが既に出している
    配信先は消さない（U-NEXT分も残す）。 */
-function provNormalizeEntry(e, networks){
+/* v3.9.142 本人「試しに灼熱の魂のカードのアマプラアイコン押したら
+   飛べたよ。でも肝心なアマプラに見放題になかった」:
+   実API確認で『灼熱の魂』(movie/46738) のJP flatrateは
+   Amazon Prime Video＋U-NEXT＋Cinefil Wow Plus Amazon Channel＋
+   Prime Video with Ads。だが本人のPrime Videoアプリでは
+   シネフィルWOWOWチャンネルの無料体験だけで、プライム特典の
+   見放題ではなかった（Filmarksの配信情報もU-NEXT見放題のみ）。
+   TMDb/JustWatch側の古いデータ。チャンネル併記作品の実APIサンプル
+   （Cinefil/dAnime/MGM/KADOKAWA各12本）では大半がPrime無しで、
+   Prime併記は本当に見放題の作品もあるため、一律に消すと逆に
+   間違う。直し方は2つ。(1)Prime Videoチャンネル等の別料金
+   チャンネルは「見放題」から分けて「チャンネル」として出す。
+   (2)実機で確認できた誤りは作品単位で補正し、アマプラ絞り込み
+   （検索・壁・予告）からも外す。 */
+function provIsChannelName(name){
+  const n=String(name||'').replace(/（広告付き）$/,'').trim();
+  return /Amazon Channel$/.test(n) || n==='HBO Max（Prime Video）';
+}
+function provChannelDisplayName(name){
+  const n=String(name||'').replace(/（広告付き）$/,'').trim();
+  if(n==='Cinefil Wow Plus Amazon Channel') return 'シネフィルWOWOWプラス（チャンネル）';
+  if(n==='dAnime Amazon Channel') return 'dアニメストア（チャンネル）';
+  if(/Amazon Channel$/.test(n)) return n.replace(/\s*Amazon Channel$/,'')+'（チャンネル）';
+  return n;
+}
+/* 実機確認済みの配信誤り。キーは media:tmdbId、値は見放題から
+   外すprovider_id。確認できていない作品は入れない。 */
+function provCorrection(media, tmdbId){
+  const table={
+    'movie:46738':[9,2100] /* 灼熱の魂: アマプラ見放題ではなくシネフィルWOWOWチャンネルのみ（2026-12-24実機） */
+  };
+  return table[String(media||'movie')+':'+tmdbId] || null;
+}
+function provFilterExcludes(media, tmdbId, selectedIds, svcTab){
+  const bad=provCorrection(media, tmdbId);
+  if(!bad || svcTab!=='flatrate') return false;
+  const sel=(selectedIds||[]).filter(x=>x!=null);
+  return sel.length>0 && sel.every(id=>bad.indexOf(id)>=0);
+}
+function provNormalizeEntry(e, networks, media, tmdbId){
   if(!e) return e;
-  const flat=provItems(e.flatrate).slice();
+  let flat=provItems(e.flatrate).slice();
+  const bad=provCorrection(media, tmdbId);
+  if(bad) flat=flat.filter(x=>bad.indexOf(x.id)<0);
   const baseNames=flat.map(x=>String(x.name).replace(/（広告付き）$/,''));
   const isHboTv=(networks||[]).some(n=>/^(HBO|Max|HBO Max)$/.test(String(n||'').trim()));
   const hboJp=baseNames.indexOf('HBO Max on U-Next')>=0
@@ -6535,9 +6579,14 @@ function provNormalizeEntry(e, networks){
       flat.push({ name:'Hulu', logo:'/44uAnmSqvA4yBOdbPWN8YgQHjWm.png', id:15 });
     if(baseNames.indexOf('Amazon Prime Video')<0 && baseNames.indexOf('HBO Max（Prime Video）')<0)
       flat.push({ name:'HBO Max（Prime Video）', logo:'/gMZdpavHmxFNnLpMHwVxfqeux2g.png', id:9 });
-    flat.sort((a,b)=>provNameRank(a.name)-provNameRank(b.name));
-    e.flatrate=flat;
   }
+  /* 別料金チャンネルは見放題と分ける */
+  const channel=flat.filter(x=>provIsChannelName(x.name))
+    .map(x=>({ name:provChannelDisplayName(x.name), logo:x.logo||null, id:x.id||null }));
+  flat=flat.filter(x=>!provIsChannelName(x.name));
+  flat.sort((a,b)=>provNameRank(a.name)-provNameRank(b.name));
+  e.flatrate=flat;
+  e.channel=channel;
   return e;
 }
 function provNames(list){
@@ -6574,7 +6623,7 @@ async function fetchProviders(tmdbId){
         networks:networks,
         flatrate: jp ? provBaseNames(jp.flatrate) : [],
         rent: jp ? provBaseNames(jp.rent) : [],
-        buy: jp ? provBaseNames(jp.buy) : [] }, networks);
+        buy: jp ? provBaseNames(jp.buy) : [] }, networks, media, tmdbId);
       c['p'+tmdbId]=e; provSave();
       return e;
     }catch(err){ return null; }
@@ -6584,13 +6633,15 @@ async function fetchProviders(tmdbId){
   return pr;
 }
 function provLineText(e){
-  if(e.flatrate && e.flatrate.length) return '配信：'+provNames(e.flatrate).join('／');
+  const parts=provNames(e.flatrate).concat(provNames(e.channel));
+  if(parts.length) return '配信：'+parts.join('／');
   if((e.rent && e.rent.length) || (e.buy && e.buy.length)) return 'サブスクなし（レンタルあり）';
   return '配信なし（日本）';
 }
 function provDetailText(e){
   const lines=[];
   if(e.flatrate && e.flatrate.length) lines.push('サブスク：'+provNames(e.flatrate).join('／'));
+  if(e.channel && e.channel.length) lines.push('チャンネル：'+provNames(e.channel).join('／'));
   if(e.rent && e.rent.length) lines.push('レンタル：'+provNames(e.rent).join('／'));
   if(e.buy && e.buy.length) lines.push('購入：'+provNames(e.buy).join('／'));
   if(!lines.length) lines.push('日本での配信・レンタル・購入情報なし');
@@ -6607,7 +6658,7 @@ function provDeepLink(name, title){
   const isIOS=/iPhone|iPad|iPod/.test((typeof navigator!=='undefined' && navigator.userAgent)||'');
   const prime=isIOS ? 'aiv://aiv/search/?query='+q
                     : 'https://www.primevideo.com/search?phrase='+q;
-  if(base==='HBO Max（Prime Video）' || /Amazon Channel$/.test(base)) return prime;
+  if(base==='HBO Max（Prime Video）' || /Amazon Channel$/.test(base) || /（チャンネル）$/.test(base)) return prime;
   if(base==='HBO Max on U-Next') return 'https://video.unext.jp/freeword?query='+q;
   const map={
     'Amazon Prime Video':prime,
@@ -6634,7 +6685,9 @@ async function fillLbProv(tmdbId){
   if(!e){ if(wrap) wrap.style.display='none'; return; }
   /* v3.6.8 Filmarks形式: 見放題 (n)／レンタル (n)／購入 (n) タブ＋ロゴ。
      件数は実データ。無い区分も0表示でタブを出す（Filmarks準拠）。 */
-  const cats=[['見放題',provItems(e.flatrate)],['レンタル',provItems(e.rent)],['購入',provItems(e.buy)]];
+  const cats=[['見放題',provItems(e.flatrate)]];
+  if(e.channel && e.channel.length) cats.push(['チャンネル',provItems(e.channel)]);
+  cats.push(['レンタル',provItems(e.rent)],['購入',provItems(e.buy)]);
   const first=cats.findIndex(c=>c[1].length>0);
   let h='<div class="provtabs">'+cats.map((c,i)=>
     '<button type="button" class="provtab'+(i===(first<0?0:first)?' on':'')
@@ -7859,6 +7912,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.142', d:'2026年12月25日', notes:[
+    '配信先を実態に合わせた。Prime Videoチャンネルなどの別料金チャンネルは「見放題」から分けて「チャンネル」として出すようにした',
+    '『灼熱の魂』はアマプラ見放題ではなくシネフィルWOWOWチャンネルのみだったため、アマプラのアイコンとアマプラ絞り込みから外した'] },
   { v:'3.9.141', d:'2026年12月24日', notes:[
     '壁の観た／観たいをカードと同じ並びにした。左が観た（目）、右が観たい（クリップ）で、アイコンも付けた。詳細もカードと同じ並びに戻した',
     'アマプラのアイコンを押したらAmazonアプリではなくPrime Videoアプリの検索へ飛ぶようにした',
@@ -9046,7 +9102,9 @@ async function runTvDiscover(){
     if(!ok.length) throw settled[0].reason;
     const byId={}, out=[];
     ok.forEach(j=>{ (j.results||[]).forEach(m=>{
-      if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
+      if(m && m.id && !byId[m.id]
+        && !provFilterExcludes('tv',m.id,(searchProvider||[]).map(pr=>pr.id),searchSvcTab)){
+        byId[m.id]=1; out.push(m); }
     });});
     tvResults=out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
     tvMsg=tvResults.length ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+tvResults.length+'件を表示中' : '';
@@ -9545,6 +9603,8 @@ async function loadTrailerFeed(){
       if(!m || !m.id || seen[m.id]) continue;
       seen[m.id]=1;
       if(!trailerMatchesFilter(m)) continue;
+      if(provFilterExcludes(TR.kind==='movie'?'movie':'tv',m.id,
+          (TR.providers||[]).map(pr=>pr.id),TR.svcTab)) continue;
       m._kind=TR.kind; m._media=TR.kind==='movie'?'movie':'tv';
       if(m._media==='tv'){
         m.title=m.name||m.original_name||'';
@@ -10298,7 +10358,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.141';
+const APP_VERSION='3.9.142';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
