@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.83">
+<meta name="app-version" content="3.9.84">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Popcorn">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><!-- v3.9.84 本人「透明化おふの」: ステータスバー透明化オフ（default）。v3.9.58から既にdefaultで、black-translucentではない。反映はホーム画面ショートカットの削除→再追加で。再追加後は安全領域（safe-area-inset-top）が0になるが、ヘッダーは padding calc(safe+2px)・bodyは実測--hdrh追従・各パネルも calc(safe+定数) なので0でも崩れない（回帰テストで固定） -->
 <meta name="theme-color" content="#D99A16">
 <script>/* v3.9.34 本人「すぐにアプデされるようにして欲しい」: 本体が読み終わる前に
    最新版の確認を始める。先頭4KBだけ取り、版数が新しければ本体側が即取り直す。 */
@@ -6462,6 +6462,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.84', d:'2026年12月24日', notes:[
+    'ステータスバーの透明化をオフにした（default）。実はv3.9.58から既にオフの形だったので、ホーム画面のショートカットを削除して再追加すると反映される。再追加後は上の安全領域が0になるが、ヘッダーや各画面の位置が崩れないことを確認済み。注意: 再追加すると端末内の設定が消えることがある（同期シークレットは入れ直し、TMDbトークンは自動で戻る）',
+  ]},
   { v:'3.9.83', d:'2026年12月24日', notes:[
     '予告の広告対策を根本から直した。今までの「ログイン済み」はGoogle側のサインインだけで、YouTube本体のログインではなかったので、埋め込みにPremiumが渡っていなかった。設定→YouTubeの一番上に「YouTube本体にログイン」を付けた。押すとアプリの中でYouTubeが開くので（YouTubeアプリには飛ばない形）、Premiumのロゴと自分のアイコンが出ていれば本体ログイン済み、出ていなければその画面でログインして、✕で閉じてから予告の最初の再生ボタンを押してほしい。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログイン',
   ]},
@@ -8283,7 +8286,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.83';
+const APP_VERSION='3.9.84';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
