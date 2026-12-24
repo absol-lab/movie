@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.132">
+<meta name="app-version" content="3.9.133">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1750,7 +1750,7 @@ function posterTap(el){
 }
 function enlargeUrl(url){ return url ? url.replace('/t/p/w342/','/t/p/w780/').replace('/t/p/w185/','/t/p/w780/').replace('/t/p/w500/','/t/p/w780/') : url; }
 /* v3.9.72 ポスター拡大＋バリアント横並び（横スクロール、押すと切替） */
-let PZSEQ=0, PZCTX=null;
+let PZSEQ=0, PZCTX=null, PZSEL=0; const pzPreloaded={};
 /* v3.9.73 本人「ポスター選択、表示されるの遅い」: バリアント一覧は
    詳細を開いた時点で裏で先読みして端末に残す。拡大を開いた時は
    キャッシュから即出し、裏で新しい一覧に差し替える。 */
@@ -1787,10 +1787,27 @@ function renderPzRow(row, list, curPath){
   const paths=list.slice();
   if(curPath && paths.indexOf(curPath)<0) paths.unshift(curPath);
   row.innerHTML=paths.slice(0,40).map((path,i)=>
-    '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w92'+escA(path)+'" alt="" decoding="async" '+(i<10?'':'loading="lazy" ')+'onerror="this.parentNode.remove()"></button>'
+    '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" onpointerdown="preloadPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w92'+escA(path)+'" alt="" decoding="async" '+(i<10?'':'loading="lazy" ')+'onerror="this.parentNode.remove()"></button>'
   ).join('');
   const on=row.querySelector('.pzthumb.on');
   if(on && on.scrollIntoView) on.scrollIntoView({ block:'nearest', inline:'center' });
+  /* v3.9.133 本人「バリアントポスター選んでから表示されるまでが遅い」:
+     選ぶ前に、見えている範囲の大きい版(w500)を低優先で先読みしておく。
+     全部(最大40枚)を一斉に取ると逆に遅くなるので先頭12枚と現在地の
+     前後だけ。指が触れた分は onpointerdown で先読みする */
+  const idx=Math.max(0, paths.indexOf(curPath));
+  paths.forEach((path,i)=>{ if(i<12 || Math.abs(i-idx)<=4) preloadPosterPath(path); });
+}
+function preloadPosterPath(path){
+  if(!path || pzPreloaded[path]) return;
+  pzPreloaded[path]=1;
+  const pre=new Image();
+  try{ pre.fetchPriority='low'; }catch(e){}
+  pre.decoding='async';
+  pre.src='https://image.tmdb.org/t/p/w500'+path;
+}
+function preloadPosterVariant(el){
+  if(el) preloadPosterPath(el.getAttribute('data-path'));
 }
 function posterPathOf(url){ const m=String(url||'').match(/\/t\/p\/[^/]+(\/[^?#]+)/); return m?m[1]:null; }
 function openPosterZoom(el){
@@ -1822,12 +1839,23 @@ function openPosterZoom(el){
 function selectPosterVariant(el){
   const path=el.getAttribute('data-path'); if(!path) return;
   const main=$('pzimg');
+  const sel=++PZSEL;
   main.onerror=null;
-  /* 小さい版を即出し、大きい版が届いたら差し替える */
-  main.src='https://image.tmdb.org/t/p/w342'+path;
-  const pre=new Image();
-  pre.onload=()=>{ if(posterPathOf(main.getAttribute('src'))===path) main.src='https://image.tmdb.org/t/p/w780'+path; };
-  pre.src='https://image.tmdb.org/t/p/w780'+path;
+  /* v3.9.133 本人「選んでから表示されるまでが遅い」: 旧版は未取得の
+     w342へ直接切り替えていたため、届くまで前の絵か空白で待った。
+     手持ちのサムネ(w92、取得済み)をその場で出し、w500→w780の順に
+     届いた分から差し替える。先読み済みならw500が即出る */
+  const thumb=el.querySelector ? el.querySelector('img') : null;
+  main.src=(thumb && (thumb.currentSrc || thumb.getAttribute('src'))) || ('https://image.tmdb.org/t/p/w92'+path);
+  const step=(size,next)=>{
+    const pre=new Image();
+    pre.onload=()=>{ if(sel!==PZSEL) return;
+      main.src='https://image.tmdb.org/t/p/'+size+path;
+      if(next) step(next,null);
+    };
+    pre.src='https://image.tmdb.org/t/p/'+size+path;
+  };
+  step('w500','w780');
   document.querySelectorAll('#pzrow .pzthumb').forEach(b=>b.classList.toggle('on', b===el));
   /* v3.9.72 本人「カードに表示するポスターを選べるように」
      「最後に拡大表示したポスターがカードのサムネになる」:
@@ -1841,7 +1869,9 @@ function selectPosterVariant(el){
     if(typeof scheduleRenderAll==='function') scheduleRenderAll();
   }
 }
-function closePosterZoom(){ PZSEQ++; const pz=$('posterzoom'); if(pz) pz.classList.remove('open'); }
+function closePosterZoom(){ PZSEQ++; PZSEL++; const pz=$('posterzoom'); if(pz) pz.classList.remove('open');
+  /* 拡大中に保留した裏の描き直しを、閉じた時にまとめて反映 */
+  if(typeof renderAllPending!=='undefined' && renderAllPending && typeof renderAll==='function'){ renderAllPending=false; renderAll(); } }
 /* v3.9.132 本人「amで曲聞きながら使える？」「消えるけど」: 音声
    セッションは一元管理する。普段はambient（他アプリの音楽と混ざる）。
    playback（他アプリを止める）にするのは予告が実際に音を出して
@@ -2842,10 +2872,16 @@ function scheduleRenderAll(){
      ポスター等が一瞬消えて点滅して見える。シートが閉じるまで
      描き直しを保留し、閉じた時にまとめて反映する。 */
   if(typeof RATE!=='undefined' && RATE){ renderAllPending=true; return; }
+  /* v3.9.133: ポスター拡大中は裏の全描き直しを保留する。選んだ
+     直後に裏が描き直されると、画像の読み込み・表示と競合して遅い */
+  const pz=$('posterzoom');
+  if(pz && pz.classList && pz.classList.contains('open')){ renderAllPending=true; return; }
   if(renderAllTimer) clearTimeout(renderAllTimer);
   renderAllTimer=setTimeout(()=>{
     renderAllTimer=null;
     if(typeof RATE!=='undefined' && RATE){ renderAllPending=true; return; }
+    const pz2=$('posterzoom');
+    if(pz2 && pz2.classList && pz2.classList.contains('open')){ renderAllPending=true; return; }
     renderAll();
   }, 400);
 }
@@ -7344,6 +7380,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.133', d:'2026年12月24日', notes:[
+    'バリアントポスターを選んでから表示されるまでを速くした。手持ちの小さい画像をその場で出し、大きい版は段階的に差し替える。裏の画面の描き直しも拡大を閉じるまで待つ'] },
   { v:'3.9.132', d:'2026年12月24日', notes:[
     'Apple Musicで曲を聞きながら使えるようにした。普段は他アプリの音楽を止めず、音が出るのは予告が実際に鳴っている時だけ。クリック音は鳴り終わったらすぐ休ませ、詳細を閉じたら予告も止める'] },
   { v:'3.9.131', d:'2026年12月24日', notes:[
@@ -9745,7 +9783,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.132';
+const APP_VERSION='3.9.133';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
