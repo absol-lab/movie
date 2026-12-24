@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.118">
+<meta name="app-version" content="3.9.119">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -967,18 +967,7 @@ body.win95[data-wtheme="1"] #nav{
   background-size:14px 14px;
   padding-top:7px; border-top:2px solid #14100C;
 }
-body.win95[data-wtheme="1"] #nav::before{
-  content:""; position:absolute; left:0; right:0; top:0; height:8px;
-  background-color:#F5EDD8;
-  background-image:
-    linear-gradient(135deg,#14100C 25%,transparent 25%),
-    linear-gradient(225deg,#14100C 25%,transparent 25%),
-    linear-gradient(315deg,#14100C 25%,transparent 25%),
-    linear-gradient(45deg,#14100C 25%,transparent 25%);
-  background-position:-8px 0,-8px 0,0 0,0 0;
-  background-size:16px 16px;
-  border-bottom:1px solid #14100C;
-}
+/* v3.9.119 本人「それはいらない」: 下タブ上のギザギザの山の帯は消す（タブ背景の細いギザギザは残す） */
 body.win95[data-wtheme="1"] .secttl{
   background:
     linear-gradient(135deg,#14100C 25%,transparent 25%) -7px calc(100% + 7px)/14px 14px repeat-x,
@@ -7299,6 +7288,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.119', d:'2026年12月24日', notes:[
+    '下のタブの上にあったギザギザの帯を消した。タブの背景の細いギザギザはそのまま'] },
   { v:'3.9.118', d:'2026年12月24日', notes:[
     '柄の置き場所を入れ替えた。一番大きい地は赤いカーテンにして、下のタブの背景は細い白黒のギザギザにした。地の上の文字は生成りにして読みやすくした'] },
   { v:'3.9.117', d:'2026年12月24日', notes:[
@@ -9313,7 +9304,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.118';
+const APP_VERSION='3.9.119';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
