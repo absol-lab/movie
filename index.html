@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.102">
+<meta name="app-version" content="3.9.103">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -5302,7 +5302,7 @@ async function runTmdbDiscover(page, append){
     tmdbTotalResults=Math.max.apply(null, ok.map(j=>j.total_results||0).concat([0]));
     tmdbMsg=tmdbResults.length
       ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+tmdbResults.length+'件を表示中'
-      : '見つかりませんでした';
+      : ''; /* v3.9.103 空表示の文字は出さない */
   }catch(e){
     if(seq!==tmdbSeq) return;
     if(!append) tmdbResults=[];
@@ -5445,7 +5445,9 @@ function catalogListHTML(){
     const qNorm=normSearch(q);
     list=list.slice().sort((a,b)=> nameScoreForms([b.title,b.titleOrig,b.director],toks,qNorm)-nameScoreForms([a.title,a.titleOrig,a.director],toks,qNorm));
   }
-  if(!list.length) return '<div class="empty">見つかりませんでした</div>';
+  /* v3.9.103 本人「見つかってるやん。その文字いらない」: カタログ側で
+     当たらなくても空の箱を出さない（TMDbで見つかっている時に出ていた） */
+  if(!list.length) return '';
   return gridHTML(list.map(catalogCardHTML).join(''));
 }
 function catalogCardHTML(f){
@@ -5859,7 +5861,7 @@ function sortTmdbResults(q){
   });
 }
 function tmdbSearchMsg(){
-  if(!tmdbResults.length) return '見つかりませんでした';
+  if(!tmdbResults.length) return ''; /* v3.9.103 */
   return '約'+tmdbTotalResults+'件中 '+tmdbResults.length+'件を表示中';
 }
 async function runTmdbSearch(q, page, append){
@@ -5903,7 +5905,7 @@ async function runTmdbSearch(q, page, append){
     tmdbTotalPages=r.totalPages;
     tmdbTotalResults=r.totalResults;
     tmdbMsg=searchFilterActive()
-      ? (tmdbResults.length ? tmdbResults.length+'件を表示中' : '見つかりませんでした')
+      ? (tmdbResults.length ? tmdbResults.length+'件を表示中' : '')
       : tmdbSearchMsg();
   }catch(e){
     if(seq!==tmdbSeq) return;
@@ -6593,7 +6595,7 @@ function personDetailHTML(kind){
     h+='<div class="secttl">'+(kind==='directors'?'監督作':'出演作')+' <span style="color:var(--sub);font-size:.78em">— '+personDetail.works.length+'本</span></div>';
     h+=gridHTML(personWorksSorted().map(x=>personWorkCardHTML(x.m,x.i)).join(''));
   }
-  else h+='<div class="empty">見つかりませんでした</div>';
+  /* v3.9.103: 空の箱は出さない */
   return h;
 }
 async function addPersonWork(i, status, rating, quiet){
@@ -6934,6 +6936,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.103', d:'2026年12月24日', notes:[
+    '検索で作品が見つかっているのに、その下に空の箱が出ていたのを消した。カタログ側で当たらなかった時の表示で、検索全体の結果とは別だった。その文字自体も全部消した',
+    '検索の時は、その下の「登録した映画」「観た映画」の欄を出さないようにした'] },
   { v:'3.9.102', d:'2026年12月24日', notes:[
     '壁と検索の両方で、サブスクを複数選べるようにした。アイコンを押すたびにそのサブスクだけが入り／外れて、選んだどれかで観られる作品が出る。全部外すと元の一覧に戻る'] },
   { v:'3.9.101', d:'2026年12月24日', notes:[
@@ -7881,9 +7886,10 @@ function renderSearch(){
   });
   if(searchKind==='movie'){
     renderInput();
-    /* v3.9.37: 初期表示は今公開中・公開予定だけ（登録一覧は題名入力時） */
-    if(tmdbQuery.trim()) renderLibrary();
-    else { const lw=$('librarywrap'); if(lw) lw.innerHTML=''; delete renderedRev.library; }
+    /* v3.9.103 本人「その下のやつも検索の時は表示しなくていいかな
+       登録した映画とか」: 検索中も検索トップも、登録した映画・観た映画の
+       欄は検索画面に出さない（記録タブで見る） */
+    { const lw=$('librarywrap'); if(lw) lw.innerHTML=''; delete renderedRev.library; }
   }
   else if(searchKind==='drama'||searchKind==='anime') renderTvBody();
   else if(searchKind==='directors') renderDirectors();
@@ -7912,7 +7918,6 @@ function renderSearchHeadKeepFocus(v){
     const bodies={ movie:'searchbody-movie', drama:'searchbody-tv', anime:'searchbody-tv' };
     const el=$(bodies[searchKind]);
     if(el) el.style.display = String(v||'').trim() ? '' : 'none';
-    if(searchKind==='movie' && String(v||'').trim()) renderLibrary();
   }
 }
 function doSearchSubmit(){
@@ -7977,7 +7982,7 @@ async function runTvSearch(q){
         -nameScoreForms([a.name,a.original_name],toks,qNorm)
         || (b.popularity||0)-(a.popularity||0));
     }
-    tvMsg=tvResults.length?'':'見つかりませんでした';
+    tvMsg=''; /* v3.9.103 */
   }catch(e){
     if(seq!==tvSeq) return;
     tvResults=[]; tvMsg=(e&&e.message)?e.message:String(e);
@@ -8011,7 +8016,7 @@ async function runTvDiscover(){
       if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
     });});
     tvResults=out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
-    tvMsg=tvResults.length ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+tvResults.length+'件を表示中' : '見つかりませんでした';
+    tvMsg=tvResults.length ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+tvResults.length+'件を表示中' : '';
   }catch(e){
     if(seq!==tvSeq) return;
     tvResults=[]; tvMsg=(e && e.message) ? e.message : String(e);
@@ -8055,7 +8060,7 @@ async function loadTvInitial(){
     });});
     out.sort((a,b)=>String(b.first_air_date||'').localeCompare(String(a.first_air_date||''))
       || (b.popularity||0)-(a.popularity||0));
-    tvResults=out.slice(0,60); tvMsg=tvResults.length?'':'見つかりませんでした';
+    tvResults=out.slice(0,60); tvMsg=''; /* v3.9.103 */
     try{ const c=JSON.parse(storeGet(LS_TVNEW)||'{}'); c[kind]={ at:Date.now(), items:tvResults };
       storeSet(LS_TVNEW, JSON.stringify(c)); }catch(err){}
   }catch(e){
@@ -8230,7 +8235,7 @@ async function loadTrailerFeed(){
     }
     TR.queue=queue;
     await loadTrailerBatch(10);
-    if(!TR.items.length) TR.msg='予告編が見つかりませんでした';
+    if(!TR.items.length) TR.msg='予告編がありません'; /* v3.9.103 */
   }catch(e){
     TR.msg=(e&&e.message)?e.message:String(e);
   }
@@ -8870,7 +8875,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.102';
+const APP_VERSION='3.9.103';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
