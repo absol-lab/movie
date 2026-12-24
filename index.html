@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.96">
+<meta name="app-version" content="3.9.97">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -267,6 +267,7 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .spheregenrebtn{ min-height:34px; padding:5px 12px; font-size:12.5px; }
 .spheregenrebtn .gcount{ opacity:.65; font-size:.85em; margin-left:4px; }
 .spheregenrebtn .gcaret{ margin-left:6px; opacity:.7; }
+.spherewantbtn{ padding:5px 10px; } .spherewantbtn svg{ width:19px; height:19px; display:block; } /* v3.9.97 観たいマークのボタン（文字なし） */
 .rpgenregrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:4px 0 2px; }
 .rpgenregrid .rpchip{ display:flex; align-items:center; justify-content:space-between; gap:4px; border-radius:10px; padding:8px 9px; }
 /* v3.9.94 本人「一番下のやつら太いの何」: 年シート最下行だけ太かったのは
@@ -3358,7 +3359,13 @@ function sphereGenreBar(){
     +(loading?'<span class="gcount">読み込み中…</span>':'')
     +'<span class="gcaret">▾</span></button>'
     +'<button type="button" class="tagchip spheregenrebtn" onclick="openWallYear()">年：'
-    +esc(curYear?curYear[1]:'すべて')+'<span class="gcaret">▾</span></button>';
+    +esc(curYear?curYear[1]:'すべて')+'<span class="gcaret">▾</span></button>'
+    /* v3.9.97 本人「年の隣にみたい映画リストの中から選ぶボタンつけて」:
+       年の隣の観たいボタンで、壁が観たい映画だけになる。もう一度押すと解除。
+       年・サブスクの絞り込みとも組み合わせられる（既存の観たい母集団を使う）。 */
+    +'<button type="button" class="tagchip spheregenrebtn spherewantbtn'+((SPH.genre||'all')==='want'?' on':'')
+    +'" aria-label="観たい映画だけ表示" aria-pressed="'+((SPH.genre||'all')==='want')
+    +'" onclick="toggleWallWant()">'+FM_CLIP+'</button>'; /* 本人「見たいリストのマークのボタンでいいよ」: 文字ではなく観たいマーク */
   h+=wallSvcRowHTML();
   if(SPH.genreOpen){
     h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallGenre()">'
@@ -3392,6 +3399,7 @@ function setWallGenre(key){
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
   sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
 }
+function toggleWallWant(){ setWallGenre((SPH.genre||'all')==='want' ? 'all' : 'want'); } /* v3.9.97 年の隣の観たいボタン */
 let wallYearOpenDecade=null; /* 壁の年シートで開いている年代 */
 function wallYearFine(decadeKey){
   const out=[];
@@ -6782,6 +6790,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.97', d:'2026年12月24日', notes:[
+    '壁画面の年の隣に観たいマークのボタンを付けた。押すと壁が観たい映画リストの中だけになり、もう一度押すと解除。年やサブスクの絞り込みとも組み合わせられる'] },
   { v:'3.9.96', d:'2026年12月24日', notes:[
     '壁でサブスクを選んだ時に出ていた「◯◯で観られる映画だけ」の表示を消した。その分、壁が広くなった。選んでいるサブスクはアイコンの枠で分かる'] },
   { v:'3.9.95', d:'2026年12月24日', notes:[
@@ -8660,7 +8670,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.96';
+const APP_VERSION='3.9.97';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
