@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.135">
+<meta name="app-version" content="3.9.136">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2375,6 +2375,33 @@ function detailTitlePair(title, orig, originLang){
     return { big:orig, small:title };
   return { big:title||orig, small:(orig && orig!==title) ? orig : '' };
 }
+/* v3.9.136 映画館検索: 上映中／公開予定（日本公開日基準）の映画だけ
+   詳細に「劇場」欄を出し、上映劇場・上映時間をそのまま探せる入口を
+   付ける。作品ページのURLは捏造せず、題名での検索へ着地させる。 */
+function theaterStatus(ctx){
+  if(!ctx || !ctx.tmdbId || (ctx.mediaType && ctx.mediaType!=='movie')) return null;
+  if(ctx._theater) return ctx._theater;
+  const f=flagMapLoad()[ctx.tmdbId];
+  return f ? { t:f.t, d:f.d||null } : null;
+}
+function fillTheater(ctx){
+  const wrap=$('dtheaterwrap'), box=$('dtheater');
+  if(!wrap || !box) return;
+  const st=theaterStatus(ctx);
+  if(!st){ wrap.style.display='none'; box.innerHTML=''; return; }
+  const title=detailTitlePair(ctx.title, ctx.titleOrig, ctx.originLang).big || ctx.title || '';
+  const q1=encodeURIComponent('「'+title+'」 上映劇場 上映時間');
+  const q2=encodeURIComponent('site:eiga.com 「'+title+'」 上映館');
+  const dateTxt=st.d ? (function(){ const p=st.d.split('-'); return p[0]+'年'+parseInt(p[1],10)+'月'+parseInt(p[2],10)+'日'; })() : '';
+  box.innerHTML='<div class="note">'+(st.t==='now'
+      ? '劇場で上映中'+(dateTxt?'（日本公開 '+dateTxt+'）':'')
+      : '劇場公開予定'+(dateTxt?'（'+dateTxt+'）':''))+'</div>'
+    +'<div class="btnrow">'
+    +'<a class="btn" href="https://www.google.com/search?q='+q1+'" target="_blank" rel="noopener">映画館検索</a>'
+    +'<a class="btn" href="https://www.google.com/search?q='+q2+'" target="_blank" rel="noopener">映画.comで探す</a>'
+    +'</div>';
+  wrap.style.display='';
+}
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
   /* v3.9.54 本人「詳細押したら紹介文とキャストだけ出るようにして」:
@@ -2407,6 +2434,8 @@ function renderDetail(){
     h+='<div class="axchips">'+ctx.reasons.map(r=>'<span class="axchip">'+esc(r)+'</span>').join('')+'</div>';
   if(ctx.axisDetail) h+='<div class="daxis">'+axisBarsHTML(ctx.axisDetail)+'</div>';
   h+='<div class="dactions" id="dactions">'+detailActionsHTML(ctx)+'</div>';
+  /* v3.9.136 本人「劇場でやってるやつどこで見れるかみたいなやつつけてほしい」「映画館検索ってやつ」 */
+  h+='<div class="dsect" id="dtheaterwrap" style="display:none"><div class="dsecttl">劇場</div><div id="dtheater"></div></div>';
   h+='<div class="dsect" id="dprovwrap" style="display:none"><div class="dsecttl">観る</div><div id="lbprov"></div></div>';
   h+='<div class="dsect" id="dostwrap" style="display:none"><div class="dsecttl">サントラ</div><div id="dost"></div></div>';
   const ovHtml=detailSynopsisHTML(ctx,null);
@@ -2416,6 +2445,7 @@ function renderDetail(){
   h+='<div class="dsect" id="dextras" style="display:none"><div class="dsecttl">関連（特典・メイキング）</div><div class="dsimrow" id="dextrarow"></div></div>';
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
   $('lbbody').innerHTML=h;
+  fillTheater(ctx);
   fillLbProv(ctx.tmdbId||null);
   fillSoundtrack(ctx);
   if(ctx.tmdbId && !ctx.adult){
@@ -2506,6 +2536,11 @@ async function detailFetch(ctx){
       } else if(past && Math.round((today-new Date(past+'T00:00:00'))/86400000)<=62){
         el.innerHTML='<span class="pflag now">上映中</span>';
       } else el.innerHTML='';
+      /* v3.9.136 劇場欄（映画館検索）も同じ判定で出し直す */
+      if(future && !past) ctx._theater={ t:'soon', d:future };
+      else if(past && Math.round((today-new Date(past+'T00:00:00'))/86400000)<=62) ctx._theater={ t:'now', d:past };
+      else ctx._theater=null;
+      fillTheater(ctx);
     }
   }catch(e){}
   /* v3.9.101: 詳細取得後は日本語題（d.title）基準で題名を正す。
@@ -7579,10 +7614,10 @@ async function devVerifyKey(pin){
 }
 function devCalcRender(){
   const ov=$('devcalc-ov'); if(!ov) return;
-  ov.innerHTML='<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:var(--tx);font-size:20px;font-weight:700;letter-spacing:.12em">開発者モード</div>'
+  ov.innerHTML='<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#F5EDD8;font-size:20px;font-weight:700;letter-spacing:.12em">開発者モード</div>'
     +'<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'
     + damplowCalculatorHTML(devCalcPin, 'devCalcKey')
-    + (devCalcErr? '<div style="color:var(--tx);margin-top:2px">'+devCalcErr+'</div>' : '')
+    + (devCalcErr? '<div style="color:#F5EDD8;margin-top:2px">'+devCalcErr+'</div>' : '')
     +'</div>';
 }
 function devCalcOpen(){
@@ -7590,7 +7625,7 @@ function devCalcOpen(){
   let ov=$('devcalc-ov');
   if(!ov){
     ov=document.createElement('div'); ov.id='devcalc-ov';
-    ov.style.cssText='position:fixed;inset:0;z-index:10010;animation:enterR .28s cubic-bezier(.3,.9,.3,1);overflow-y:auto;touch-action:pan-y;background:var(--bg);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
+    ov.style.cssText='position:fixed;inset:0;z-index:10010;animation:enterR .28s cubic-bezier(.3,.9,.3,1);overflow-y:auto;touch-action:pan-y;background:#641824;padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
     ov.onclick=function(ev){
       const t=ev && ev.target;
       if(t && t.closest && t.closest('.fxcase')) return;
@@ -7642,6 +7677,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.136', d:'2026年12月24日', notes:[
+    '劇場でやっている映画は、詳細に「劇場」欄と映画館検索を付けた。どこで観られるか、上映劇場と上映時間をそのまま探せる。公開予定の映画にも出る',
+    '電卓の背景をアプリの赤にした。キーのクリック音と、間違えた時のhuh?の猫も付いている'] },
   { v:'3.9.135', d:'2026年12月24日', notes:[
     'ボタンを押すとApple Musicの曲が消えるのを直した。クリック音の鳴り終わりに毎回休ませていたせいで、押すたび音声が再開して曲を止めていた。曲と混ざる宣言を起動時に済ませ、クリック音はそのまま生かしておく形にした',
     '設定の開発者モード／公開モードは一番下へ移した。今が公開モードなら開発者モードのボタンだけ、開発者モードなら公開モードのボタンだけが出る。開発者モードには33RPMと同じ電卓のカギをかけた'] },
@@ -10068,7 +10106,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.135';
+const APP_VERSION='3.9.136';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
