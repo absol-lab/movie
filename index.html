@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.123">
+<meta name="app-version" content="3.9.124">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7307,6 +7307,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.124', d:'2026年12月24日', notes:[
+    '予告の一時停止ボタンと、触るまで音が出ない問題を根本から直した。無音で始めて後から音を出すと止められて一時停止になるので、予告タブを押した瞬間に最初から音ありで始める形にした。候補は起動後に裏で読み込んでおく'] },
   { v:'3.9.123', d:'2026年12月24日', notes:[
     '星と観たいリストのアイコンを見える色にした。白い背景に明るい黄色で見にくかったので、生成りの地に濃い茶と濃い琥珀にした'] },
   { v:'3.9.122', d:'2026年12月24日', notes:[
@@ -8538,7 +8540,7 @@ function openTvDetail(i){
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理 */
+  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理 */
 function trailerPickKey(vids){
   const list=(vids||[]).filter(v=>v.site==='YouTube' && v.key);
   const tr=list.filter(v=>v.type==='Trailer').sort((a,b)=>(b.official?1:0)-(a.official?1:0))[0]
@@ -8706,7 +8708,22 @@ function trailerSyncCurrent(){
     if(i===TR.idx && currentView==='trailer'){
       try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
       if(!slot.querySelector('iframe')){
-        slot.innerHTML=trailerIframeHTML(m);
+        /* v3.9.124 本人「まだ一時停止ボタン出てるし画面触るまで音出ない。
+           根本から直す」: 根本原因は「無音で始めてから、触っていない
+           タイミングで unMute する」こと。iOSはその音出しを止めて
+           一時停止状態にし、真ん中に一時停止アイコンが出る。音は
+           止まったまま無音に戻るので、画面を触るまで音が出なかった。
+           直し方: 音出しは後からしない。予告タブを押す操作（本人の
+           タッチ）の中で、最初から音ありで埋め込みを作る。そのため
+           候補は起動後に裏で読み込んでおき、タブを押した瞬間に
+           同期で作れるようにする。スクロールで次の1本へ行く時も
+           タッチの流れなので音ありで始める。音あり開始が止められた
+           場合だけ、その1本は無音開始に作り直してアイコンを残さず、
+           次のタッチで音を出す */
+        const unmuted=TR.everSound || TR.appTouched
+          || (navigator.userActivation && navigator.userActivation.hasBeenActive);
+        TR.startedUnmuted=!!unmuted; TR.playedOnce=false;
+        slot.innerHTML=trailerIframeHTML(m, unmuted);
         TR.playing=false; TR.soundOn=false; TR.unmuteAt=0; TR.state=-1; trailerWatchdog();
         const fr=slot.querySelector('iframe');
         if(fr){
@@ -8719,7 +8736,10 @@ function trailerSyncCurrent(){
              音を出して止まったら無音再生へ戻し、次のタッチまで待つ。 */
           const kick=()=>{ try{
             fr.contentWindow.postMessage(JSON.stringify({event:'listening',id:'popcorn-trailer'}),'https://www.youtube.com');
-            if(!TR.soundOn) fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
+            if(TR.startedUnmuted){
+              fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
+              fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
+            } else if(!TR.soundOn) fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
             fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
           }catch(e){} };
           fr._trKick=kick;
@@ -8732,7 +8752,7 @@ function trailerSyncCurrent(){
     }
   });
 }
-function trailerIframeHTML(m){
+function trailerIframeHTML(m, unmuted){
   /* v3.9.82 本人「広告出る」（v3.9.81でも）。Arcanum playViewerVideo・
      33RPM tsEmbedHtml と実ソースで再比較して残った差は再生の始め方
      だけだった: Arcanumは写真タップの流れの中で埋め込みを作って
@@ -8757,7 +8777,7 @@ function trailerIframeHTML(m){
      YouTubeの操作表示（タイトル・一時停止・シークバー・共有等）を
      出さない。注釈も消す（iv_load_policy=3）。広告対策の本体
      セッションと storage-access はそのままなので広告は戻らない想定 */
-  const start='?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0&controls=0&disablekb=1&iv_load_policy=3&fs=0&modestbranding=1';
+  const start='?autoplay=1&'+(unmuted?'':'mute=1&')+'enablejsapi=1&playsinline=1&rel=0&controls=0&disablekb=1&iv_load_policy=3&fs=0&modestbranding=1';
   /* v3.9.107: ポスター下敷きは置かない。動画がすぐ出る */
   return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
     +start+origin+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
@@ -8771,7 +8791,7 @@ function trailerCmd(func,args){
 }
 function trailerUnmute(){
   if(TR.soundOn || !TR.playing) return;
-  TR.soundOn=true; TR.unmuteAt=Date.now();
+  TR.soundOn=true; TR.everSound=true; TR.unmuteAt=Date.now();
   trailerCmd('unMute'); trailerCmd('setVolume',[100]);
 }
 window.addEventListener('message',function(e){
@@ -8781,13 +8801,11 @@ window.addEventListener('message',function(e){
     const st=d && d.info && d.info.playerState;
     if(typeof st==='number') TR.state=st;
     if(st===1){
-      TR.activated=true; TR.playing=true;
-      /* v3.9.116 本人「画面触るまで音が出ない」: 予告画面を触るまで
-         待たない。予告タブを開く操作（アプリ内のタッチ）で音を許可
-         済みにし、再生が始まったら自動で音を出す */
-      if(TR.wantSound && !TR.soundBlocked
-         && (TR.appTouched || (navigator.userActivation && navigator.userActivation.hasBeenActive)))
-        trailerUnmute();
+      TR.activated=true; TR.playing=true; TR.playedOnce=true;
+      if(TR.startedUnmuted){ TR.soundOn=true; TR.everSound=true; }
+      /* v3.9.124: 再生開始後に遅れて unMute しない（iOSが止めて
+         一時停止アイコンが出る根本原因）。無音開始の1本は、
+         本人が触った瞬間（pointerdown）にだけ音を出す */
     } else if(st===0){
       /* v3.9.107: 終了画面(おすすめ等)を出さず頭から繰り返す */
       trailerCmd('seekTo',[0,true]); trailerCmd('playVideo');
@@ -8798,6 +8816,21 @@ window.addEventListener('message',function(e){
          その場ですぐ再生し直し、アイコンが出たまま止まらないように
          する。旧版は音出し直後以外は再開せず止まったままだった */
       TR.playing=false;
+      if(TR.startedUnmuted && !TR.playedOnce){
+        /* 音あり開始が止められた: その場で無音開始に作り直し、
+           一時停止アイコンを残さない。音は次のタッチで出す */
+        TR.startedUnmuted=false; TR.soundBlocked=true;
+        const slot=$('trvideo-'+TR.idx); const m=TR.items[TR.idx];
+        if(slot && m){ slot.innerHTML=trailerIframeHTML(m,false);
+          const fr=slot.querySelector('iframe');
+          if(fr) fr.addEventListener('load',()=>{ try{
+            fr.contentWindow.postMessage(JSON.stringify({event:'listening',id:'popcorn-trailer'}),'https://www.youtube.com');
+            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
+            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
+          }catch(e){} });
+        }
+        return;
+      }
       if(TR.soundOn && Date.now()-TR.unmuteAt<2500){
         /* 音を出したせいで止まった: 無音に戻して再生を続ける。
            次にアプリ内を触ったら音出しを再試行する */
@@ -9332,7 +9365,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.123';
+const APP_VERSION='3.9.124';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
@@ -9407,6 +9440,10 @@ document.addEventListener('touchstart', function(){}, { passive:true });
     setTimeout(()=>syncNow('startup'), 300);
   }
   checkForUpdate(true);
+  /* v3.9.124: 予告候補を裏で先に読み込む。予告タブを押した瞬間に
+     音あり埋め込みを同期で作るため（読み込み待ちだとタッチの
+     流れが切れて音あり開始できない） */
+  setTimeout(()=>{ try{ if(getTmdbToken() && !TR.started){ TR.started=true; loadTrailerFeed(); } }catch(e){} }, 1200);
 })();
 </script>
 </body>
