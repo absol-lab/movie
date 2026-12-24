@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.111">
+<meta name="app-version" content="3.9.112">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><!-- v3.9.84 本人「透明化おふの」: ステータスバー透明化オフ（default）。v3.9.58から既にdefaultで、black-translucentではない。反映はホーム画面ショートカットの削除→再追加で。再追加後は安全領域（safe-area-inset-top）が0になるが、ヘッダーは padding calc(safe+2px)・bodyは実測--hdrh追従・各パネルも calc(safe+定数) なので0でも崩れない（回帰テストで固定） -->
-<meta name="theme-color" content="#D99A16">
+<meta name="theme-color" content="#641824">
 <script>/* v3.9.34 本人「すぐにアプデされるようにして欲しい」: 本体が読み終わる前に
    最新版の確認を始める。先頭4KBだけ取り、版数が新しければ本体側が即取り直す。 */
 window.__updProbe=(function(){try{return fetch(location.pathname+"?cv="+Date.now(),{cache:"no-store",headers:{"Range":"bytes=0-4095"}}).then(function(r){return r.text();}).then(function(t){var m=t.match(/name="app-version" content="([0-9.]+)"/);return m?m[1]:null;}).catch(function(){return null;});}catch(e){return Promise.resolve(null);}})();</script>
@@ -464,7 +464,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .fmband .fm{ flex:1 1 0; min-width:0; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3px; padding:5px 1px 6px; background:none; border:none; color:var(--sub); font:inherit; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .fmband .fm svg{ width:19px; height:19px; display:block; }
 .fmband .fml{ font-size:10px; font-weight:700; line-height:1.2; white-space:nowrap; }
-.fmband .fm.on{ background:#D99A16; color:#190A05; } /* v3.9.8 本人「フィルマークスと同じ黄色使ったるよね。このアプリに合わせてほしい」: ONはPopcornのマスタード */
+.fmband .fm.on{ background:#7A1E2B; color:#FFF3D6; } /* v3.9.8 本人「フィルマークスと同じ黄色使ったるよね。このアプリに合わせてほしい」: ONはPopcornのマスタード */
 .fmband .fm-rate{ cursor:pointer; color:#e8a020; } /* v3.9.85 星も押せる（下シートで評価） */
 .fmband .fm-rate.dim{ color:var(--sub); }
 .grid.mini .fmband .fm svg{ width:16px; height:16px; } .grid.mini .fmband .fml{ font-size:9px; }
@@ -485,7 +485,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .mytab{ flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:9px 2px 10px; border:none; font:inherit; cursor:pointer; color:#6B4E00; background:#EAD9A8; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .mytab svg{ width:24px; height:24px; display:block; }
 .mytab .myn{ font-size:15px; font-weight:800; line-height:1.2; }
-.mytab.on{ background:#D99A16; color:#190A05; }
+.mytab.on{ background:#7A1E2B; color:#FFF3D6; }
 .mytab.fan{ background:#ffe3d3; color:#c65a1e; }
 .mytab.fan.on{ background:#ff7a1a; color:#fff; }
 
@@ -618,7 +618,7 @@ button.dprow{ cursor:pointer; }
   font:inherit; font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; line-height:1.3;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dtoggle button svg{ width:20px; height:20px; display:block; flex:none; }
-.dtoggle button.on{ background:#D99A16; color:#190A05; } /* 観た/観たいONはマスタード（形はFilmarks、色はPopcorn。人数は捏造せず自分のトグル） */
+.dtoggle button.on{ background:#7A1E2B; color:#FFF3D6; } /* 観た/観たいONはマスタード（形はFilmarks、色はPopcorn。人数は捏造せず自分のトグル） */
 .dtoggle button:first-child{ border-radius:8px 0 0 8px; }
 .dtoggle button:last-child{ border-radius:0 8px 8px 0; }
 /* 予告編は1枠だけ: 検索リンク→（公式が見つかれば）再生ボタン→再生画面 */
@@ -839,7 +839,7 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; cursor:pointer;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .trrail button svg{ width:21px; height:21px; }
-.trrail button.on{ background:#D99A16; color:#190A05; border-color:#D99A16; }
+.trrail button.on{ background:#7A1E2B; color:#FFF3D6; border-color:#7A1E2B; }
 .trailerempty{ padding:28px 18px; color:var(--tx); }
 /* v3.9.59 本人「予告の詳細もこういうポップアップがいい」（並び替え
    シートのスクショ）: 予告詳細だけ下から出るシート（recpick と同じ
@@ -896,8 +896,10 @@ body.win95 img{ image-rendering:auto; filter:none; }
 body.win95 svg{ shape-rendering:crispEdges; }
 html:has(body.win95){ background:#241a11; }
 /* 配色1〜6（33RPM v3.313 パッチワーク写真テーマ、正本の値そのまま） */
-body.win95[data-wtheme="1"]{ --bg:#CDC1AC; --panel:#ECE0CC; --panel2:#D8CBB9; --line:#B2AA9C; --line2:#B2AA9C; --tx:#190A05; --sub:#6B5B49; --acc:#631319; --wface:#BA9566; --wface2:#D8CBB9; --whi:#FFFADB; --wlight:#ECE0CC; --wshadow:#190A05; --wdark:#190A05; --wsunken:#FFFADB; --wfacetx:#190A05; --wfacesub:#6B5B49; --wbtntx:#190A05; --wsunkentx:#190A05; --wtitle:#081531; --wtitletx:#FFFADB; --wsel:#D2AF7D; --wseltx:#190A05; --wchip:#631319; --wchiptx:#FFFADB; --wplay:#B38A00; --wplaytx:#190A05; --wnav:#081531; --wnavtx:#FFFADB; --wnavface:#BA9566; --wnavfacetx:#190A05; --wbadge:#631319; --wbadgetx:#FFFADB; }
-html:has(body.win95[data-wtheme="1"]){ background:#CDC1AC; }
+/* v3.9.112 本人「色はツインピークスのイメージで」: 配色1（既定）を
+   赤いカーテン・黒白シェブロン・生成り・松の緑・木の茶へ */
+body.win95[data-wtheme="1"]{ --bg:#E7DCC4; --panel:#F5EDD8; --panel2:#DCC9A3; --line:#8A6B4A; --line2:#8A6B4A; --tx:#1A120B; --sub:#6B5138; --acc:#7A1E2B; --wface:#7A1E2B; --wface2:#DCC9A3; --whi:#FFF6DE; --wlight:#B98A5E; --wshadow:#2B1608; --wdark:#120B06; --wsunken:#FFF6DE; --wfacetx:#FFF3D6; --wfacesub:#E8C87A; --wbtntx:#FFF3D6; --wsunkentx:#1A120B; --wtitle:#14100C; --wtitletx:#F5EDD8; --wsel:#14100C; --wseltx:#F5EDD8; --wchip:#234237; --wchiptx:#F5EDD8; --wplay:#234237; --wplaytx:#F5EDD8; --wnav:#14100C; --wnavtx:#F5EDD8; --wnavface:#641824; --wnavfacetx:#F5EDD8; --wbadge:#14100C; --wbadgetx:#F5EDD8; }
+html:has(body.win95[data-wtheme="1"]){ background:#E7DCC4; }
 body.win95[data-wtheme="2"]{ --bg:#1B2742; --panel:#ECE0CC; --panel2:#D8CBB9; --line:#33415E; --line2:#33415E; --tx:#FFFADB; --sub:#A9B4C6; --acc:#B38A00; --wface:#26324E; --wface2:#D8CBB9; --whi:#FFFADB; --wlight:#7286A3; --wshadow:#081531; --wdark:#190A05; --wsunken:#FFFADB; --wfacetx:#190A05; --wfacesub:#6B5B49; --wbtntx:#190A05; --wsunkentx:#190A05; --wtitle:#B38A00; --wtitletx:#190A05; --wsel:#631319; --wseltx:#FFFADB; --wchip:#B38A00; --wchiptx:#190A05; --wplay:#631319; --wplaytx:#FFFADB; --wnav:#B38A00; --wnavtx:#190A05; --wnavface:#26324E; --wnavfacetx:#FFFADB; --wbadge:#631319; --wbadgetx:#FFFADB; }
 html:has(body.win95[data-wtheme="2"]){ background:#1B2742; }
 body.win95[data-wtheme="3"]{ --bg:#ECE0CC; --panel:#FFFADB; --panel2:#D8CBB9; --line:#CDC1AC; --line2:#CDC1AC; --tx:#190A05; --sub:#7A6A56; --acc:#631319; --wface:#BA9566; --wface2:#D8CBB9; --whi:#FFFADB; --wlight:#ECE0CC; --wshadow:#190A05; --wdark:#190A05; --wsunken:#FFFADB; --wfacetx:#190A05; --wfacesub:#7A6A56; --wbtntx:#190A05; --wsunkentx:#190A05; --wtitle:#4E627E; --wtitletx:#FFFADB; --wsel:#D2AF7D; --wseltx:#190A05; --wchip:#631319; --wchiptx:#FFFADB; --wplay:#081531; --wplaytx:#FFFADB; --wnav:#B38A00; --wnavtx:#190A05; --wnavface:#BA9566; --wnavfacetx:#190A05; --wbadge:#631319; --wbadgetx:#FFFADB; }
@@ -914,12 +916,12 @@ html:has(body.win95[data-wtheme="6"]){ background:#190A05; }
    ロゴ16px太字 ls.04、副題11px 800 ls.08 #6b4e00、版11px 600 #444、
    ボタン32x28 gap4 アイコン20px、ベベル白/黒＋内側 #dfdfdf/#808080。
    帯だけはDamplow銀灰でなくPopcornの黄色 #D99A16（全配色共通）。 */
-:root{ --dh-ink:#000; --dh-sub:#6b4e00; --dh-ver:#444; --dh-face:#c0c0c0;
-  --dh-hi:#fff; --dh-light:#dfdfdf; --dh-shadow:#808080; --dh-dark:#000;
-  --dh-badge:#a52f25;
+:root{ --dh-ink:#FFF3D6; --dh-sub:#E8C87A; --dh-ver:#E8DCC8; --dh-face:#F3E9D2; /* v3.9.112 本人「右上はなんで灰色？」: ベル・歯車は灰色でなく生成り（アプリの色） */
+  --dh-hi:#FFFADB; --dh-light:#FFF6DE; --dh-shadow:#8A5A44; --dh-dark:#120B06;
+  --dh-badge:#14100C;
   --dh-font:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
 body.win95 header{
-  background:#D99A16; color:var(--dh-ink); backdrop-filter:none; -webkit-backdrop-filter:none;
+  background:#641824; color:var(--dh-ink); /* v3.9.112 ツインピークスの赤いカーテン */ backdrop-filter:none; -webkit-backdrop-filter:none;
   border-bottom:1px solid var(--dh-dark);
   box-shadow:inset 0 -1px 0 var(--dh-shadow), inset 0 1px 0 var(--dh-hi);
   filter:none; transform:none; opacity:1; text-shadow:none;
@@ -936,7 +938,7 @@ body.win95 .appsub{
   color:var(--dh-sub); white-space:nowrap; flex:none; overflow:hidden; text-overflow:ellipsis;
 }
 body.win95 #syncdot{ width:8px; height:8px; margin:0; vertical-align:0; flex:none; }
-body.win95 #savetime{ font-family:var(--dh-font); font-size:11px; font-weight:500; color:#555; flex:none; }
+body.win95 #savetime{ font-family:var(--dh-font); font-size:11px; font-weight:500; color:#E8DCC8; flex:none; }
 body.win95 .topsp{ flex:1; min-width:0; }
 body.win95 #verBadge{
   font-family:var(--dh-font); font-size:11px; font-weight:600; letter-spacing:.02em;
@@ -945,7 +947,7 @@ body.win95 #verBadge{
 body.win95 #bellbtn, body.win95 #gearbtn{
   position:relative; display:inline-flex; align-items:center; justify-content:center;
   width:32px; height:28px; min-height:28px; padding:0; flex:none;
-  background:var(--dh-face); color:var(--dh-ink); border-radius:0;
+  background:var(--dh-face); color:#641824; border-radius:0;
   border:1px solid; border-color:var(--dh-hi) var(--dh-dark) var(--dh-dark) var(--dh-hi);
   box-shadow:inset 1px 1px 0 var(--dh-light), inset -1px -1px 0 var(--dh-shadow);
   -webkit-touch-callout:none; user-select:none;
@@ -7044,8 +7046,8 @@ function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typ
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
-const WTHEME_LABELS={'1':'1 配分そのまま','2':'2 紺ベース','3':'3 生成り・デニム','4':'4 マスタード','5':'5 デニム青灰','6':'6 焦げ茶パッチ'};
-const WTHEME_SW={'1':['#26324E','#D99A16','#ECE0CC','#6E2434'],'2':['#D99A16','#7286A3','#6E2434','#ECE0CC'],'3':['#7286A3','#BA9566','#6E2434','#D99A16'],'4':['#26324E','#ECE0CC','#A85A38','#7286A3'],'5':['#6E2434','#D2AF7D','#26324E','#ECE0CC'],'6':['#D99A16','#7286A3','#ECE0CC','#6E2434']};
+const WTHEME_LABELS={'1':'1 ツインピークス','2':'2 紺ベース','3':'3 生成り・デニム','4':'4 マスタード','5':'5 デニム青灰','6':'6 焦げ茶パッチ'};
+const WTHEME_SW={'1':['#641824','#14100C','#F5EDD8','#234237'],'2':['#D99A16','#7286A3','#6E2434','#ECE0CC'],'3':['#7286A3','#BA9566','#6E2434','#D99A16'],'4':['#26324E','#ECE0CC','#A85A38','#7286A3'],'5':['#6E2434','#D2AF7D','#26324E','#ECE0CC'],'6':['#D99A16','#7286A3','#ECE0CC','#6E2434']};
 function applyWin95(){
   document.body.classList.toggle('win95', UI.win95!==false);
   document.body.dataset.wtheme=/^[1-6]$/.test(UI.wtheme) ? UI.wtheme : '1';
@@ -7065,6 +7067,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.112', d:'2026年12月24日', notes:[
+    'アプリの色をツインピークスのイメージにした。赤いカーテンの帯、生成りの地、黒と松の緑。右上のベルと歯車も灰色をやめてアプリの色にした'] },
   { v:'3.9.111', d:'2026年12月24日', notes:[
     'あらすじが無い映画を減らした。日本語のあらすじが無い作品は、手書きの紹介文、日本語Wikipediaの冒頭、英語版のあらすじの順にその作品自身の文章で補い、どれも無ければ監督・出演・ジャンル・成分ワードからその作品だけの紹介を組む',
     'あらすじの最後に付いていた定型文を消した'] },
@@ -9030,7 +9034,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.111';
+const APP_VERSION='3.9.112';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
