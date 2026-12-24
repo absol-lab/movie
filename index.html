@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.134">
+<meta name="app-version" content="3.9.135">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1199,10 +1199,19 @@ body.win95 ::-webkit-scrollbar-thumb{
    pointercancel/部品の外は無音。連打制限60ms。開いただけでは
    AudioContext を作らない。ambient で他アプリの音楽を止めない。
    v3.9.132 本人「amで曲聞きながら使える？音消えない？」「消えるけど」:
-   ambientと書いてあっても、鳴り終わったAudioContextがrunningのまま
-   残ると音声セッションを掴み続け、Apple Musicが止まる。鳴り終わったら
-   即suspendして手放す。予告が実際に鳴っている間（__popSounding）は
-   セッションをambientへ落とさない（予告の音が消えるため）。
+   普段はambient（他アプリの音楽と混ざる）。予告が実際に鳴っている間
+   （__popSounding）はセッションをambientへ落とさない。
+   v3.9.135 本人「ボタン押したら消える」: v3.9.132の「鳴り終わったら
+   即suspend」は逆効果だった。押すたびresumeで音声セッションを
+   再開（activate）すること自体が他アプリの曲を止める。加えてambient
+   宣言を押した瞬間にしていたため、宣言が端末側へ届く前に文脈が
+   起動し、既定の排他セッション（soloAmbient）で鳴って曲を止めた。
+   直し方: (1)ambient宣言は起動時（このscriptの実行時）に済ませ、
+   最初の押下よりずっと前に端末へ届かせる。(2)鳴り終わっても
+   suspendしない。ambientのまま文脈を生かし、押すたびの再開を無くす
+   （休ませるのは画面を離れた時だけ）。(3)sampleRate 22050の固定を
+   やめる。端末の既定レートと違う文脈は音声経路の組み替えを招き、
+   他アプリの再生を止める一因になる。素材は文脈側で変換される。
    旧800Hz合成タップと全アプリ一斉ミュート（2026-11-13）はこの実装で置換。
    ミュート解除の範囲はクリック音のみ（他に効果音・BGMは無い）。 */
 (function(){
@@ -1218,8 +1227,11 @@ body.win95 ::-webkit-scrollbar-thumb{
     if(window.__popSounding) return; /* 予告再生中だけplaybackを保つ */
     try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){}
   }
+  applySession(); /* v3.9.135: ambient宣言は起動時に。押した瞬間の宣言では
+     端末側へ届く前に文脈が起動し、排他セッションで曲を止める */
   function restCtx(){
-    /* 鳴り終わったら即休ませてセッションを手放す（Apple Musicを止めない） */
+    /* 画面を離れた時だけ休ませる。鳴り終わるたびのsuspendは、
+       次の押下のresume（セッション再開）で曲を止めるのでしない */
     if(!ctx || active>0) return;
     try{ if(ctx.state==='running') ctx.suspend(); }catch(e){}
     applySession();
@@ -1230,7 +1242,7 @@ body.win95 ::-webkit-scrollbar-thumb{
       applySession();
       var AC=window.AudioContext||window.webkitAudioContext;
       if(!AC) return null;
-      try{ ctx=new AC({sampleRate:22050}); }catch(e){ ctx=new AC(); }
+      ctx=new AC(); /* v3.9.135: sampleRate固定なし（端末既定レート） */
     }catch(e){ ctx=null; }
     return ctx;
   }
@@ -1249,10 +1261,12 @@ body.win95 ::-webkit-scrollbar-thumb{
         src.connect(g); g.connect(c.destination);
         active++;
         var rested=false;
-        var rest=function(){ if(rested) return; rested=true; active--; restCtx(); };
+        /* v3.9.135: 鳴り終わってもsuspendしない（ambientのまま生かす。
+           押すたびのresume＝セッション再開が曲を止めていた） */
+        var rest=function(){ if(rested) return; rested=true; active--; };
         src.onended=rest;
         src.start(0);
-        setTimeout(rest,600); /* onendedが来ない端末でも掴み続けない */
+        setTimeout(rest,600);
       }catch(e){}
     }
     if(buf){
@@ -1326,6 +1340,7 @@ body.win95 ::-webkit-scrollbar-thumb{
   },true);
   document.addEventListener('visibilitychange',function(){
     if(document.hidden){ active=0; restCtx(); }
+    else applySession(); /* 戻った時もambientを先に宣言しておく */
   });
   window.addEventListener('pagehide',function(){ active=0; restCtx(); });
   window.HVButtonSound=play;
@@ -7385,6 +7400,233 @@ function setAppMode(m){
   toast(m==='dev' ? '開発者モードにしたよ' : '公開モードにしたよ。記録はこの端末だけに残る');
   if(m==='dev' && typeof syncNow==='function') syncNow('mode');
 }
+/* v3.9.135 本人「開発者モードに電卓のカギかけて」「33rpmみたいに」:
+   33RPM（music-standalone）の電卓を型ごと移植。コードは
+   Damplow/Arcanum/33RPMの開発者コードと同一（ハッシュ照合のみ）。
+   見た目・キー配置・キー音・判定は＝・外側タップで戻る、まで同じ。
+   成功音（ショットガン）と失敗時の猫も33RPMと同じリンク共有コピー
+   から取得し、公開ファイルには入れない。公開モードへ戻すのは
+   カギなし（設定一番下の公開モードボタン）。 */
+const DEV_KEY_HASH='9f32b95b67460e416e20212a0a24dfd9b606248615656b62d2637722a2d2a1fc';
+/* --- 電卓（Damplow app-core.js / app-settings.js から型を移植） ---
+   見た目・キー配置・キー音・判定は＝・外側タップで戻る、まで同じ。
+   成功音（ショットガン）と失敗時の猫はDamplowと同じ
+   リンク共有コピーから取得し、公開ファイルには入れない。 */
+const ACTRESS_LOCK_SHOTGUN_URL = 'https://drive.usercontent.google.com/download?id=1LJ4Rxk9cojBfJoerukNOlqwoCaYUdBm3&export=download&confirm=t';
+const ACTRESS_LOCK_CAT_URL = 'https://drive.usercontent.google.com/download?id=1H1L4FOw5YBAQZRe6UhqfxToH-KAhsArc&export=download&confirm=t';
+const ACTRESS_LOCK_REGISTER_B64 = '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';
+let devCalcPin='', devCalcErr='';
+let actressLockAC=null, actressLockRegisterBuf=null, actressLockRegisterLoading=false;
+let actressLockPendingBeeps=[];
+function actressLockACtx(){
+  /* ambient: mixes with other apps' music instead of stopping
+     it (v3.266). The calculator used to force 'playback'. */
+  /* ...but never downgrade the session under a playing ♫
+     track (its manner setting may hold 'playback'; flipping
+     to ambient mid-song would mute it on silent switch). */
+  if(navigator.audioSession && !window.__popSounding) { try{ navigator.audioSession.type='ambient'; }catch(e){} }
+  if(!actressLockAC) actressLockAC=new (window.AudioContext||window.webkitAudioContext)();
+  if(actressLockAC.state==='suspended' || actressLockAC.state==='interrupted'){
+    const pr=actressLockAC.resume(); if(pr && pr.catch) pr.catch(function(){});
+  }
+  return actressLockAC;
+}
+function actressLockUnlock(){
+  /* iOS only unlocks WebAudio inside a tap gesture: play a
+     silent buffer while the gesture is still live, so the
+     first key press is not silent. */
+  try{
+    const ac=actressLockACtx();
+    const src=ac.createBufferSource();
+    src.buffer=ac.createBuffer(1,1,ac.sampleRate);
+    src.connect(ac.destination); src.start(0);
+  }catch(e){}
+}
+function devCalcGain(){
+  /* v3.266: not scaled by the click volume -- scaling the
+     quiet register clip
+     (mean -28.6dB) by it made key presses inaudible on
+     iPhone. Damplow plays it at full SE volume (gain 1.25);
+     only the sound on/off switch applies here. */
+  return (typeof UI!=='undefined' && UI && !UI.sndOn)? 0 : 1;
+}
+function actressLockPlay(buf, rate, gainV, delay){
+  if(!buf) return;
+  const ac=actressLockACtx();
+  const start=function(){
+    try{
+      const src=ac.createBufferSource(); src.buffer=buf; src.playbackRate.value=rate||1;
+      const g=ac.createGain(); g.gain.value=(gainV||1)*devCalcGain();
+      src.connect(g); g.connect(ac.destination);
+      src.start(ac.currentTime+(delay||0));
+    }catch(e){}
+  };
+  /* Scheduling on a suspended context freezes the sound at
+     currentTime until some later resume; wait for the resume
+     first so the press sounds immediately. */
+  if(ac.state==='running') start();
+  else { const pr=ac.resume(); if(pr && pr.then) pr.then(start).catch(start); else start(); }
+}
+async function actressLockLoadRegister(){
+  if(actressLockRegisterBuf || actressLockRegisterLoading) return;
+  actressLockRegisterLoading=true;
+  try{
+    const bin=atob(ACTRESS_LOCK_REGISTER_B64);
+    const arr=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    actressLockRegisterBuf=await actressLockACtx().decodeAudioData(arr.buffer);
+    const q=actressLockPendingBeeps; actressLockPendingBeeps=[];
+    q.filter(b=>Date.now()-b[2]<4000).forEach((b,i)=>actressLockBeep(b[0],b[1],i*0.07));
+  }catch(e){} finally{ actressLockRegisterLoading=false; }
+}
+function actressLockBeep(freq, dur, delay){
+  try{
+    actressLockUnlock();
+    actressLockLoadRegister();
+    if(!actressLockRegisterBuf){
+      if(actressLockPendingBeeps.length<12) actressLockPendingBeeps.push([freq,dur,Date.now()]);
+      return;
+    }
+    actressLockPlay(actressLockRegisterBuf, 1, 1.25, delay);
+  }catch(e){}
+}
+/* v3.326 (Shoma 2026-12-22 01:27: 他のアプリでも頼む。
+   damplow以外): the passcode-success shotgun + FAH shout at
+   about half its old loudness here -- gain 0.397, half of
+   the 0.794 Damplow still uses (Damplow itself unchanged).
+   Both play paths below share this constant. */
+const DEV_CALC_SHOTGUN_GAIN=0.397;
+let devCalcShotgunBuf=null, devCalcShotgunLoading=false, devCalcPendingShotgun=0;
+async function devCalcLoadShotgun(){
+  if(devCalcShotgunBuf || devCalcShotgunLoading) return;
+  devCalcShotgunLoading=true;
+  try{
+    const res=await fetch(ACTRESS_LOCK_SHOTGUN_URL);
+    if(!res.ok) throw new Error('shotgun HTTP '+res.status);
+    devCalcShotgunBuf=await actressLockACtx().decodeAudioData(await res.arrayBuffer());
+    if(devCalcPendingShotgun && Date.now()-devCalcPendingShotgun<20000){
+      devCalcPendingShotgun=0;
+      actressLockPlay(devCalcShotgunBuf, 1, DEV_CALC_SHOTGUN_GAIN, 0);
+    }
+  }catch(e){} finally{ devCalcShotgunLoading=false; }
+}
+function actressLockResult(ok){
+  try{
+    if(ok){
+      actressLockACtx();
+      if(devCalcShotgunBuf) actressLockPlay(devCalcShotgunBuf, 1, DEV_CALC_SHOTGUN_GAIN, 0);
+      else { devCalcPendingShotgun=Date.now(); devCalcLoadShotgun(); }
+    }else{
+      const old=document.getElementById('actlock-cat'); if(old) old.remove();
+      const img=document.createElement('video');
+      img.id='actlock-cat'; img.src=ACTRESS_LOCK_CAT_URL; img.playsInline=true;
+      img.volume=devCalcGain();
+      img.style.cssText='position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:10011;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+      document.body.appendChild(img);
+      const pr=img.play();
+      if(pr && pr.catch) pr.catch(()=>{ try{ img.muted=true; const p2=img.play(); if(p2 && p2.catch) p2.catch(()=>{}); }catch(e){} });
+      setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1600);
+    }
+  }catch(e){}
+}
+function damplowCalculatorHTML(pin, handler){
+const lcd = pin? '●'.repeat(pin.length): '0.';
+let pad = '<style>'
+  + '.fxwrap{perspective:900px;padding:6px 0 18px}'
+  + '.fxcase{max-width:272px;margin:0 auto;transform:rotateX(7deg);transform-origin:50% 100%;background:linear-gradient(160deg,#262019,#1e1a17 55%,#171310);border:1px solid #3a332a;border-radius:16px;padding:9px 9px 13px;box-shadow:0 3px 0 #100d0a,0 7px 0 #0c0a08,0 11px 0 #080605,0 26px 38px rgba(0,0,0,.6),inset 0 1px 0 rgba(216,162,74,.25),inset 0 -3px 6px rgba(0,0,0,.6);position:relative}'
+  + '.fxcase:before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;opacity:.5;background:radial-gradient(120px 60px at 18% 8%,rgba(216,162,74,.10),transparent 70%),radial-gradient(90px 50px at 85% 92%,rgba(216,162,74,.06),transparent 70%),repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}'
+  + '.fxhead{background:linear-gradient(180deg,#262019,#171310);border-radius:10px;padding:11px 11px 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 5px rgba(0,0,0,.7)}'
+  + '.fxlcd{position:relative;background:linear-gradient(180deg,#1a1409,#0d0a05 70%);border:2px solid #3a332a;border-radius:6px;padding:10px 12px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:25px;letter-spacing:5px;color:#d8a24a;text-shadow:0 0 9px rgba(216,162,74,.8),0 0 2px rgba(216,162,74,.9);min-height:32px;overflow:hidden}'
+  + '.fxlcd:before{content:"8.8.8.8.8.8.";position:absolute;right:12px;top:10px;color:rgba(216,162,74,.12);text-shadow:none}'
+  + '.fxlcd:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.13) 0%,transparent 42%)}'
+  + '.fxplate{background:linear-gradient(180deg,#211b15,#171310);border-radius:10px;padding:11px 9px 11px;margin-top:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -2px 6px rgba(0,0,0,.75)}'
+  + '.fxfnlab{color:#a99e8c;font-size:10px;text-align:center;margin-bottom:2px;letter-spacing:.4px}'
+  + '.fxkey{border:none;cursor:pointer;-webkit-touch-callout:none;user-select:none;transition:transform .03s}'
+  + '.fxkey:active{transform:translateY(3px)}'
+  + '.fxfn{height:22px;border-radius:6px;background:linear-gradient(180deg,#3a332a,#262019 60%,#1e1a17);box-shadow:0 2px 0 #0c0a08,inset 0 1px 0 rgba(216,162,74,.3)}'
+  + '.fxnum{height:42px;border-radius:11px;background:linear-gradient(180deg,#faf6e8,#e7e1cb 65%,#d5cdb0);color:#1c1c1c;font-size:20px;box-shadow:0 5px 0 #8a8468,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 #fff,inset 0 -3px 4px rgba(120,110,80,.4)}'
+  + '.fxred{height:42px;border-radius:11px;background:linear-gradient(180deg,#e8b45e,#d8a24a 65%,#b9832f);color:#1c1508;font-size:18px;font-weight:700;box-shadow:0 5px 0 #6e4f16,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 4px rgba(0,0,0,.25)}'
+  + '.fxop{height:42px;border-radius:11px;background:linear-gradient(180deg,#3a332a,#262019 65%,#1e1a17);color:#d8a24a;font-size:19px;box-shadow:0 5px 0 #0c0a08,0 7px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(216,162,74,.3),inset 0 -3px 4px rgba(0,0,0,.5)}'
+  + '</style>';
+pad += '<div class="fxwrap"><div class="fxcase"><div class="fxhead">';
+pad += '<div class="fxlcd">' + lcd + '</div>';
+pad += '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:7px"><span style="width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9b8,#d8a24a 60%,#8a6420);box-shadow:0 0 8px rgba(216,162,74,.9);display:inline-block"></span><span style="color:#ece5d8;font-size:12px;letter-spacing:1px">CASIO <i>fx-10</i> <span style="font-size:8px;letter-spacing:1.5px;color:#a99e8c">SCIENTIFIC CALCULATOR</span></span></div>';
+pad += '</div><div class="fxplate">';
+pad += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
+['log','ln','eˣ','aⁿ','ˣ√y','°\'"','sin','cos','tan','√'].forEach(k=>{
+  pad += '<div><div class="fxfnlab">' + k + '</div><button onclick="actressLockBeep(880,0.07)" class="fxkey fxfn" style="width:100%"></button></div>';
+});
+pad += '</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:9px">';
+[['7','fxnum'],['8','fxnum'],['9','fxnum'],['del','fxred'],['C','fxred'],
+ ['4','fxnum'],['5','fxnum'],['6','fxnum'],['×','fxop'],['÷','fxop'],
+ ['1','fxnum'],['2','fxnum'],['3','fxnum'],['+','fxop'],['−','fxop'],
+ ['0','fxnum'],['.','fxnum'],['π','fxnum'],['',null],['=','fxop']].forEach(([k,cls])=>{
+  if(!cls){ pad += '<span></span>'; return; }
+  const label = k === 'del'? 'C': (k === 'C'? 'AC': k);
+  const act = (k === '×' || k === '÷' || k === '+' || k === '−' || k === '.' || k === 'π')
+    ? 'actressLockBeep(1047,0.07)' : handler + '(\'' + k + '\')';
+  pad += '<button onclick="' + act + '" class="fxkey ' + cls + '">' + label + '</button>';
+});
+pad += '</div></div></div></div>';
+  return pad;
+}
+async function devVerifyKey(pin){
+  try{
+    const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode('arcanum-owner-key:'+pin));
+    const hex=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    return hex===DEV_KEY_HASH;
+  }catch(e){ return false; }
+}
+function devCalcRender(){
+  const ov=$('devcalc-ov'); if(!ov) return;
+  ov.innerHTML='<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:var(--tx);font-size:20px;font-weight:700;letter-spacing:.12em">開発者モード</div>'
+    +'<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'
+    + damplowCalculatorHTML(devCalcPin, 'devCalcKey')
+    + (devCalcErr? '<div style="color:var(--tx);margin-top:2px">'+devCalcErr+'</div>' : '')
+    +'</div>';
+}
+function devCalcOpen(){
+  devCalcPin=''; devCalcErr='';
+  let ov=$('devcalc-ov');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='devcalc-ov';
+    ov.style.cssText='position:fixed;inset:0;z-index:10010;animation:enterR .28s cubic-bezier(.3,.9,.3,1);overflow-y:auto;touch-action:pan-y;background:var(--bg);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
+    ov.onclick=function(ev){
+      const t=ev && ev.target;
+      if(t && t.closest && t.closest('.fxcase')) return;
+      devCalcClose();
+    };
+    document.body.appendChild(ov);
+  }
+  ov.style.display='block';
+  actressLockUnlock();
+  devCalcRender();
+  try{ actressLockLoadRegister(); devCalcLoadShotgun(); }catch(e){}
+}
+function devCalcClose(){
+  const ov=$('devcalc-ov'); if(ov) ov.style.display='none';
+  devCalcPin=''; devCalcErr='';
+}
+function devCalcKey(k){
+  if(k==='del'){ actressLockBeep(697,0.09); devCalcPin=devCalcPin.slice(0,-1); }
+  else if(k==='C'){ actressLockBeep(697,0.12); devCalcPin=''; }
+  else if(k==='='){ actressLockBeep(1209,0.09); devCalcSubmit(); return; }
+  else { actressLockBeep(1209,0.09); if(devCalcPin.length<8) devCalcPin+=k; }
+  devCalcErr='';
+  devCalcRender();
+}
+async function devCalcSubmit(){
+  const pin=devCalcPin;
+  if(!(await devVerifyKey(pin))){
+    devCalcErr='鍵が違います'; devCalcPin='';
+    actressLockResult(false); devCalcRender(); return;
+  }
+  devCalcErr=''; devCalcPin='';
+  actressLockResult(true);
+  devCalcClose();
+  setAppMode('dev');
+}
+
 function applyUI(){
   applyWin95(); applyMode();
   const fsMap={ std:'16px', big:'18px', huge:'20px' };
@@ -7400,6 +7642,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.135', d:'2026年12月24日', notes:[
+    'ボタンを押すとApple Musicの曲が消えるのを直した。クリック音の鳴り終わりに毎回休ませていたせいで、押すたび音声が再開して曲を止めていた。曲と混ざる宣言を起動時に済ませ、クリック音はそのまま生かしておく形にした',
+    '設定の開発者モード／公開モードは一番下へ移した。今が公開モードなら開発者モードのボタンだけ、開発者モードなら公開モードのボタンだけが出る。開発者モードには33RPMと同じ電卓のカギをかけた'] },
   { v:'3.9.134', d:'2026年12月24日', notes:[
     '設定に開発者モードと公開モードの切り替えを付けた。公開モードでは同期を止めて記録はこの端末だけに残し、同期や更新履歴まわりを隠す。開発者モードは今まで通り'] },
   { v:'3.9.133', d:'2026年12月24日', notes:[
@@ -7932,13 +8177,6 @@ function renderSettings(){
   const el=$('settingswrap'); if(!el) return;
   let h='<div class="secttl">設定</div><div id="settingsmain">';
   const mode=appMode();
-  h+='<div class="groupcard">'
-    +'<button class="optrow'+(mode==='dev'?' on':'')+'" onclick="setAppMode(\'dev\')"><span>開発者モード</span><span class="optcheck">✓</span></button>'
-    +'<button class="optrow'+(mode==='public'?' on':'')+'" onclick="setAppMode(\'public\')"><span>公開モード</span><span class="optcheck">✓</span></button>'
-    +'<div class="note" style="padding:6px 12px 10px">'+(mode==='dev'
-      ? '今まで通り。記録はDriveと同期する'
-      : '友達が使う形。記録はこの端末だけに残って、同期しない')+'</div>'
-    +'</div>';
   if(mode==='dev')
     h+='<div class="groupcard">'+setRow(SR_ICONS.drive,'Google Drive 同期','<span id="syncrowval"></span>',"openPanel('sync')")+'</div>';
   h+='<div class="groupcard">'+setRow(SR_ICONS.about,'プロフィール', esc((DB.profileName||'').trim()||'名前未設定'), "openPanel('profile')")+'</div>';
@@ -7952,6 +8190,17 @@ function renderSettings(){
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + (mode==='dev' ? setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()') : '')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
+    +'</div>';
+  /* v3.9.135 本人「公開モードとか一番下にして、押したら公開モードの
+     時は開発者モードのボタンだけ出てて、逆も然りで」:
+     一番下に、今と逆のモードのボタンだけ出す */
+  h+='<div class="groupcard">'
+    +(mode==='public'
+      ? '<button class="optrow" onclick="devCalcOpen()"><span>開発者モード</span></button>'
+      : '<button class="optrow" onclick="setAppMode(\'public\')"><span>公開モード</span></button>')
+    +'<div class="note" style="padding:6px 12px 10px">'+(mode==='dev'
+      ? '今は開発者モード。今まで通り、記録はDriveと同期する'
+      : '今は公開モード。友達が使う形で、記録はこの端末だけに残って同期しない')+'</div>'
     +'</div>';
   h+='</div>';
   el.innerHTML=h;
@@ -9819,7 +10068,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.134';
+const APP_VERSION='3.9.135';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
