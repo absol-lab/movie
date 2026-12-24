@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.148">
+<meta name="app-version" content="3.9.149">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -297,7 +297,7 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 #spherecv:active{ cursor:grabbing; }
 .sphereactions{ position:absolute; left:0; right:0; bottom:0; z-index:5; display:flex; gap:8px; padding:10px 14px 14px; }
 .sphereactions .btn{ background:rgba(20,20,20,.72); color:#fff; border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(6px); }
-.sphereactions .btn.primary{ background:rgba(255,255,255,.92); color:#111; border-color:transparent; }
+.sphereactions .btn.on{ background:#7A1E2B; color:#FFF3D6; border-color:#7A1E2B; font-weight:700; } /* v3.9.149 中心作品の状態表示（詳細トグルと同じ赤地＋生成り） */
 .sphereactions .btn{ flex:1; display:flex; align-items:center; justify-content:center; gap:7px; } /* v3.9.141 壁ボタンに目／クリップのアイコン */
 .sphereactions .btn svg{ width:20px; height:20px; flex:none; }
 .sphereactions .btn:disabled{ opacity:.55; }
@@ -1225,6 +1225,7 @@ body.win95 .spherering .ringbg{ stroke:rgba(255,255,255,.25); }
 body.win95 .spherering .ringfg{ stroke:#fff; }
 body.win95 .spherering .ringtx{ color:#fff; }
 body.win95 .sphereactions .btn{ border-radius:8px; }
+body.win95 .sphereactions .btn.on{ background:#7A1E2B; color:#FFF3D6; border-color:#7A1E2B; } /* v3.9.149 選択中は赤地＋生成り（地と文字色セット） */
 /* 詳細シート＝不透明ウィンドウ */
 body.win95 .lbcard{
   background:var(--panel); color:var(--wfacetx); border-radius:0;
@@ -1687,7 +1688,7 @@ let PZSEQ=0, PZCTX=null, PZSEL=0; const pzPreloaded={};
 /* v3.9.73 本人「ポスター選択、表示されるの遅い」: バリアント一覧は
    詳細を開いた時点で裏で先読みして端末に残す。拡大を開いた時は
    キャッシュから即出し、裏で新しい一覧に差し替える。 */
-const LS_PZVAR='movie.postervariants.v1';
+const LS_PZVAR='movie.postervariants.v2'; /* v2: 見た目が被る分を落とした一覧（旧キャッシュ破棄） v3.9.149 */
 let pzVarCache=null;
 function pzVarLoad(){ if(!pzVarCache){ try{ pzVarCache=JSON.parse(storeGet(LS_PZVAR)||'{}')||{}; }catch(e){ pzVarCache={}; } } return pzVarCache; }
 function pzVarSave(){ try{ const c=pzVarLoad(), keys=Object.keys(c);
@@ -1703,9 +1704,151 @@ function fetchPosterVariants(ctx){
     return tmdbFetch('/'+base+'/'+ctx.tmdbId+'/images?include_image_language='+langs.join(','))
       .then(j=>{ const seen={}, list=[];
         sortPosters((j && j.posters)||[], origin).forEach(pp=>{
-          if(seen[pp.file_path]) return; seen[pp.file_path]=1; list.push(pp.file_path); });
-        return list.slice(0,40); });
+          if(seen[pp.file_path]) return; seen[pp.file_path]=1;
+          /* 残す1枚の良さ: 言語の階層（原語＞文字なし＞日本語＞英語）
+             を先に、同じ階層では解像度、次に評価。サイズ違いだけの
+             被りでは一番大きい（きれいな）版が残る */
+          const px=Math.min(pp.width||0,2000)*Math.min(pp.height||0,3000);
+          list.push({ path:pp.file_path,
+            q:-(pp._tier||0)*10000000 + px/100 + (pp._score||0)*1000 }); });
+        /* v3.9.149 本人「バリアントポスター似たようなやつたくさんある
+           から被ってるようなやつ消して」「サイズや拡大が違うだけみたい
+           なやつ結構ある」「ちゃんと画像として違うバリアントポスターを
+           並べてほしい」: 同じ絵の解像度違い・拡大／切り取り違い・
+           文字だけ違いが何枚も並んでいた。候補を多めに取り、見た目
+           （小さい灰色グリッドの近さ、拡大・ずれも許容）で被る分を
+           落として、画像として違うものだけ最大40枚残す。優先順は
+           並びは sortPosters の優先順のまま、被った中では一番いい
+           1枚（言語の階層→解像度→評価）を残す（本人「残すやつは
+           同じやつの中でも一番いいやつにしてね」）。 */
+        return dedupePosterVariants(list.slice(0,60)).then(out=>out.slice(0,40)); });
   });
+}
+/* バリアントの見た目重複落とし（v3.9.149）: w92サムネを32x48の
+   灰色グリッドに落とし、明るさを正規化して比べる。拡大・切り取り
+   違いにも当たるよう、中心基準の倍率と少しのずれを試して一番近い
+   距離を取る。読めなかった画像は落とさず残す（誤って消さない）。 */
+const PZ_GRID_W=32, PZ_GRID_H=48;
+function pzNormalizeGrid(grid){
+  const n=grid.length; let mean=0;
+  for(let i=0;i<n;i++) mean+=grid[i];
+  mean/=n;
+  let varSum=0;
+  for(let i=0;i<n;i++){ const d=grid[i]-mean; varSum+=d*d; }
+  const sd=Math.sqrt(varSum/n)||1;
+  const out=new Float32Array(n);
+  for(let i=0;i<n;i++) out[i]=(grid[i]-mean)/sd;
+  return out;
+}
+function pzSampleGrid(grid,x,y){
+  /* x,y は 0..1。端はクランプ、双線形 */
+  const fx=Math.max(0,Math.min(PZ_GRID_W-1,x*(PZ_GRID_W-1)));
+  const fy=Math.max(0,Math.min(PZ_GRID_H-1,y*(PZ_GRID_H-1)));
+  const x0=Math.floor(fx), y0=Math.floor(fy);
+  const x1=Math.min(PZ_GRID_W-1,x0+1), y1=Math.min(PZ_GRID_H-1,y0+1);
+  const tx=fx-x0, ty=fy-y0;
+  const a=grid[y0*PZ_GRID_W+x0], b=grid[y0*PZ_GRID_W+x1];
+  const c=grid[y1*PZ_GRID_W+x0], d=grid[y1*PZ_GRID_W+x1];
+  return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty;
+}
+function pzGridDistance(a,b){
+  /* 正規化済みグリッド同士の平均絶対差。倍率（拡大・切り取り違い）と
+     ずれを試し、最小を返す。同じ絵なら小さく、違う絵なら大きい。
+     色違い版（同じ構図で色が違う）は画像として違うものとして残す
+     ため、平均色の色味の差が大きい分だけ距離に足す。 */
+  if(!a || !b) return Infinity;
+  const ga=a.g||a, gb=b.g||b;
+  let colorPenalty=0;
+  if(a.rgb && b.rgb){
+    const cd=Math.hypot(a.rgb[0]-b.rgb[0],a.rgb[1]-b.rgb[1],a.rgb[2]-b.rgb[2]);
+    colorPenalty=Math.max(0,cd-0.08)*1.2;
+  }
+  const SW=12, SH=18;
+  let best=Infinity;
+  const scales=[0.84,0.92,1,1.09,1.19];
+  const shifts=[-0.035,0,0.035];
+  for(const sc of scales){
+    for(const dx of shifts){
+      for(const dy of shifts){
+        let sum=0;
+        for(let j=0;j<SH;j++){
+          const y=(j+0.5)/SH;
+          const by=0.5+(y-0.5)*sc+dy;
+          for(let i=0;i<SW;i++){
+            const x=(i+0.5)/SW;
+            const bx=0.5+(x-0.5)*sc+dx;
+            sum+=Math.abs(pzSampleGrid(ga,x,y)-pzSampleGrid(gb,bx,by));
+          }
+        }
+        const d=sum/(SW*SH)+colorPenalty;
+        if(d<best) best=d;
+        if(best<0.18) return best; /* 明らかに同じ絵 */
+      }
+    }
+  }
+  return best;
+}
+function pzIsDuplicatePoster(a,b){
+  return pzGridDistance(a,b)<0.42;
+}
+function pzLoadGrid(path){
+  return new Promise(resolve=>{
+    let done=false;
+    const finish=v=>{ if(!done){ done=true; resolve(v); } };
+    setTimeout(()=>finish(null),4000); /* 返らない画像で一覧を固めない */
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>{
+      try{
+        const cv=document.createElement('canvas');
+        cv.width=PZ_GRID_W; cv.height=PZ_GRID_H;
+        const ctx=cv.getContext('2d',{ willReadFrequently:true });
+        ctx.drawImage(img,0,0,PZ_GRID_W,PZ_GRID_H);
+        const data=ctx.getImageData(0,0,PZ_GRID_W,PZ_GRID_H).data;
+        const grid=new Float32Array(PZ_GRID_W*PZ_GRID_H);
+        let sr=0, sg=0, sb=0;
+        for(let i=0;i<grid.length;i++){
+          const o=i*4;
+          grid[i]=0.299*data[o]+0.587*data[o+1]+0.114*data[o+2];
+          sr+=data[o]; sg+=data[o+1]; sb+=data[o+2];
+        }
+        const total=(sr+sg+sb)||1;
+        finish({ g:pzNormalizeGrid(grid), rgb:[sr/total,sg/total,sb/total] });
+      }catch(e){ finish(null); }
+    };
+    img.onerror=()=>finish(null);
+    img.src='https://image.tmdb.org/t/p/w92'+path;
+  });
+}
+async function dedupePosterVariants(items){
+  const list=(items||[]).filter(Boolean)
+    .map(it=>typeof it==='string' ? { path:it, q:0 } : it)
+    .filter(it=>it.path);
+  if(list.length<2) return list.map(it=>it.path);
+  const grids=new Array(list.length).fill(null);
+  let next=0;
+  const workers=[];
+  for(let w=0;w<Math.min(8,list.length);w++){
+    workers.push((async()=>{
+      while(next<list.length){
+        const i=next++;
+        grids[i]=await pzLoadGrid(list[i].path);
+      }
+    })());
+  }
+  await Promise.all(workers);
+  const kept=[]; /* {path,q,grid} 並びは優先順のまま */
+  list.forEach((it,i)=>{
+    const g=grids[i];
+    const dupIdx=g ? kept.findIndex(k=>k.grid && pzIsDuplicatePoster(k.grid,g)) : -1;
+    if(dupIdx>=0){
+      /* 被りの中では一番いい1枚を残す。場所はそのまま、中身だけ差し替え */
+      if((it.q||0)>(kept[dupIdx].q||0)) kept[dupIdx]={ path:it.path, q:it.q||0, grid:g };
+      return;
+    }
+    kept.push({ path:it.path, q:it.q||0, grid:g });
+  });
+  return kept.map(k=>k.path);
 }
 function prefetchPosterVariants(ctx){
   if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
@@ -1718,7 +1861,10 @@ function prefetchPosterVariants(ctx){
 }
 function renderPzRow(row, list, curPath){
   const paths=list.slice();
-  if(curPath && paths.indexOf(curPath)<0) paths.unshift(curPath);
+  /* 現在の1枚が一覧に無いのは、被りとして落とされた（より良い版が
+     残っている）か候補外。ここで足し戻すと被りが復活するので、
+     一覧が空の時だけ出す（v3.9.149） */
+  if(curPath && !paths.length) paths.unshift(curPath);
   row.innerHTML=paths.slice(0,40).map((path,i)=>
     '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" onpointerdown="preloadPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w92'+escA(path)+'" alt="" decoding="async" '+(i<10?'':'loading="lazy" ')+'onerror="this.parentNode.remove()"></button>'
   ).join('');
@@ -3597,8 +3743,8 @@ function sphereHTML(){
     + '</div>'
     + '<canvas id="spherecv" aria-label="おすすめの壁"></canvas>'
     + '<div class="sphereactions">' /* v3.9.141 本人「カードの方が正しかった。壁が逆になってる」「アイコンがない」: カード帯と同じ左=観た（目）・右=観たい（クリップ） */
-    + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
-    + '<button class="btn small" onclick="sphereAdd(\'want\')">'+FM_CLIP+'<span>観たいに追加</span></button>'
+    + '<button type="button" class="btn small" data-kind="watched" aria-pressed="false" onclick="sphereAdd(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
+    + '<button type="button" class="btn small" data-kind="want" aria-pressed="false" onclick="sphereAdd(\'want\')">'+FM_CLIP+'<span>観たいに追加</span></button>'
     + '</div></div>';
 }
 /* 壁の慣性（本人2026-12-23 22:05「壁のルーレット消して、俺がボールを
@@ -5005,6 +5151,7 @@ function sphereFixTitle(it){
 function sphereUpdateHead(){
   const it=SPH.center>=0 ? SPH.items[SPH.center] : null;
   const t=$('spheretitle'), g=$('spheregenres'), ring=$('spherering');
+  spherePaintActions(it);
   if(!t) return;
   if(!it){ t.textContent=''; if(g) g.innerHTML=''; if(ring) ring.classList.add('off'); return; }
   /* 速く転がっている間は邦題の取り直し（通信）をしない。名前自体は
@@ -5029,37 +5176,74 @@ function sphereOpenCenter(){
     titleOrig:it.titleOrig||'', year:it.year||null, director:it.director||'',
     genres:it.genres||[], poster:it.adult?null:(it.poster||null), adult:!!it.adult, score:(typeof it.score==='number')?it.score:null });
 }
+function sphereLibOf(it){
+  if(!it) return null;
+  if(it.key){ const f=filmByCatalogKey(it.key); if(f) return f; }
+  if(it.tmdbId) return filmByTmdbId(it.tmdbId);
+  return null;
+}
+function spherePaintActions(it){
+  /* v3.9.149 本人「みたいに追加おしても反応ないからよくわからん」
+     「みたのほうも」: ボタンが中心作品の状態を一切表示しておらず、
+     観た側は常時primary色で選択中にも見えた。中心が変わるたび・
+     押した瞬間に、カード帯／詳細と同じトグル表示へ塗り直す。 */
+  const lib=sphereLibOf(it===undefined ? sphereCenterItem() : it);
+  const st=lib ? lib.status : null;
+  document.querySelectorAll('.sphereactions .btn[data-kind]').forEach(b=>{
+    const kind=b.getAttribute('data-kind');
+    const on=st===kind;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.disabled=!it && it!==undefined ? true : false;
+    const tx=b.querySelector('span');
+    if(tx) tx.textContent= kind==='watched' ? (on?'観た ✓':'観た')
+                                            : (on?'観たい ✓':'観たいに追加');
+  });
+}
+function sphereKeepWall(){
+  /* 押した直後に全描き直しで壁を作り直すと、登録した作品が消えて
+     中心が別の映画へ飛び、押せたのか分からなくなる。壁はその場に
+     残してボタンだけ塗り替え、他画面だけ無効化して開いた時に描く。 */
+  SPH.builtRev=dataRev;
+  renderedRev.rec=dataRev;
+  Object.keys(renderedRev).forEach(k=>{ if(k!=='rec') delete renderedRev[k]; });
+}
 async function sphereAdd(status){
-  const it=sphereCenterItem(); if(!it || SPH.adding) return;
-  if(it.key){
-    const ex=filmByCatalogKey(it.key);
-    addCatalogFilm(it.key, status, null, status==='watched'); /* v3.9.73 点滅防止 */
-    if(status==='watched' && !(ex && ex.status==='watched')){
-      const f=filmByCatalogKey(it.key); if(f) openRateSheet(f);
-    }
+  const it=sphereCenterItem(); if(!it) return;
+  const ex=sphereLibOf(it);
+  if(ex){
+    /* 登録済みでも無言で戻らない。カード帯・詳細と同じトグル:
+       同じ状態をもう一度で外れ、もう一方で切り替わる。 */
+    ex.status = (ex.status===status) ? 'none' : status;
+    touch(); sphereKeepWall(); spherePaintActions(it);
+    if(status==='watched' && ex.status==='watched') openRateSheet(ex);
     return;
   }
-  if(!it.tmdbId) return;
-  if(filmByTmdbId(it.tmdbId)) return;
-  /* v3.9.71: 先に登録してから監督/時間を裏で補う（addTmdbFilmByIdと同じ形）。
-     観たの星ポップアップをその場で出せるようにするため */
-  const film={ id:genId(), catalogKey:null, tmdbId:it.tmdbId, title:it.title,
-    titleOrig:it.titleOrig||'', year:it.year||null, director:'', runtime:null,
-    poster:it.poster?it.poster.replace('/t/p/w185/','/t/p/w342/'):null,
-    status:(status==='want'?'want':'watched'), rating:null, memo:null, watchedDate:null };
+  let film=null;
+  if(it.key){
+    const c=CATALOG_BY_KEY[it.key]; if(!c) return;
+    film={ id:genId(), catalogKey:it.key, tmdbId:c.tmdbId||null, title:c.title,
+      titleOrig:c.titleOrig, year:c.year, director:c.director, runtime:null,
+      poster:null, status:status, rating:null, memo:null, watchedDate:null };
+  } else if(it.tmdbId){
+    film={ id:genId(), catalogKey:null, tmdbId:it.tmdbId, title:it.title,
+      titleOrig:it.titleOrig||'', year:it.year||null, director:'', runtime:null,
+      poster:it.poster?it.poster.replace('/t/p/w185/','/t/p/w342/'):null,
+      status:status, rating:null, memo:null, watchedDate:null };
+  } else return;
   DB.films.push(film);
-  touch(); scheduleRenderAll(); /* v3.9.73 点滅防止 */
+  touch(); sphereKeepWall(); spherePaintActions(it);
   if(status==='watched') openRateSheet(film);
-  SPH.adding=true;
+  if(it.key || !it.tmdbId) return;
+  /* v3.9.71: 先に登録してから監督/時間を裏で補う（観たの星ポップアップを即出すため） */
   try{
     const d=await tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=credits');
     let changed=false;
     if(typeof d.runtime==='number' && film.runtime!==d.runtime){ film.runtime=d.runtime; changed=true; }
     const dir=((d.credits&&d.credits.crew)||[]).find(c=>c.job==='Director');
     if(dir && dir.name && film.director!==dir.name){ film.director=dir.name; changed=true; }
-    if(changed) touch();
+    if(changed){ touch(); sphereKeepWall(); }
   }catch(e){ /* 詳細はベストエフォート。登録は済んでいる */ }
-  SPH.adding=false;
 }
 /* v3.9.34 本人「たまにこうなる」壁の下に大きな余白が出て壁が途中で切れる:
    100dvh は復帰直後・キーボードを閉じた後などに一時的に小さい値を掴んだまま
@@ -6863,6 +7047,7 @@ function sortPosters(posters, originLang){
   };
   const sorted=(posters||[]).filter(p=>p && p.file_path).slice()
     .sort((a,b)=>(tier(a)-tier(b)) || (score(b)-score(a)));
+  sorted.forEach(p=>{ p._tier=tier(p); p._score=score(p); }); /* v3.9.149 被りの中で一番いい1枚を選ぶ用 */
   return sorted;
 }
 function pickBestPoster(posters, originLang){
@@ -7972,6 +8157,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.149', d:'2026年12月25日', notes:[
+    '壁の「観た」「観たいに追加」を押しても反応が分からなかったのを直した。中心の映画の状態がボタンに出るようになり、押した瞬間に赤く変わる。もう一度押すと外れ、もう一方を押すと切り替わる。押しても壁の中心は飛ばない',
+    'バリアントポスターで、サイズや拡大・切り取りが違うだけの似たようなものが何枚も並んでいたのを、見た目で被る分を落として、画像として違うものだけ並ぶようにした。被った中では一番いい1枚（言語→解像度→評価）が残る'] },
   { v:'3.9.148', d:'2026年12月25日', notes:[
     'Fanアイコンの人の形の右上のハートを＋にした'] },
   { v:'3.9.147', d:'2026年12月25日', notes:[
@@ -10420,7 +10608,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.148';
+const APP_VERSION='3.9.149';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
