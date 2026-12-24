@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.89">
+<meta name="app-version" content="3.9.90">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3215,9 +3215,16 @@ function sphereApplyGenre(){
 /* v3.9.89 本人「プライムビデオ2個あるのはなに？」: 2個の正体は
    Prime Video（9・見放題）と Amazon Video（10・レンタル／購入）で、
    Apple TVも Apple TV（350・見放題）と Apple TV Store（2・レンタル／購入）。
-   検索は見放題／レンタル・購入タブで分かれるので両方残すが、壁は
-   サブスク（見放題）だけにして各1個にする。 */
-const WALL_PROVIDER_RENTBUY=[10,2];
+   壁はサブスク（見放題）だけにして各1個にする。
+   v3.9.90 本人「ここでも統一して」: 検索トップも同じ統一で、見放題
+   タブでは見放題のアイコンだけ（プライム・Apple TVは1個）、
+   レンタル・購入タブではレンタル・購入のアイコン（10・2）だけ出す。 */
+const PROVIDER_RENTBUY_IDS=[10,2];
+const PROVIDER_COUNTERPART={ 9:10, 10:9, 350:2, 2:350 };
+function providerInSvcTab(id, tab){
+  const rentbuy=PROVIDER_RENTBUY_IDS.indexOf(id)>=0;
+  return tab==='rentbuy' ? rentbuy : !rentbuy;
+}
 function wallSvcRowHTML(){
   /* v3.9.88 本人「ジャンルの下にサブスクのアイコンをいつも通り横並びに
      してほしい」: 壁のジャンル／年の下に検索トップと同じアイコン横並び。
@@ -3229,7 +3236,7 @@ function wallSvcRowHTML(){
     return '';
   }
   return '<div class="svcrow wallsvcrow">'+searchProviders
-    .filter(pr=>WALL_PROVIDER_RENTBUY.indexOf(pr.id)<0).map(pr=>{
+    .filter(pr=>providerInSvcTab(pr.id,'flatrate')).map(pr=>{
     const on=SPH.provider && SPH.provider.id===pr.id;
     return '<button type="button" class="svcbtn'+(on?' on':'')+'" aria-label="'
     +escA(pr.name)+(on?'の絞り込みを解除':'で観られる映画だけ表示')+'"'
@@ -6714,6 +6721,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.90', d:'2026年12月24日', notes:[
+    '検索トップのサブスクのアイコンも壁と同じ形に統一した。見放題タブでは見放題のアイコンだけが出て、プライムビデオとApple TVは1個ずつになる。レンタル・購入タブではレンタル・購入のアイコン（Amazon VideoとApple TV Store）だけが出る。タブを切り替えると、プライムとApple TVは対応する側へ選択が引き継がれる'] },
   { v:'3.9.89', d:'2026年12月24日', notes:[
     '壁のサブスクのアイコンを押したら、検索へ飛ばずに、壁に表示される映画がそのサブスクで観られる映画だけになるようにした。もう一度押すと解除。ジャンル・年・観たいの絞り込みとも組み合わせられる',
     'DVD特典映像やメイキングは一覧（出演作・検索・壁など）に出さないようにした。元の映画の詳細を開くと「関連（特典・メイキング）」として出る',
@@ -7432,7 +7441,24 @@ function cancelSearchInput(){
 function setSearchSvcTab(t){
   if(t!=='flatrate' && t!=='rentbuy') return;
   searchSvcTab=t;
-  if(searchProvider){
+  if(searchProvider && !providerInSvcTab(searchProvider.id,t)){
+    /* v3.9.90 タブを切り替えたら、プライム（9⇔10）・Apple TV（350⇔2）は
+       対応する側へ選択を引き継ぐ。対応が無いサービス（Netflix等を
+       レンタル・購入へ）は選択を外して通常の一覧へ戻す。 */
+    const counterpartId=PROVIDER_COUNTERPART[searchProvider.id];
+    const counterpart=counterpartId
+      ? searchProviders.find(x=>x.id===counterpartId) : null;
+    if(counterpart){
+      searchProvider={ id:counterpart.id, name:counterpart.name,
+        logo:counterpart.logo, mon:t };
+      renderSearch();
+      if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
+    } else {
+      searchProvider=null;
+      renderSearch();
+      applySearchFilterState();
+    }
+  } else if(searchProvider){
     searchProvider.mon=t;
     renderSearch();
     if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
@@ -7440,6 +7466,7 @@ function setSearchSvcTab(t){
 }
 function openSearchProvider(id){
   const pr=searchProviders.find(x=>x.id===id); if(!pr) return;
+  if(!providerInSvcTab(pr.id,searchSvcTab)) return; /* v3.9.90 タブ外のアイコンは開かない */
   if(pr.id===-1){ window.open('https://tver.jp/','_blank','noopener'); return; } /* TVerはTMDbに配信データが無いので開く形 v3.9.80 */
   searchProvider={ id:pr.id, name:pr.name, logo:pr.logo, mon:searchSvcTab };
   if(['movie','drama','anime'].indexOf(searchKind)<0) searchKind='movie';
@@ -7512,7 +7539,10 @@ function searchSvcRowHTML(){
      「ジャンルの箱の下にサブスクのアイコンを横一列で並べて、はみ出た分は
      横スクロールで見れるようにして」「ボタンこの大きさでいい」
      ＝映画／ドラマ／アニメ／監督／キャストのボタンくらいの大きさ34px）。
-     文字なし・アイコンだけ。日本で使えるものだけ（v3.9.48）。 */
+     文字なし・アイコンだけ。日本で使えるものだけ（v3.9.48）。
+     v3.9.90 本人「ここでも統一して」: 見放題タブでは見放題の
+     アイコンだけ（プライム・Apple TVは1個）、レンタル・購入タブでは
+     レンタル・購入のアイコンだけ出す。 */
   if(['movie','drama','anime'].indexOf(searchKind)<0) return '';
   let h='<div class="svctabs">'
     +'<button type="button" class="svctab'+(searchSvcTab==='flatrate'?' on':'')+'" onclick="setSearchSvcTab(\'flatrate\')">見放題</button>'
@@ -7521,7 +7551,8 @@ function searchSvcRowHTML(){
   if(!getTmdbToken()){
     h+='<div class="note">TMDb連携で配信サービスのアイコンが出ます</div>';
   } else if(searchProviders.length){
-    h+='<div class="svcrow">'+searchProviders.map(pr=>
+    h+='<div class="svcrow">'+searchProviders
+      .filter(pr=>providerInSvcTab(pr.id,searchSvcTab)).map(pr=>
       '<button type="button" class="svcbtn'+(searchProvider&&searchProvider.id===pr.id?' on':'')
       +'" aria-label="'+escA(pr.name)+'で検索" onclick="openSearchProvider('+pr.id+')">'
       +'<img src="'+(pr.logo.indexOf('http')===0?escA(pr.logo):'https://image.tmdb.org/t/p/w92'+escA(pr.logo))+'" alt="" loading="lazy">'
@@ -8555,7 +8586,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.89';
+const APP_VERSION='3.9.90';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
