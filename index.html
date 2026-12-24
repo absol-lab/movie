@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.88">
+<meta name="app-version" content="3.9.89">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2004,6 +2004,75 @@ async function fillSoundtrack(ctx){
   }).join('');
   wrap.style.display='';
 }
+/* v3.9.89 本人「DVD特典映像とかメイキングとかは非表示にして、その元の
+   映画開いた時に関連として出すようにして欲しい」:
+   特典・メイキング判定は実データ条件のみ（捏造しない）:
+   (1) 題名に making of / behind the scenes / メイキング / 特典 等
+   (2) ドキュメンタリー単独ジャンル（99のみ）で投票数がほぼ無い
+       （実測: チョコレート工場特典3件は全て99のみ・投票0・7〜12分。
+        本編は115分・投票多数で当たらない）
+   一覧（人物出演作・検索・壁・似ている作品）では出さず、元の映画の
+   詳細に関連（特典・メイキング）として出す。 */
+function isExtraWork(m){
+  if(!m) return false;
+  const title=String(m.title||m.name||'')+' '+String(m.original_title||m.original_name||'');
+  if(/making[ -]of|behind[ -]the[ -]scenes|メイキング|特典映像|ビハインド|撮影の裏側/i.test(title)) return true;
+  const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
+  if(gids.length===1 && gids[0]===99 && (m.vote_count||0)<5) return true;
+  return false;
+}
+let EXTRAITEMS=[];
+function openExtraDetail(i){
+  const m=EXTRAITEMS[i]; if(!m) return;
+  openFilmDetail({ kind:'extra', tmdbId:m.id, title:m.title||m.original_title||'',
+    mediaType:'movie', titleOrig:m.original_title||'',
+    year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+    genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
+    poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
+    overview:m.overview||'', vote:m.vote_average });
+}
+async function fillDetailExtras(ctx,d){
+  /* 元の映画の特典・メイキング: 原題で検索し「原題: ○○」形と
+     特典判定に当たるものを集める（実データのみ） */
+  if(!ctx.tmdbId || (ctx.mediaType && ctx.mediaType!=='movie')) return;
+  const orig=String((d&&d.original_title)||ctx.titleOrig||'').trim();
+  if(!orig) return;
+  let results=[];
+  try{
+    const j=await tmdbFetch('/search/movie?language=ja-JP&query='+encodeURIComponent(orig));
+    results=(j&&j.results)||[];
+  }catch(e){ return; }
+  if(LB!==ctx) return;
+  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const base=norm(orig);
+  const seen={}, extras=[];
+  const consider=(m,requirePrefix)=>{
+    if(!m || !m.id || m.id===ctx.tmdbId || seen[m.id]) return;
+    const ot=norm(m.original_title||m.title);
+    const prefixed=base && ot.indexOf(base+' ')===0;
+    if(requirePrefix && !prefixed) return;
+    if(!prefixed && !isExtraWork(m)) return;
+    if(prefixed && !isExtraWork(m) && (m.genre_ids||[]).indexOf(99)<0
+       && !/making|behind|メイキング|特典/i.test(String(m.title||'')+' '+String(m.original_title||''))) return;
+    seen[m.id]=1; extras.push(m);
+  };
+  results.forEach(m=>consider(m,true));
+  ((d&&d.similar&&d.similar.results)||[]).forEach(m=>{ if(isExtraWork(m)) consider(m); });
+  ((d&&d.recommendations&&d.recommendations.results)||[]).forEach(m=>{ if(isExtraWork(m)) consider(m); });
+  if(!extras.length) return;
+  EXTRAITEMS=extras.slice(0,14);
+  const wrap=$('dextras'), row=$('dextrarow');
+  if(!wrap||!row) return;
+  wrap.style.display='';
+  row.innerHTML=EXTRAITEMS.map((m,i)=>slimCardHTML({
+    poster:m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:null,
+    title:m.title||m.original_title||'', onclick:'openExtraDetail('+i+')', tmdbId:m.id,
+    movie:{ tmdbId:m.id, title:m.title||'', titleOrig:m.original_title||'',
+      year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+      poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average }
+  })).join('');
+  wireCardMarqueesIn(row); scanPosters();
+}
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
   /* v3.9.54 本人「詳細押したら紹介文とキャストだけ出るようにして」:
@@ -2041,6 +2110,7 @@ function renderDetail(){
   h+='<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
   h+='<div class="dsect" id="dkeywords" style="display:none"><div class="dsecttl">成分ワード</div><div class="dkw" id="dkw"></div></div>';
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
+  h+='<div class="dsect" id="dextras" style="display:none"><div class="dsecttl">関連（特典・メイキング）</div><div class="dsimrow" id="dextrarow"></div></div>';
   $('lbbody').innerHTML=h;
   fillLbProv(ctx.tmdbId||null);
   fillSoundtrack(ctx);
@@ -2077,7 +2147,7 @@ function rankSimilarWorks(src, recs, sims){
   const srcYear=parseInt(String((src&&(src.release_date||src.first_air_date))||'').slice(0,4),10)||null;
   const byId=new Map();
   const add=(list,kind)=>{ (list||[]).forEach((m,i)=>{
-    if(!m||!m.id||m.id===(src&&src.id)||!m.poster_path) return;
+    if(!m||!m.id||m.id===(src&&src.id)||!m.poster_path||isExtraWork(m)) return;
     const cur=byId.get(m.id)||{m:m,recRank:-1,simRank:-1};
     if(kind==='rec'&&cur.recRank<0) cur.recRank=i;
     if(kind==='sim'&&cur.simRank<0) cur.simRank=i;
@@ -2163,6 +2233,7 @@ async function detailFetch(ctx){
     wireCardMarqueesIn($('dsimrow'));
     scanPosters(); /* v3.9.17 詳細内の似ている作品は走査対象外で、未確定ポスターが題名プレートのまま残っていた。確定した1枚を入れる */
   }
+  fillDetailExtras(ctx,d);
   let vids=((d.videos && d.videos.results)||[]).filter(v=>v.site==='YouTube' && v.key);
   if(!vids.length){
     try{
@@ -2938,6 +3009,7 @@ function sphereInertiaStep(dt,w,h){
   return true;
 }
 const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yearOpen:null, wantCache:{}, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
+  provider:null, providerItems:{}, providerIds:{}, providerFetching:false, providerGen:0,
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
@@ -3098,7 +3170,19 @@ function sphereWantItems(){
     return it;
   });
 }
-function sphereSourceFor(key){ return key==='want' ? sphereWantItems() : (SPH.allItems||[]); }
+function sphereSourceFor(key){
+  /* v3.9.89 壁サブスク絞り込み: 選んだサブスクで観られる映画だけが母集団。
+     観たいジャンルは観たいリストとの共通部分。 */
+  if(SPH.provider){
+    const items=SPH.providerItems[SPH.provider.id]||[];
+    if(key==='want'){
+      const ids=SPH.providerIds[SPH.provider.id];
+      return sphereWantItems().filter(it=>it.tmdbId && ids && ids.has(it.tmdbId));
+    }
+    return items;
+  }
+  return key==='want' ? sphereWantItems() : (SPH.allItems||[]);
+}
 function sphereGenreCounts(){
   const counts={};
   SPH_GENRES.forEach(g=>{
@@ -3117,34 +3201,111 @@ function sphereYearCounts(list){
   return counts;
 }
 function sphereApplyGenre(){
+  /* サブスク読み込み中は前の壁を出したまま待つ（真っ黒にしない） */
+  if(SPH.provider && SPH.providerFetching && !(SPH.providerItems[SPH.provider.id]||[]).length && SPH.items.length) return;
   const key=SPH.genre||'all';
   const src=sphereSourceFor(key);
   const filtered=src.filter(it=>sphereItemInGenre(it,key) && sphereItemInYear(it,SPH.year));
-  SPH.items=filtered.length ? filtered : (src.length ? src.slice() : (SPH.allItems||[]).slice());
+  SPH.items=filtered.length ? filtered : (src.length ? src.slice() : (SPH.provider ? [] : (SPH.allItems||[]).slice()));
   SPH.items.forEach((it,i)=>{ it._idx=i; });
   sphereBuildPoints();
   sphereConfirmPosters(SPH.items);
   SPH.items.forEach(it=>sphereImg(it));
 }
+/* v3.9.89 本人「プライムビデオ2個あるのはなに？」: 2個の正体は
+   Prime Video（9・見放題）と Amazon Video（10・レンタル／購入）で、
+   Apple TVも Apple TV（350・見放題）と Apple TV Store（2・レンタル／購入）。
+   検索は見放題／レンタル・購入タブで分かれるので両方残すが、壁は
+   サブスク（見放題）だけにして各1個にする。 */
+const WALL_PROVIDER_RENTBUY=[10,2];
 function wallSvcRowHTML(){
   /* v3.9.88 本人「ジャンルの下にサブスクのアイコンをいつも通り横並びに
      してほしい」: 壁のジャンル／年の下に検索トップと同じアイコン横並び。
-     並び順は searchProviders（アマプラ→U-NEXT→Netflix→Disney+→Apple TV→
-     Hulu…）のまま。押したら検索でそのサブスクの作品を出す（いつも通り）。 */
+     v3.9.89 本人「アイコン押したら壁に表示される映画がそのサブスクの
+     映画だけになるって意味だよ」: 検索へ飛ばさず、壁そのものを絞る。
+     もう一度押すと解除。TVerは配信データが無いので開く形のまま。 */
   if(typeof searchProviders==='undefined' || !searchProviders.length){
     if(typeof loadSearchProviders==='function') setTimeout(loadSearchProviders,0);
     return '';
   }
-  return '<div class="svcrow wallsvcrow">'+searchProviders.map(pr=>
-    '<button type="button" class="svcbtn" aria-label="'+escA(pr.name)+'で検索"'
+  return '<div class="svcrow wallsvcrow">'+searchProviders
+    .filter(pr=>WALL_PROVIDER_RENTBUY.indexOf(pr.id)<0).map(pr=>{
+    const on=SPH.provider && SPH.provider.id===pr.id;
+    return '<button type="button" class="svcbtn'+(on?' on':'')+'" aria-label="'
+    +escA(pr.name)+(on?'の絞り込みを解除':'で観られる映画だけ表示')+'"'
     +' onclick="openWallProvider('+pr.id+')">'
     +'<img src="'+(pr.logo.indexOf('http')===0?escA(pr.logo):'https://image.tmdb.org/t/p/w92'+escA(pr.logo))+'" alt="" loading="lazy">'
-    +'</button>').join('')+'</div>';
+    +'</button>';}).join('')+'</div>'
+    +(SPH.provider ? '<div class="note">'+esc(SPH.provider.name)+'で観られる映画だけ'
+      +(SPH.providerFetching?'（読み込み中…）':'')+'</div>' : '');
 }
 function openWallProvider(id){
   if(id===-1){ window.open('https://tver.jp/','_blank','noopener'); return; }
-  showView('search');
-  openSearchProvider(id);
+  const pr=(typeof searchProviders!=='undefined'?searchProviders:[]).find(x=>x.id===id);
+  if(!pr) return;
+  sphereInertiaCancel();
+  if(SPH.provider && SPH.provider.id===id){
+    SPH.provider=null; SPH.providerGen++; SPH.providerFetching=false;
+  }else{
+    SPH.provider={ id:pr.id, name:pr.name };
+    if(!SPH.providerItems[id]) sphereFetchProvider(pr);
+  }
+  if(typeof UI!=='undefined'){ UI.wallProvider=SPH.provider; saveUI(); }
+  sphereApplyGenre();
+  SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
+  sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+}
+async function sphereFetchProvider(pr){
+  if(!getTmdbToken()) return;
+  const gen=++SPH.providerGen;
+  SPH.providerFetching=true; sphereGenreBar();
+  try{
+    /* そのサブスク（見放題・JP）で観られる映画を人気順に取る */
+    const pages=[]; for(let pg=1;pg<=15;pg++) pages.push(pg);
+    const settled=await Promise.allSettled(pages.map(pg=>tmdbFetch(
+      '/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=50'
+      +'&with_watch_providers='+pr.id+'&watch_region=JP'
+      +'&with_watch_monetization_types=flatrate&page='+pg)));
+    if(gen!==SPH.providerGen) return;
+    const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
+    const byId=new Map();
+    (SPH.allItems||[]).forEach(it=>{ if(it.tmdbId) byId.set(it.tmdbId,it); });
+    const ids=new Set(), items=[];
+    settled.forEach(r=>{
+      if(r.status!=='fulfilled') return;
+      (r.value.results||[]).forEach(m=>{
+        if(!m || !m.id || !m.poster_path || ids.has(m.id) || isExtraWork(m)) return;
+        ids.add(m.id);
+        if(inLib.has(m.id)) return;
+        let it=byId.get(m.id);
+        if(!it){
+          it={ key:null, tmdbId:m.id, title:m.title||m.original_title||'',
+            titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
+            director:'', genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
+            poster:'https://image.tmdb.org/t/p/w185'+m.poster_path,
+            score:null, pop:m.popularity||0, vc:m.vote_count||0, va:m.vote_average||0,
+            adult:!!m.adult, cls:null, clsCand:false, originLang:m.original_language||null };
+          byId.set(m.id,it);
+        }
+        items.push(it);
+      });
+    });
+    if(!items.length) throw new Error('empty');
+    SPH.providerItems[pr.id]=items;
+    SPH.providerIds[pr.id]=ids;
+  }catch(e){
+    if(gen!==SPH.providerGen) return;
+    if(SPH.provider && SPH.provider.id===pr.id){
+      SPH.provider=null;
+      if(typeof UI!=='undefined'){ UI.wallProvider=null; saveUI(); }
+      toast(pr.name+'の映画を読み込めなかった');
+    }
+  }
+  if(gen!==SPH.providerGen) return;
+  SPH.providerFetching=false;
+  sphereApplyGenre();
+  SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
+  sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
 }
 function sphereGenreBar(){
   const bar=$('spheregenrebar'); if(!bar) return;
@@ -3453,6 +3614,8 @@ function sphereBuild(){
   SPH.allItems=sphereCatalogItems();
   SPH.genre=(typeof UI!=='undefined' && SPH_GENRES.some(g=>g[0]===UI.wallGenre)) ? UI.wallGenre : 'all';
   SPH.year=(typeof UI!=='undefined' && SPH_YEAR_ALL.some(y=>y[0]===UI.wallYear)) ? UI.wallYear : 'all';
+  SPH.provider=(typeof UI!=='undefined' && UI.wallProvider && UI.wallProvider.id>0) ? UI.wallProvider : null;
+  if(SPH.provider && !SPH.providerItems[SPH.provider.id]) sphereFetchProvider(SPH.provider);
   SPH.builtRev=dataRev;
   SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false; SPH.yearOpen=null;
   sphereApplyGenre();
@@ -3537,7 +3700,7 @@ async function sphereFetchTmdbInner(gen){
     if(r.status!=='fulfilled') return;
     const tag=reqs[ri].tag;
     (r.value.results||[]).forEach(m=>{
-      if(!m || !m.id || inLib.has(m.id)) return;
+      if(!m || !m.id || inLib.has(m.id) || isExtraWork(m)) return;
       const isAdult=!!m.adult;
       if(!isAdult && !m.poster_path) return;
       let it=byId.get(m.id);
@@ -5067,6 +5230,7 @@ function renderInput(){
   restoreNowUpPager();
 }
 function tmdbRowHTML(m, i){
+  if(isExtraWork(m)) return ''; /* v3.9.89 特典・メイキングは一覧に出さない */
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : null;
@@ -6106,7 +6270,7 @@ async function openPersonDetail(kind, id, name, profile){
     const seen={};
     /* v3.9.41 本人「監督作品こういうのさ公開日順にして」:
        人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
-    const works=raw.filter(m=>m && m.id && !seen[m.id] && (seen[m.id]=1))
+    const works=raw.filter(m=>m && m.id && !isExtraWork(m) && !seen[m.id] && (seen[m.id]=1)) /* v3.9.89 特典・メイキングは一覧に出さない */
       .sort((a,b)=>{
         const da=String(a.release_date||''), db=String(b.release_date||'');
         if(!da && !db) return (b.popularity||0)-(a.popularity||0);
@@ -6550,6 +6714,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.89', d:'2026年12月24日', notes:[
+    '壁のサブスクのアイコンを押したら、検索へ飛ばずに、壁に表示される映画がそのサブスクで観られる映画だけになるようにした。もう一度押すと解除。ジャンル・年・観たいの絞り込みとも組み合わせられる',
+    'DVD特典映像やメイキングは一覧（出演作・検索・壁など）に出さないようにした。元の映画の詳細を開くと「関連（特典・メイキング）」として出る',
+    'プライムビデオが2個あったのは、見放題のPrime Videoと、レンタル・購入のAmazon Videoだった。Apple TVも見放題とレンタル・購入の2個あった。壁はサブスク（見放題）だけにして、どちらも1個にした。検索は見放題／レンタル・購入のタブで分かれているので両方残してある'] },
   { v:'3.9.88', d:'2026年12月24日', notes:[
     '壁画面のジャンルと年の下に、検索トップと同じサブスクのアイコンを横並びで置いた。並び順もいつも通り（アマプラ→U-NEXT→Netflix→Disney+→Apple TV→Hulu…）。アイコンを押すと検索でそのサブスクで観られる作品が出る'] },
   { v:'3.9.87', d:'2026年12月24日', notes:[
@@ -8387,7 +8555,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.88';
+const APP_VERSION='3.9.89';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
