@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.145">
+<meta name="app-version" content="3.9.146">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -66,7 +66,6 @@ body[data-mode="public"] #bellbtn, body[data-mode="public"] #syncdot, body[data-
 #bellbtn svg,#gearbtn svg{ width:20px; height:20px; }
 #bellbadge{ position:absolute; top:-5px; right:-5px; min-width:15px; height:15px; padding:0 3px; border-radius:999px; background:var(--red); color:#fff; font-size:9.5px; font-weight:800; line-height:1; display:none; align-items:center; justify-content:center; }
 #bellbadge.on{ display:flex; }
-.sbhint{ color:var(--acc); }
 /* ---------- views ---------- */
 /* 図鑑シェル移植（v3.8.7）: main は min-height:calc(100dvh + 1px) で文書が常に
    髪の毛ほどスクロール可能。これがないと iOS ホーム画面アプリで固定枠
@@ -132,7 +131,6 @@ a.cinetime{ text-decoration:none; cursor:pointer; }
 a.cinetime:active{ background:#E8D9B8; }
 .cinetime .seatstatus{ display:block; font-size:10.5px; color:#8E2434; font-weight:800; line-height:1.2; }
 .cinefmt{ font-size:12px; color:var(--sub); margin-top:10px; font-weight:700; }
-.cinehint{ padding:8px 2px 2px; font-size:12.5px; color:var(--gold); font-weight:700; }
 .cineempty{ color:var(--sub); line-height:1.7; padding:18px 2px; }
 .cineprefbtn{ position:fixed; right:16px; bottom:calc(22px + env(safe-area-inset-bottom,0px)); z-index:135; border:none; border-radius:999px; background:var(--acc); color:#1c1508; font:inherit; font-size:16px; font-weight:800; padding:13px 22px; min-height:52px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); }
 .cineprefsheet{ position:fixed; inset:0; z-index:140; background:rgba(10,6,2,.48); display:flex; align-items:flex-end; }
@@ -654,7 +652,7 @@ button.dprow{ cursor:pointer; }
 .dvote .vnum{ font-weight:800; font-size:15px; }
 .dvote .vsub{ color:var(--sub); font-size:10.5px; width:100%; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
-.cinema-search-btn{ width:100%; margin-top:8px; padding:9px 6px; font-size:13px; }
+.cinema-search-btn{ width:auto; min-height:34px; margin-top:8px; padding:5px 16px; font-size:12.5px; border-radius:999px; } /* v3.9.146 本人「映画検索ボタン角丸くして」「もっとボタン小さくていいかな」 */
 .dtoggle{ display:flex; gap:0; margin-top:8px; } /* 観た/観たいボタンは右列幅で2分割・隙間なし（色はPopcornのマスタード） */
 .dtoggle button{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   min-height:48px; padding:6px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
@@ -1149,6 +1147,7 @@ body.win95 #lightbox .dtrailerbtn{ background:var(--wface2); color:var(--wbtntx)
   border:1px solid; border-color:var(--whi) var(--wdark) var(--wdark) var(--whi);
   box-shadow:inset 1px 1px 0 var(--wlight), inset -1px -1px 0 var(--wshadow); }
 body.win95 .btn.danger{ color:#631319; }
+body.win95 .cinema-search-btn{ border-radius:999px; } /* v3.9.146 角丸（win95の四角指定より優先） */
 body.win95 .modebar{
   background:var(--wface); border-radius:0;
   border:1px solid; border-color:var(--wdark) var(--whi) var(--whi) var(--wdark);
@@ -1273,7 +1272,7 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
   <!-- ======= header (Musilabo top bar) ======= -->
   <header>
     <div class="hrow">
-      <h1 class="appname">Popcorn</h1><span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span><span class="appsub">MOVIE ATLAS</span><span id="savetime"></span>
+      <h1 class="appname">Popcorn</h1><span id="syncdot" onclick="onSyncBarTap()" title="同期状態"></span><span class="appsub">MOVIE ATLAS</span><span id="savetime"></span>
       <span class="topsp"></span><span id="verBadge"></span>
       <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.2 2.6a.6.6 0 01-.55.9H5.35a.6.6 0 01-.55-.9L6 16z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg><span id="bellbadge"></span></button>
       <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -1372,12 +1371,12 @@ function fmt1(n){ return (Math.round((+n)*10)/10).toFixed(1); }
 /* ================= catalog (73 films, from the Space v1.5 getcatalog) ================= */
 const AXES = [
   { key:'shock',      label:'衝撃の一場面' },
-  { key:'unease',     label:'不穏さ',       hint:'整った表面の下に何かおかしいものがいる感覚' },
-  { key:'beauty',     label:'美しさ',       hint:'画面・音・佇まいの美しさ、不穏と両立する気高さ' },
-  { key:'aftertaste', label:'余韻',         hint:'観終わった後に残り続ける重さ・反響' },
-  { key:'gore',       label:'グロ・暴力',   hint:'直接的な残酷描写の量と生々しさ' },
-  { key:'quiet',      label:'静けさ',       hint:'説明の少なさ、間、スロウな運び' },
-  { key:'difficulty', label:'難解さ',       hint:'解釈を観客に委ねる度合い' }
+  { key:'unease',     label:'不穏さ' },
+  { key:'beauty',     label:'美しさ' },
+  { key:'aftertaste', label:'余韻' },
+  { key:'gore',       label:'グロ・暴力' },
+  { key:'quiet',      label:'静けさ' },
+  { key:'difficulty', label:'難解さ' }
 ];
 const AXIS_KEYS = AXES.map(a=>a.key);
 const CATALOG = [
@@ -2459,7 +2458,7 @@ async function cinemaLoadAreas(){
     const data=await cinemaFetch({ title:c.title, pref:String(c.pref) });
     if(CINEMA!==c) return;
     c.areas=data.areas||[]; c.areasFor=c.pref;
-  }catch(e){ if(CINEMA===c) c.error='上映館を取得できなかったよ。少し待って開き直してね。'; }
+  }catch(e){ if(CINEMA===c) c.error='上映館を取得できなかったよ。'; }
   if(CINEMA===c){ c.loading=false; renderCinema(); }
 }
 async function cinemaLoadArea(){
@@ -2469,7 +2468,7 @@ async function cinemaLoadArea(){
     const data=await cinemaFetch({ title:c.title, pref:String(c.pref), area:String(c.area), date:cinemaDateStr(c.dateOff) });
     if(CINEMA!==c) return;
     c.results=data.areas||[];
-  }catch(e){ if(CINEMA===c) c.error='上映時刻を取得できなかったよ。少し待って開き直してね。'; }
+  }catch(e){ if(CINEMA===c) c.error='上映時刻を取得できなかったよ。'; }
   if(CINEMA===c){ c.loading=false; renderCinema(); }
 }
 function cinemaLoadNear(keepGeo){
@@ -2494,7 +2493,7 @@ async function cinemaFetchNear(){
     if(CINEMA!==c) return;
     c.results=data.areas||[];
     if(data.pref) c.pref=data.pref;
-  }catch(e){ if(CINEMA===c) c.error='近くの上映館を取得できなかったよ。少し待って開き直してね。'; }
+  }catch(e){ if(CINEMA===c) c.error='近くの上映館を取得できなかったよ。'; }
   if(CINEMA===c){ c.loading=false; renderCinema(); }
 }
 async function cinemaLoadCheckins(){
@@ -2546,7 +2545,7 @@ function cinemaResultsHTML(){
   if(!areas.length) return '<div class="cineempty">この日は上映が見つからなかったよ。</div>';
   const checked=new Set(cinemaCheckins().map(x=>x.theater));
   const now=new Date(); const isToday=c.dateOff===0;
-  let h='<div class="cinehint">時刻を押すと、その回の座席が見れるよ</div>';
+  let h='';
   for(const a of areas){
     h+='<div class="cinearea">'+esc(a.name||'')+(a.distanceKm!=null?' <span style="font-size:13px;color:var(--sub);font-weight:700">約'+a.distanceKm+'km</span>':'')+'</div>';
     for(const t of (a.theaters||[])){
@@ -2657,12 +2656,12 @@ function renderCinema(){
   } else if(c.tab==='near'){
     h+=cinemaDatesHTML();
     if(c.geoState==='asking') h+='<div class="cineempty">現在地を確認してるよ…</div>';
-    else if(c.geoState==='denied') h+='<div class="cineempty">現在地を使えなかったよ。地域一覧から選んでね。</div>';
+    else if(c.geoState==='denied') h+='<div class="cineempty">現在地を使えなかったよ。</div>';
     else h+=cinemaResultsHTML();
   } else {
     h+=cinemaDatesHTML();
     const saved=cinemaCheckins();
-    if(!saved.length && !c.loading) h+='<div class="cineempty">まだお気に入りの映画館がないよ。地域一覧か現在地で映画館のお気に入りを押すと、その映画館で上映しているところがここに出るよ。</div>';
+    if(!saved.length && !c.loading) h+='<div class="cineempty">お気に入りの映画館がありません。</div>';
     else h+=cinemaResultsHTML();
   }
   body.innerHTML=h;
@@ -2947,11 +2946,11 @@ function ytSignIn(){
   if(!gsi){
     /* GSI未読込: その場で読み込んで再試行する。画面ごと移動には
        落とさない（continue先がYouTubeアプリを開いてしまうため）。 */
-    ytSignInNote('読み込み中…もう一度押してください。');
+    ytSignInNote('読み込み中…');
     if(!document.querySelector('script[src="https://accounts.google.com/gsi/client"]')){
       const sc=document.createElement('script');
       sc.src='https://accounts.google.com/gsi/client'; sc.async=true; sc.defer=true;
-      sc.onload=function(){ ytSignInNote('準備できました。もう一度押してください。'); };
+      sc.onload=function(){ ytSignInNote('準備できました'); };
       document.head.appendChild(sc);
     }
     return;
@@ -2962,7 +2961,7 @@ function ytSignIn(){
       callback: function(resp){
         if(resp && resp.access_token){
           rememberYtSignedIn();
-          ytSignInNote('Googleサインイン済みです。ただしこれはGoogle側だけで、広告を消すには上の「YouTube本体にログイン」も必要です。');
+          ytSignInNote('Googleサインイン済み');
           const b=$('ytsigninbtn'); if(b) b.textContent='Googleサインイン済み（もう一度）';
           /* 再生中の埋め込みはサインイン前に生まれている。作り直して
              サインイン済みの保存領域で生まれた埋め込みにする。 */
@@ -2974,7 +2973,7 @@ function ytSignIn(){
     });
     tc.requestAccessToken();
   }catch(e){
-    ytSignInNote('サインインを開けませんでした。もう一度押してください。');
+    ytSignInNote('サインインを開けませんでした');
   }
 }
 function detailPlayTrailer(key){
@@ -3918,7 +3917,7 @@ function wallSvcRowHTML(){
     +'</button>';}).join('')+'</div>'; /* v3.9.96 本人「U-NEXTで観られる映画だけみたいなやついらない。そこで場所とって壁が狭くなってる」: 表示を消して壁を広げる。選択中はアイコンの枠で分かる */
 }
 function openWallProvider(id){
-  if(id===-1){ toast('TVerは配信データが無いので、ここでは絞り込めない'); return; } /* v3.9.93 外部アプリへ飛ばさない */
+  if(id===-1){ toast('TVerは絞り込めない'); return; } /* v3.9.93 外部アプリへ飛ばさない */
   const pr=(typeof searchProviders!=='undefined'?searchProviders:[]).find(x=>x.id===id);
   if(!pr) return;
   sphereInertiaCancel();
@@ -5306,7 +5305,7 @@ function renderRecordsHead(){
     FANLIST=fans;
     h+= fans.length ? gridHTML(fans.map((f,i)=>slimCardHTML({ poster:f.profile, title:f.name, showTitle:true,
         onclick:'openFan('+i+')', band:[['', 'キャスト']] })).join(''))
-      : '<div class="empty">まだFanがいません。キャストのページで Fan! を押すとここに並びます</div>';
+      : '<div class="empty">Fanがいません</div>';
   } else {
     const base = myTab==='watched' ? watched : want;
     const list = applyRecordsList(base);
@@ -5465,7 +5464,7 @@ function renderStats(){
     h+='<div class="note">評価が付いた映画がまだありません。</div>';
   }
   /* providers (from the TMDb providers cache only) */
-  h+='<div class="secttl">配信サービス別 <span style="color:var(--sub);font-size:.78em">— 取得済みの情報から</span></div>';
+  h+='<div class="secttl">配信サービス別</div>';
   const cache=provLoad();
   const svc={};
   watched.forEach(f=>{
@@ -7493,7 +7492,7 @@ async function ensureCastData(){
       }catch(e){ failed++; }
     }));
   }
-  if(failed) castError='一部の作品のキャスト取得に失敗しました（'+failed+'件）。開き直すと再取得します';
+  if(failed) castError='一部の作品のキャスト取得に失敗しました（'+failed+'件）';
   castLoading=false;
   renderCast();
 }
@@ -7836,7 +7835,7 @@ function applyMode(){
 function setAppMode(m){
   if(m!=='dev' && m!=='public') return;
   UI.mode=m; saveUI(); applyMode(); renderSettings(); renderSyncStatus();
-  toast(m==='dev' ? '開発者モードにしたよ' : '公開モードにしたよ。記録はこの端末だけに残る');
+  toast(m==='dev' ? '開発者モードにしたよ' : '公開モードにしたよ');
   if(m==='dev' && typeof syncNow==='function') syncNow('mode');
 }
 /* v3.9.135 本人「開発者モードに電卓のカギかけて」「33rpmみたいに」:
@@ -7971,6 +7970,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.146', d:'2026年12月25日', notes:[
+    '「時刻を押すと、その回の座席が見れるよ」みたいな説明を全部外した',
+    '映画館検索ボタンを角丸く、小さくした'] },
   { v:'3.9.145', d:'2026年12月25日', notes:[
     '上映時刻を押すと、その回の座席（映画館公式の座席・予約ページ）が開くようにした。残席状況が取れる回は時刻の下に出す'] },
   { v:'3.9.144', d:'2026年12月25日', notes:[
@@ -8545,7 +8547,7 @@ function renderSettings(){
     + setRow(SR_ICONS.lh,'行間', LH_LABEL[UI.lh]||'標準', "openPanel('lh')")
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
     + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
-    + setRow(SR_ICONS.about,'YouTube', '本体ログインで広告対策', "openPanel('youtube')")
+    + setRow(SR_ICONS.about,'YouTube', '', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + (mode==='dev' ? setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()') : '')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
@@ -8557,9 +8559,6 @@ function renderSettings(){
     +(mode==='public'
       ? '<button class="optrow" onclick="devCalcOpen()"><span>開発者モード</span></button>'
       : '<button class="optrow" onclick="setAppMode(\'public\')"><span>公開モード</span></button>')
-    +'<div class="note" style="padding:6px 12px 10px">'+(mode==='dev'
-      ? '今は開発者モード。今まで通り、記録はDriveと同期する'
-      : '今は公開モード。友達が使う形で、記録はこの端末だけに残って同期しない')+'</div>'
     +'</div>';
   h+='</div>';
   el.innerHTML=h;
@@ -8593,17 +8592,15 @@ function renderPanel(){
   if(key==='sync'){
     const rc=relayCfg();
     h='<div class="card"><div style="font-weight:700">同期（中継）</div>'
-      +'<div class="note" style="margin-top:4px">URL は初期値のまま、シークレットだけ貼ってください。</div>'
       +'<div style="margin-top:8px"><input class="textin" id="relay-url-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL" value="'+(rc ? escA(rc.url) : RELAY_URL_DEFAULT)+'"></div>'
-      +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(rc ? '設定済み（変更するときだけ入力）' : 'シークレット')+'" value=""></div>'
+      +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(rc ? '設定済み' : 'シークレット')+'" value=""></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'
       +(rc ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'
-      +'<div class="note" id="relaystat" style="margin-top:6px">'+(rc ? '設定済みです。' : '未設定です（この間は端末内に保存されます）。')+'</div></div>';
+      +'<div class="note" id="relaystat" style="margin-top:6px">'+(rc ? '設定済み' : '未設定')+'</div></div>';
   }
   else if(key==='tmdb'){
     const tok=getTmdbToken();
     h='<div class="card"><div style="font-weight:700">TMDb連携</div>'
-      +'<div class="note" style="margin-top:4px">トークンは同期データにも保存されるので、ショートカットを作り直しても貼り直しは不要です。消去すると同期データからも消えます。</div>'
       +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="saveTmdbToken()">保存</button>'
       +(tok ? '<button class="btn" onclick="clearTmdbToken()">消去</button>' : '')+'</div></div>';
@@ -8637,9 +8634,8 @@ function renderPanel(){
          その根拠にならなかった）。GSIは33RPM同形の補助として
          残すが、表示は「Googleサインイン」と正直に分ける。 */
       +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://www.youtube.com/?noapp=1">YouTube本体にログイン</a></div>'
-      +'<div class="note" style="margin-top:6px">広告を消すには、まず上のボタンで開いた画面の中でYouTube本体にログインしてください（YouTubeアプリには飛びません）。Premiumのロゴと自分のアイコンが出ていれば本体ログイン済みです。出ていなければ、その画面でログインしてください。終わったら✕で閉じて、予告タブを開くと最初の1本から自動再生します。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div>'
       +'<div class="btnrow" style="margin-top:8px"><button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'Googleサインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">下のGoogleサインインはGoogle側のサインインだけで、それだけでは広告は消えません。今まで「ログイン済み」と出ていたのはこの状態でした。</div></div>';
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px"></div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -8667,7 +8663,7 @@ function renderPanel(){
     h='<div class="card"><div style="font-weight:700">データ</div><div class="btnrow">'
       +'<button class="btn" onclick="exportData()">エクスポート</button>'
       +'<button class="btn" onclick="document.getElementById(\'importfile\').click()">インポート</button>'
-      +'</div><div class="note" style="margin-top:6px">インポートは movie.json と同じ形式の JSON を読み込み、今のデータを置き換えます。</div><div class="note" id="importstat" style="margin-top:6px"></div></div>';
+      +'</div><div class="note" id="importstat" style="margin-top:6px"></div></div>';
   }
   else if(key==='profile'){
     h='<div class="card"><div style="font-weight:700">名前</div>'
@@ -8857,7 +8853,7 @@ function setSearchSvcTab(t){
 function openSearchProvider(id){
   const pr=searchProviders.find(x=>x.id===id); if(!pr) return;
   if(!providerInSvcTab(pr.id,searchSvcTab)) return; /* v3.9.90 タブ外のアイコンは開かない */
-  if(pr.id===-1){ toast('TVerは配信データが無いので、ここでは絞り込めない'); return; } /* v3.9.93 本人「tverだけアプリに飛ばされる」: 外部へ飛ばさない */
+  if(pr.id===-1){ toast('TVerは絞り込めない'); return; } /* v3.9.93 本人「tverだけアプリに飛ばされる」: 外部へ飛ばさない */
   /* v3.9.102 複数選択: 押すたびにそのサブスクだけ入り／外れる。
      全部外れたら通常の一覧（今公開中・公開予定／新作）へ戻る。 */
   const cur=(searchProvider||[]).slice();
@@ -8948,7 +8944,6 @@ function searchSvcRowHTML(){
     +'<button type="button" class="svctab'+(searchSvcTab==='rentbuy'?' on':'')+'" onclick="setSearchSvcTab(\'rentbuy\')">レンタル・購入</button>'
     +'</div>';
   if(!getTmdbToken()){
-    h+='<div class="note">TMDb連携で配信サービスのアイコンが出ます</div>';
   } else if(searchProviders.length){
     h+='<div class="svcrow">'+searchProviders
       .filter(pr=>providerInSvcTab(pr.id,searchSvcTab)).map(pr=>
@@ -9327,7 +9322,6 @@ function trailerFilterBarHTML(){
     +'<button type="button" class="svctab'+(TR.svcTab==='rentbuy'?' on':'')+'" onclick="setTrailerSvcTab(\'rentbuy\')">レンタル・購入</button>'
     +'</div>';
   if(!getTmdbToken()){
-    h+='<div class="note">TMDb連携で配信サービスのアイコンが出ます</div>';
   } else if(typeof searchProviders!=='undefined' && searchProviders.length){
     h+='<div class="svcrow">'+searchProviders
       .filter(pr=>providerInSvcTab(pr.id,TR.svcTab)).map(pr=>
@@ -9368,7 +9362,7 @@ function setTrailerSvcTab(t){
   } else trailerFilterRefresh();
 }
 function toggleTrailerProvider(id){
-  if(id===-1){ toast('TVerは配信データが無いので、ここでは絞り込めない'); return; }
+  if(id===-1){ toast('TVerは絞り込めない'); return; }
   const pr=(typeof searchProviders!=='undefined'?searchProviders:[]).find(x=>x.id===id);
   if(!pr || !providerInSvcTab(pr.id,TR.svcTab)) return;
   /* v3.9.102 と同じ複数選択: 押すたびに入り／外れる */
@@ -9582,7 +9576,7 @@ function renderTrailer(){
   const wrap=$('trailerwrap'); if(!wrap) return;
   if(!getTmdbToken()){
     wrap.innerHTML=trailerFilterBarHTML()
-      +'<div class="trailerempty"><div class="note">予告編を見るにはTMDb連携がいるよ。</div>'
+      +'<div class="trailerempty"><div class="note">TMDb未連携</div>'
       +'<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div></div>';
     trailerFilterRefresh();
     return;
@@ -10317,12 +10311,7 @@ function renderSyncStatus(){
   }
   const msg=$('syncmsg');
   if(msg){
-    let hint='';
-    if(syncStatus==='syncing') hint='';
-    else if(syncStatus==='error') hint=' ・ <span class="sbhint">タップで再試行</span>';
-    else if(relayReady()) hint=' ・ <span class="sbhint">タップで再同期</span>';
-    else hint=' ・ <span class="sbhint">タップで設定</span>';
-    msg.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>'+hint;
+    msg.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>';
   }
   const st=$('syncstat'); if(st) st.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>';
   const rv=$('syncrowval'); if(rv) rv.textContent=label;
@@ -10361,12 +10350,12 @@ function relaySaveAndTest(){
   const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT;
   const prev=relayCfg();
   const secret=(s ? s.value : '').trim() || (prev ? prev.secret : '');
-  if(!secret){ if(st) st.textContent='シークレットを入力してください'; return; }
+  if(!secret){ if(st) st.textContent='シークレット未入力'; return; }
   storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret }));
   if(st) st.textContent='接続テスト中…';
   relayCall('ping').then(()=>{
     refreshSettings();
-    const st2=$('relaystat'); if(st2) st2.textContent='接続OK — 中継で同期します。';
+    const st2=$('relaystat'); if(st2) st2.textContent='接続OK';
     renderSyncStatus();
     syncNow('relay');
   }).catch(e=>{ if(st) st.textContent='接続に失敗しました：'+((e && e.message) || e); });
@@ -10425,7 +10414,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.145';
+const APP_VERSION='3.9.146';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
