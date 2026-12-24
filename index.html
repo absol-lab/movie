@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.138">
+<meta name="app-version" content="3.9.139">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -629,7 +629,7 @@ figure.work .ph{ position:relative; }
 #lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; overflow-wrap:anywhere; }
 #lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; white-space:pre-line; overflow-wrap:break-word; } /* v3.9.68 本人「ジャンルのところ変な改行になってるから、いっそのことジャンルごと改行していい」 */
 .dtop{ display:flex; gap:8px; margin-top:9px; align-items:flex-start; max-width:100%; } /* v3.9.4 本人「ポスターとキャストとかの間の余白がきもい。Filmarksと同じ間隔に詰める」 */
-.dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督/脚本/キャスト灰色行 */
+.dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右にキャスト灰色行（出演・脚本・監督を1欄） */
 .dposter{ position:relative; width:136px; }
 #lightbox .dposter img{ width:136px; aspect-ratio:2/3; object-fit:contain; object-position:center; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
 .dposter .pfb2{ width:136px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
@@ -1815,7 +1815,7 @@ function closeLightbox(force){
   closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } detailStopTrailer(); LB=null; audioSessionSet('ambient'); if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent();
 }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
-   題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・キャスト／
+   題名（年）／公開日・時間・国・ジャンル／ポスター＋キャスト（出演・脚本・監督を1欄）／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
    成分ワード（keywords）／似ている作品。無い項目は出さない（捏造禁止）。
    トークン無し・カタログ作品は手持ち情報だけで成立する。 */
@@ -1853,7 +1853,10 @@ function detailMeta1(ctx, d){
 function detailPeopleHTML(ctx, d, showAll, castOnly){
   /* ルビ規則（本人2026-12-23「日本人はルビいらん。日本人の名前には
      フリガナ／ルビを付けない。外国人の名前だけ」）: 人物名にルビは
-     付けない。日本人名は漢字のまま、外国人名はカタカナ表記のまま出す。 */
+     付けない。日本人名は漢字のまま、外国人名はカタカナ表記のまま出す。
+     v3.9.139 本人「出演と脚本と監督はまとめていいよ」: 監督／脚本／
+     キャストの見出しを分けず「キャスト」1欄にまとめ、役割は名前の下に
+     出す。同じ人が複数役割なら1行に寄せて「監督・脚本・役名」と併記。 */
   let rows='';
   const row=(name,sub,kind,id)=>{
     if(!name) return '';
@@ -1867,30 +1870,37 @@ function detailPeopleHTML(ctx, d, showAll, castOnly){
        末尾に飛ばしていた。0は有効な順位なので型で判定する */
     const crew=d.credits.crew||[], cast=(d.credits.cast||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99)));
     const dirs=castOnly?[]:crew.filter(c=>c.job==='Director').slice(0,2);
-    if(dirs.length){ rows+='<div class="dphead">監督</div>';
-      dirs.forEach(c=>{ rows+=row(c.name,'','cast',c.id); }); }
     const seenW={};
     const writers=(castOnly?[]:crew.filter(c=>['Screenplay','Writer','Novel','Story'].indexOf(c.job)>=0))
       .filter(c=>!seenW[c.id] && (seenW[c.id]=1)).slice(0,2);
-    if(writers.length){ rows+='<div class="dphead">脚本</div>';
-      writers.forEach(c=>{ rows+=row(c.name,'','cast',c.id); }); }
-    if(cast.length){
+    /* 本人2026-12-23「役名が英語。日本映画の役名は日本語で表示する。
+       無ければ出さないか正直に」: 日本映画で役名がローマ字だけなら出さない */
+    const isJaFilm=(d.original_language==='ja'||ctx.originLang==='ja');
+    const charName=c=>{
+      const ch=String(c.character||'').trim();
+      if(!ch) return '';
+      if(isJaFilm && !/[\u3040-\u30ff\u3400-\u9fff]/.test(ch)) return '';
+      return ch;
+    };
+    const people=[], byKey={};
+    const addPerson=(person,role)=>{
+      if(!person || !person.name) return;
+      const key=person.id ? 'id:'+person.id : 'name:'+person.name;
+      let p=byKey[key];
+      if(!p){ p={ name:person.name, id:person.id||null, roles:[] }; byKey[key]=p; people.push(p); }
+      if(role && p.roles.indexOf(role)<0) p.roles.push(role);
+    };
+    dirs.forEach(c=>addPerson(c,'監督'));
+    writers.forEach(c=>addPerson(c,(c.job==='Novel'||c.job==='Story')?'原作':'脚本'));
+    const n=showAll ? Math.min(cast.length,24) : Math.min(cast.length,5);
+    for(let i=0;i<n;i++) addPerson(cast[i],charName(cast[i]));
+    if(people.length){
       rows+='<div class="dphead">キャスト</div>';
-      /* 本人2026-12-23「役名が英語。日本映画の役名は日本語で表示する。
-         無ければ出さないか正直に」: 日本映画で役名がローマ字だけなら出さない */
-      const isJaFilm=(d.original_language==='ja'||ctx.originLang==='ja');
-      const charName=c=>{
-        const ch=String(c.character||'').trim();
-        if(!ch) return '';
-        if(isJaFilm && !/[\u3040-\u30ff\u3400-\u9fff]/.test(ch)) return '';
-        return ch;
-      };
-      const n=showAll ? Math.min(cast.length,24) : Math.min(cast.length,5);
-      for(let i=0;i<n;i++) rows+=row(cast[i].name,charName(cast[i]),'cast',cast[i].id);
+      people.forEach(p=>{ rows+=row(p.name,p.roles.join('・'),'cast',p.id); });
       if(cast.length>n) rows+='<button type="button" class="dmore" onclick="detailShowAllCast()">もっと見る</button>';
     }
   } else if(ctx.director){
-    rows+='<div class="dphead">監督</div>'+row(ctx.director,'',null,null);
+    rows+='<div class="dphead">キャスト</div>'+row(ctx.director,'監督',null,null);
   }
   return rows;
 }
@@ -2047,17 +2057,19 @@ function detailSynopsisHTML(ctx,d){
      その先は見て確かめてほしいみたいな定型文いらない」
      「それぞれの作品に愛を込めてあらすじ作ってね」:
      日本語あらすじが無い作品を空欄にしない。手書きフック
-     （カタログ73作）→日本語版→日本語Wikipedia冒頭→英語版の順に
-     その作品自身の文章を使い、どれも無ければ監督・出演・ジャンル・
-     成分ワードという実データからその作品だけの紹介を組む。
+     （カタログ73作）→日本語版→日本語Wikipedia冒頭の順に
+     その作品自身の日本語の文章を使い、どれも無ければ監督・出演・
+     ジャンル・成分ワードという実データから日本語の紹介を組む。
+     v3.9.139 本人「なんで英語」: 英語のあらすじは出さない。
+     TMDbはlanguage=ja-JPでも日本語が無いと英語overviewを返すことが
+     あるため、overviewも日本語文字がある時だけ採用する。
      定型の締めは付けない。 */
-  const jaTr=synopsisTranslation(d,'ja'), enTr=synopsisTranslation(d,'en');
-  const jaOv=String((d&&d.overview)||(jaTr&&jaTr.overview)||'').trim();
+  const jaTr=synopsisTranslation(d,'ja');
+  const jaOv=[d&&d.overview, jaTr&&jaTr.overview].map(x=>String(x||'').trim()).find(x=>hasJaScript(x))||'';
   const ctxOv=String(ctx.overview||'').trim();
   const hook=String(ctx.hook||'').trim();
   const wiki=String((d&&d._wikiOverview)||'').trim();
-  const enOv=String((enTr&&enTr.overview)||(d&&d._overviewEn)||'').trim();
-  const ov = hook || jaOv || (hasJaScript(ctxOv)?ctxOv:'') || wiki || ctxOv || enOv; /* 手書きフックが一番その作品への愛がある */
+  const ov = (hasJaScript(hook)?hook:'') || jaOv || (hasJaScript(ctxOv)?ctxOv:'') || (hasJaScript(wiki)?wiki:''); /* 手書きフックが一番その作品への愛がある。英語は出さない */
   /* v3.9.138 本人「キャッチコピーいらないかも」: taglineは出さない */
   let h='';
   if(ov){
@@ -2093,28 +2105,41 @@ function detailSynopsisHTML(ctx,d){
 }
 async function fillWikiSynopsis(ctx,d){
   /* TMDbに日本語あらすじが無い作品は、日本語Wikipediaの冒頭で補う。
-     題名＋年で引き、冒頭に年か監督名が出る記事だけ採用（取り違え防止）。 */
+     邦題と原題の両方で引き、冒頭に年か監督名が出る記事だけ採用
+     （取り違え防止）。v3.9.139: 英語overviewしか無い作品でもここへ来る。 */
   if(!d || d._wikiTried) return;
   d._wikiTried=1;
-  const title=String(ctx.title||d.title||d.name||'').trim();
-  if(!title || !hasJaScript(title)) return;
+  const titles=[ctx.title,d.title,d.name,ctx.titleOrig,d.original_title,d.original_name]
+    .map(x=>String(x||'').trim()).filter((x,i,a)=>x && a.indexOf(x)===i);
+  if(!titles.length) return;
+  const jaTitle=titles.find(x=>hasJaScript(x))||'';
+  const origTitle=titles.find(x=>x!==jaTitle)||'';
+  const queries=[jaTitle,origTitle].filter(Boolean);
   const year=ctx.year||parseInt(String(d.release_date||d.first_air_date||'').slice(0,4),10)||'';
+  const dirs=((d.credits&&d.credits.crew)||[]).filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean);
+  if(ctx.director) dirs.push(ctx.director);
   try{
-    const q=title+(year?' '+year:'')+' 映画';
-    const url='https://ja.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
-      +encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&explaintext=1&exintro=1&format=json&origin=*';
-    const res=await fetch(url);
-    if(!res.ok) return;
-    const j=await res.json();
-    const pages=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>(a.index||99)-(b.index||99));
-    const dirs=((d.credits&&d.credits.crew)||[]).filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean);
-    for(const pg of pages){
-      const ex=String(pg.extract||'').replace(/\n+/g,' ').trim();
-      if(ex.length<40) continue;
-      const titleHit=String(pg.title||'').indexOf(title.replace(/[／/].*$/,''))>=0;
-      const yearHit=!year || ex.indexOf(String(year))>=0;
-      const dirHit=dirs.some(n=>ex.indexOf(n)>=0);
-      if(titleHit && (yearHit||dirHit)){ d._wikiOverview=ex; break; }
+    for(const title of queries){
+      const q=title+(year?' '+year:'')+' 映画';
+      const url='https://ja.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
+        +encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&explaintext=1&exintro=1&format=json&origin=*';
+      const res=await fetch(url);
+      if(!res.ok) continue;
+      const j=await res.json();
+      const pages=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>(a.index||99)-(b.index||99));
+      for(const pg of pages){
+        const ex=String(pg.extract||'').replace(/\n+/g,' ').trim();
+        if(ex.length<40 || !hasJaScript(ex)) continue;
+        const pgTitle=String(pg.title||'');
+        const titleHit=titles.some(t=>{
+          const base=t.replace(/[／/].*$/,'').trim();
+          return base && (pgTitle.indexOf(base)>=0 || ex.toLowerCase().indexOf(base.toLowerCase())>=0);
+        });
+        const yearHit=!year || ex.indexOf(String(year))>=0;
+        const dirHit=dirs.some(n=>n && ex.indexOf(n)>=0);
+        if(titleHit && (yearHit||dirHit)){ d._wikiOverview=ex; break; }
+      }
+      if(d._wikiOverview) break;
     }
   }catch(e){}
   if(LB!==ctx || !d._wikiOverview) return;
@@ -2750,14 +2775,15 @@ async function detailFetch(ctx){
   const m1=$('dmeta1'); if(m1) m1.textContent=detailMeta1(ctx,d);
   const pp=$('dpeople'); if(pp) pp.innerHTML=detailPeopleHTML(ctx,d,false,ctx.trailerDetailOnly);
   const vv=$('dvote'); if(vv) vv.innerHTML=detailVoteHTML(ctx,d);
-  { /* v3.9.111 あらすじが無い作品を減らす: 日本語が無ければ
-       手書きフック／英語版／実データ紹介まで使って欄を出す */
+  { /* v3.9.111 あらすじが無い作品を減らす。v3.9.139 本人「なんで英語」:
+       英語overviewしか無い場合も日本語Wikipediaを取りに行く */
     const ov=$('doverview');
     const synHtml=detailSynopsisHTML(ctx,d);
     if(ov && synHtml){ ov.style.display=''; ov.querySelector('.doverview').innerHTML=synHtml; }
     const jaTr=synopsisTranslation(d,'ja');
-    if(!d.overview && !(jaTr&&jaTr.overview) && !ctx.hook && !hasJaScript(ctx.overview||''))
-      fillWikiSynopsis(ctx,d);
+    const hasJaOv=hasJaScript(d.overview) || hasJaScript(jaTr&&jaTr.overview)
+      || hasJaScript(ctx.hook) || hasJaScript(ctx.overview);
+    if(!hasJaOv) fillWikiSynopsis(ctx,d);
   }
   if(ctx.trailerDetailOnly) return; /* 紹介文だけ。他欄は表示しない */
   const kws=((d.keywords && d.keywords.keywords)||[]).map(k=>k.name).filter(Boolean);
@@ -7778,6 +7804,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.139', d:'2026年12月24日', notes:[
+    '詳細の出演・脚本・監督を「キャスト」1欄にまとめた。監督や脚本は名前の下に役割が出て、同じ人が複数やっている場合は1行にまとまる',
+    'あらすじが英語のまま出るのを直した。日本語のあらすじが無い作品は日本語Wikipediaで補い、それも無ければ監督・出演・ジャンルから日本語の紹介を組む。英語の文章は出さない'] },
   { v:'3.9.138', d:'2026年12月24日', notes:[
     'PopcornのSEを全部外した。クリック音も電卓のキー音も鳴らないので、ボタンを押してもApple Musicの曲は止まらない。音が出るのは予告が鳴っている時だけ',
     '映画館検索をアプリ内で完結する形にした。TMDb評価の下のボタンから、地域一覧（主要地域→五十音順、右下で県切替）／現在地（近い順）／お気に入りと日付を選んで、上映している映画館と上映時刻をそのまま見られる。外部サイトへは飛ばない。上映中の映画だけに出る',
@@ -10207,7 +10236,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.138';
+const APP_VERSION='3.9.139';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
