@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.93">
+<meta name="app-version" content="3.9.94">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -269,6 +269,12 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .spheregenrebtn .gcaret{ margin-left:6px; opacity:.7; }
 .rpgenregrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:4px 0 2px; }
 .rpgenregrid .rpchip{ display:flex; align-items:center; justify-content:space-between; gap:4px; border-radius:10px; padding:8px 9px; }
+/* v3.9.94 本人「一番下のやつら太いの何」: 年シート最下行だけ太かったのは
+   「1920年代以前」が長くて2行に折り返し、行全体が伸びていたため。
+   グリッド直下のチップは高さ固定＋1行にして全部同じ高さにする。 */
+.rpgenregrid>.rpchip{ height:39px; box-sizing:border-box; padding:8px 7px; line-height:1.25; white-space:nowrap; }
+.rpgenregrid>.rpchip>span:first-child{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.rpgenregrid>.rpchip .gcount{ flex:none; }
 .rpgenregrid .gcount{ opacity:.6; font-size:.85em; font-weight:400; }
 .rpgenregrid .decarr{ flex:none; opacity:.65; font-size:1.05em; line-height:1;
   transition:transform .18s ease; }
@@ -6775,6 +6781,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.94', d:'2026年12月24日', notes:[
+    '年シートの一番下の行（1940年代・1930年代・1920年代以前）だけ太くなっていたのを直した。「1920年代以前」が長くて折り返していたのが原因で、全ての行を同じ高さにした'] },
   { v:'3.9.93', d:'2026年12月24日', notes:[
     'TVerのアイコンを押してもTVerアプリへ飛ばないようにした。TVerは配信データが無いので絞り込みはできず、押すとその理由が出るだけにした（検索・壁の両方）'] },
   { v:'3.9.92', d:'2026年12月24日', notes:[
@@ -8647,7 +8655,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.93';
+const APP_VERSION='3.9.94';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
