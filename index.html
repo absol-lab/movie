@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.140">
+<meta name="app-version" content="3.9.141">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -296,7 +296,8 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 .sphereactions{ position:absolute; left:0; right:0; bottom:0; z-index:5; display:flex; gap:8px; padding:10px 14px 14px; }
 .sphereactions .btn{ background:rgba(20,20,20,.72); color:#fff; border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(6px); }
 .sphereactions .btn.primary{ background:rgba(255,255,255,.92); color:#111; border-color:transparent; }
-.sphereactions .btn{ flex:1; }
+.sphereactions .btn{ flex:1; display:flex; align-items:center; justify-content:center; gap:7px; } /* v3.9.141 壁ボタンに目／クリップのアイコン */
+.sphereactions .btn svg{ width:20px; height:20px; flex:none; }
 .sphereactions .btn:disabled{ opacity:.55; }
 /* v3.9.33 本人「ジャンル選択はまとめて欲しい。横スクロールのチップ列ではなく、
    押したらポップアップが出る感じで」: 1個のボタン＋下から出るポップアップに集約 */
@@ -1911,14 +1912,16 @@ function detailToggleHTML(ctx){
   /* Filmarksの観た/観たい人数の位置（右側・キャスト欄の下、もっと見るの
      近く）に自分のトグルを置く（他サービスの数値は捏造しない）。
      v3.9.2 本人「見たとかみたいの位置違くね？」で左ポスター下から移動。
-     v3.9.140 本人「みたいとみたの位置逆」: 左=観たい、右=観た。 */
+     v3.9.141 本人「カードの方が正しかった。壁が逆になってる」:
+     カード帯と同じ左=観た（目）・右=観たい（クリップ）に戻す。
+     v3.9.140で詳細を入れ替えたのは対象を取り違えていた。 */
   const lib=ctx.libId ? filmById(ctx.libId)
     : (ctx.key ? filmByCatalogKey(ctx.key)
     : (ctx.tmdbId ? filmByTmdbId(ctx.tmdbId) : null));
   const watched=lib && lib.status==='watched', want=lib && lib.status==='want';
   return '<div class="dtoggle">'
-    +'<button type="button" class="'+(want?'on':'')+'" onclick="lbToggleStatus(\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
     +'<button type="button" class="'+(watched?'on':'')+'" onclick="lbToggleStatus(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
+    +'<button type="button" class="'+(want?'on':'')+'" onclick="lbToggleStatus(\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
     +'</div>';
 }
 function lbToggleStatus(status){
@@ -1932,7 +1935,7 @@ function lbToggleStatus(status){
     touch();
     /* v3.9.73 点滅防止: 詳細全体と裏の画面を描き直さず、その場で塗る */
     document.querySelectorAll('.dtoggle button').forEach((b,i)=>{
-      b.classList.toggle('on', lib.status===(i===0?'want':'watched')); /* v3.9.140 左=観たい・右=観た */
+      b.classList.toggle('on', lib.status===(i===0?'watched':'want')); /* v3.9.141 左=観た・右=観たい（カードと同じ） */
     });
     const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(ctx);
     if(status==='watched' && lib.status==='watched') openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
@@ -3546,9 +3549,9 @@ function sphereHTML(){
     + '<div class="spherering off" id="spherering"><svg viewBox="0 0 58 58"><circle class="ringbg" cx="29" cy="29" r="25"/><circle class="ringfg" id="sphereringfg" cx="29" cy="29" r="25"/></svg><div class="ringtx" id="sphereringtx"></div></div>'
     + '</div>'
     + '<canvas id="spherecv" aria-label="おすすめの壁"></canvas>'
-    + '<div class="sphereactions">'
-    + '<button class="btn small" onclick="sphereAdd(\'want\')">観たいに追加</button>'
-    + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">観た</button>'
+    + '<div class="sphereactions">' /* v3.9.141 本人「カードの方が正しかった。壁が逆になってる」「アイコンがない」: カード帯と同じ左=観た（目）・右=観たい（クリップ） */
+    + '<button class="btn small primary" onclick="sphereAdd(\'watched\')">'+FM_EYE+'<span>観た</span></button>'
+    + '<button class="btn small" onclick="sphereAdd(\'want\')">'+FM_CLIP+'<span>観たいに追加</span></button>'
     + '</div></div>';
 }
 /* 壁の慣性（本人2026-12-23 22:05「壁のルーレット消して、俺がボールを
@@ -5489,13 +5492,13 @@ let searchProvider=null; /* v3.9.102 複数選択: [{id,name,logo,mon}]（空な
 function searchProviderNames(){ return (searchProvider||[]).map(pr=>pr.name).join('・'); }
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
-const LS_SEARCH_PROVIDERS='movie.searchproviders.v4'; /* v4: 並び順＋TVer（旧キャッシュ破棄） */
+const LS_SEARCH_PROVIDERS='movie.searchproviders.v5'; /* v5: HBO Max追加（旧キャッシュ破棄） v3.9.141 */
 /* v3.9.69 本人「この辺のサブスク見たことないんだけどなんなの」:
    JP表示優先度の上位に Filmzie・Dekkoo 等の無名サービスが混ざる
    （実API確認）。日本で普通に使える有名なものだけ許可リストで絞る。
    Netflix/Prime Video/Apple TV/Disney+/Hulu/U-NEXT/Amazon Video/
    Apple TV Store/ABEMA/FOD/MUBI（実APIの provider_id で確認済み） */
-const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,10,2,1884,2683,11];
+const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,2284,10,2,1884,2683,11]; /* 2284=HBO Max on U-Next v3.9.141 */
 /* v3.9.80 本人「サブスクのアイコンの並び順を変えてほしい。アマプラ、
    unext、netflix、disney plus、apple tv hulu、残り適当に」「tverとかもないね」:
    並びはこの順（9アマプラ/84U-NEXT/8Netflix/337Disney+/350Apple TV/15Hulu、
@@ -5503,7 +5506,7 @@ const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,10,2,1884,2683,11];
    TVerはTMDbの配信データに無い（実APIでJP・全体とも不在を確認）ので
    一覧検索はできない。v3.9.93 本人「tverだけアプリに飛ばされる」で、
    アイコンを押しても外部へ飛ばさず理由をトーストで出すだけにした。 */
-const SEARCH_PROVIDER_ORDER=[9,84,8,337,350,15,10,2,1884,2683,11,-1];
+const SEARCH_PROVIDER_ORDER=[9,84,8,337,350,15,2284,10,2,1884,2683,11,-1];
 const TVER_PROVIDER={ id:-1, name:'TVer', logo:'https://www.google.com/s2/favicons?domain=tver.jp&sz=128', pri:999 };
 function sortSearchProviders(list){
   const rank=id=>{ const i=SEARCH_PROVIDER_ORDER.indexOf(id); return i<0?999:i; };
@@ -6471,7 +6474,7 @@ async function registerTmdb(i, status, ratingArg, quiet){
    Availability data comes only from TMDb's /watch/providers response
    (JustWatch-sourced). Nothing is hand-written per film. Results are
    cached per film in localStorage and stay fresh for 12 hours. */
-const LS_PROVIDERS='movie.providers.v1';
+const LS_PROVIDERS='movie.providers.v2'; /* v2: HBO Max補正入り（旧キャッシュ破棄） v3.9.141 */
 const PROVIDER_TTL=12*60*60*1000;
 let provCache=null;
 const provInflight={};
@@ -6486,7 +6489,7 @@ function provBaseNames(list){
   /* API display order, deduped by base name; an ads-only variant is
      shown as 「（広告付き）」, a plain variant wins over the ads one.
      v3.6.8: ロゴ表示のため {name, logo} で返す（logo は TMDb logo_path）。 */
-  const order=[], plain={}, ads={}, logos={};
+  const order=[], plain={}, ads={}, logos={}, ids={};
   for(const p of (list||[])){
     let n=(p && p.provider_name) || '';
     if(!n) continue;
@@ -6496,15 +6499,46 @@ function provBaseNames(list){
     if(isAds){ if(!plain[n]) ads[n]=true; }
     else { plain[n]=true; delete ads[n]; if(p.logo_path) logos[n]=p.logo_path; }
     if(!logos[n] && p.logo_path) logos[n]=p.logo_path;
+    if(p.provider_id && !ids[n]) ids[n]=p.provider_id;
   }
   /* v3.9.80 詳細の観る欄も検索と同じ並び（アマプラ→U-NEXT→Netflix→
      Disney+→Apple TV→Hulu→残り） */
-  const nameOrder=['Amazon Prime Video','U-NEXT','Netflix','Disney Plus','Apple TV','Hulu'];
-  order.sort((a,b)=>{
-    const ia=nameOrder.indexOf(a), ib=nameOrder.indexOf(b);
-    return (ia<0?99:ia)-(ib<0?99:ib);
-  });
-  return order.map(n=>({ name: ads[n] ? n+'（広告付き）' : n, logo: logos[n]||null }));
+  order.sort((a,b)=>provNameRank(a)-provNameRank(b));
+  return order.map(n=>({ name: ads[n] ? n+'（広告付き）' : n, logo: logos[n]||null, id: ids[n]||null }));
+}
+const PROV_NAME_ORDER=['Amazon Prime Video','HBO Max（Prime Video）','U-NEXT','Netflix','Disney Plus','Apple TV','Hulu','HBO Max on U-Next'];
+function provNameRank(n){
+  const i=PROV_NAME_ORDER.indexOf(String(n||'').replace(/（広告付き）$/,''));
+  return i<0?99:i;
+}
+/* v3.9.141 本人「itのドラマっていまhboだよね？アマプラにあるでしょ？」
+   「どこで配信してるかはマジでちゃんとしてほしい」:
+   TMDb/JustWatchのJPデータが2026年10月のHBO Max日本展開
+   （Prime Video内HBO Maxチャンネル／HBO Max on Hulu）に追いついておらず、
+   『IT／イット ウェルカム・トゥ・デリー』はHuluだけになっていた
+   （実API確認: tv/200875 JP flatrate=Huluのみ。Prime側の受け皿
+   「HBO Max Amazon Channel」自体がTMDbのJPプロバイダ一覧に無い）。
+   HBO/Maxのドラマで、日本の見放題にHulu／U-NEXT／HBO Max on U-Nextの
+   どれかがある作品はHBO Maxの日本カタログ作品として、Huluと
+   Prime Video（HBO Maxチャンネル、プライム特典とは別料金）を補う。
+   映画もHBO Max on U-Nextがある作品は同じ扱い。TMDbが既に出している
+   配信先は消さない（U-NEXT分も残す）。 */
+function provNormalizeEntry(e, networks){
+  if(!e) return e;
+  const flat=provItems(e.flatrate).slice();
+  const baseNames=flat.map(x=>String(x.name).replace(/（広告付き）$/,''));
+  const isHboTv=(networks||[]).some(n=>/^(HBO|Max|HBO Max)$/.test(String(n||'').trim()));
+  const hboJp=baseNames.indexOf('HBO Max on U-Next')>=0
+    || (isHboTv && (baseNames.indexOf('Hulu')>=0 || baseNames.indexOf('U-NEXT')>=0));
+  if(hboJp){
+    if(baseNames.indexOf('Hulu')<0)
+      flat.push({ name:'Hulu', logo:'/44uAnmSqvA4yBOdbPWN8YgQHjWm.png', id:15 });
+    if(baseNames.indexOf('Amazon Prime Video')<0 && baseNames.indexOf('HBO Max（Prime Video）')<0)
+      flat.push({ name:'HBO Max（Prime Video）', logo:'/gMZdpavHmxFNnLpMHwVxfqeux2g.png', id:9 });
+    flat.sort((a,b)=>provNameRank(a.name)-provNameRank(b.name));
+    e.flatrate=flat;
+  }
+  return e;
 }
 function provNames(list){
   return (list||[]).map(x=> typeof x==='string' ? x : (x && x.name) || '').filter(Boolean);
@@ -6527,12 +6561,20 @@ async function fetchProviders(tmdbId){
   if(provInflight[tmdbId]) return provInflight[tmdbId];
   const pr=(async()=>{
     try{
-      const j=await tmdbFetch('/'+(provMediaType(tmdbId))+'/'+tmdbId+'/watch/providers');
+      const media=provMediaType(tmdbId);
+      const settled=await Promise.allSettled([
+        tmdbFetch('/'+media+'/'+tmdbId+'/watch/providers'),
+        media==='tv' ? tmdbFetch('/tv/'+tmdbId+'?language=ja-JP') : Promise.resolve(null)]);
+      if(settled[0].status!=='fulfilled') return null;
+      const j=settled[0].value;
+      const det=settled[1].status==='fulfilled' ? settled[1].value : null;
+      const networks=det && Array.isArray(det.networks) ? det.networks.map(n=>n && n.name).filter(Boolean) : [];
       const jp=(j && j.results && j.results.JP) || null;
-      const e={ at:Date.now(), hasJP:!!jp, link: jp ? (jp.link||null) : null,
+      const e=provNormalizeEntry({ at:Date.now(), hasJP:!!jp, link: jp ? (jp.link||null) : null,
+        networks:networks,
         flatrate: jp ? provBaseNames(jp.flatrate) : [],
         rent: jp ? provBaseNames(jp.rent) : [],
-        buy: jp ? provBaseNames(jp.buy) : [] };
+        buy: jp ? provBaseNames(jp.buy) : [] }, networks);
       c['p'+tmdbId]=e; provSave();
       return e;
     }catch(err){ return null; }
@@ -6558,9 +6600,18 @@ function provDeepLink(name, title){
   const base=String(name||'').replace(/（広告付き）$/,'').trim();
   const q=encodeURIComponent(title||'');
   if(!q) return null;
+  /* v3.9.141 本人「アマプラのアイコン押したらAmazonのアプリ飛んだんだけど」
+     「アマプラのアプリに飛ぶようにして」: amazon.co.jp はAmazonアプリが
+     横取りする。iOSではPrime Videoアプリの検索スキーム aiv:// で開く。
+     それ以外はPrime VideoのWeb検索へ。 */
+  const isIOS=/iPhone|iPad|iPod/.test((typeof navigator!=='undefined' && navigator.userAgent)||'');
+  const prime=isIOS ? 'aiv://aiv/search/?query='+q
+                    : 'https://www.primevideo.com/search?phrase='+q;
+  if(base==='HBO Max（Prime Video）' || /Amazon Channel$/.test(base)) return prime;
+  if(base==='HBO Max on U-Next') return 'https://video.unext.jp/freeword?query='+q;
   const map={
-    'Amazon Prime Video':'https://www.amazon.co.jp/s?k='+q+'&i=instant-video',
-    'Amazon Video':'https://www.amazon.co.jp/s?k='+q+'&i=instant-video',
+    'Amazon Prime Video':prime,
+    'Amazon Video':prime,
     'Netflix':'https://www.netflix.com/search?q='+q,
     'U-NEXT':'https://video.unext.jp/freeword?query='+q,
     'Disney Plus':'https://www.disneyplus.com/ja-jp/search?q='+q,
@@ -6602,7 +6653,7 @@ async function fillLbProv(tmdbId){
              捏造しないので題名検索で着地させる。 */
           const href=provDeepLink(pv.name, (LB&&LB.title)||'') || e.link;
           return href
-            ? '<a class="provlogo" href="'+escA(href)+'" target="_blank" rel="noopener" aria-label="'+escA(pv.name)+'で観る">'+inner+'</a>'
+            ? '<a class="provlogo" href="'+escA(href)+'"'+(href.indexOf('aiv://')===0?'':' target="_blank" rel="noopener"')+' aria-label="'+escA(pv.name)+'で観る">'+inner+'</a>'
             : '<div class="provlogo">'+inner+'</div>';
         }).join('')+'</div>'
       : '<div class="provnone">なし</div>')
@@ -7808,6 +7859,10 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.141', d:'2026年12月24日', notes:[
+    '壁の観た／観たいをカードと同じ並びにした。左が観た（目）、右が観たい（クリップ）で、アイコンも付けた。詳細もカードと同じ並びに戻した',
+    'アマプラのアイコンを押したらAmazonアプリではなくPrime Videoアプリの検索へ飛ぶようにした',
+    '配信先を実態に合わせた。HBOのドラマは日本ではHuluとPrime Video内のHBO Maxで観られるのに、データが古くてHuluだけになっていた分を補った。検索・壁のサブスクにHBO Maxも入れた'] },
   { v:'3.9.140', d:'2026年12月24日', notes:[
     '詳細の観たいと観たの位置を入れ替えた。左が観たい、右が観た',
     '観た／観たいが選ばれている時にアイコンと文字が赤い地に沈んで見えなかったのを直した。選ばれている時は生成りのアイコンと文字になる'] },
@@ -10243,7 +10298,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.140';
+const APP_VERSION='3.9.141';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
