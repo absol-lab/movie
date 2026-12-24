@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.84">
+<meta name="app-version" content="3.9.85">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -51,12 +51,16 @@ header{ position:fixed; top:0; left:0; right:0; z-index:30; background:var(--bg)
 h1{ font-size:1.06em; margin:0; letter-spacing:.14em; font-weight:700; }
 h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px; }
 #syncbar{ display:flex; align-items:center; gap:7px; margin-top:7px; background:none; border:none; color:var(--sub); font-size:.8em; padding:4px 0; cursor:pointer; text-align:left; width:100%; }
-#syncdot{ width:8px; height:8px; border-radius:50%; background:var(--red); flex:none; margin-left:3px; vertical-align:2px; cursor:pointer; }
+#syncdot{ width:8px; height:8px; border-radius:50%; background:var(--red); flex:none; margin:0; vertical-align:0; cursor:pointer; }
 @keyframes syncpulse{0%,100%{opacity:1}50%{opacity:.3}}
 #syncdot.pulsing{ animation:syncpulse 2.2s ease-in-out infinite; }
 #syncbar .err{ color:var(--red); }
 .hrow{ display:flex; align-items:center; gap:4px; }
-#savetime{ margin-left:auto; color:var(--sub); font-size:11px; white-space:nowrap; letter-spacing:.04em; }
+#savetime{ color:var(--sub); font-size:11px; white-space:nowrap; letter-spacing:.04em; flex:none; }
+/* v3.9.85 本人「popだけタイトルとか出てない。緑の丸とかバージョンの位置とか色々とバラバラだからdamplowのやつと統一して欲しい」: Damplow v7.519 header.top/.toprow の型（33RPM v3.390 共通ヘッダー仕様の実測値）。タイトル→丸→副題→保存時刻（Damplow件数の席）→余白→版→ベル→歯車。帯はPopcornの黄色を保つ。 */
+h1.appname{ font-size:16px; font-weight:700; letter-spacing:.04em; margin:0; white-space:nowrap; flex:none; line-height:1.2; }
+.appsub{ font-size:11px; font-weight:800; letter-spacing:.08em; color:var(--acc); white-space:nowrap; flex:none; overflow:hidden; text-overflow:ellipsis; }
+.topsp{ flex:1; min-width:0; }
 #bellbtn,#gearbtn{ position:relative; width:32px; height:28px; min-height:28px; padding:0; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx); }
 #bellbtn svg,#gearbtn svg{ width:20px; height:20px; }
 #bellbadge{ position:absolute; top:-5px; right:-5px; min-width:15px; height:15px; padding:0 3px; border-radius:999px; background:var(--red); color:#fff; font-size:9.5px; font-weight:800; line-height:1; display:none; align-items:center; justify-content:center; }
@@ -374,7 +378,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
    11.5pxの通常字で読める形に。ヘッダー自体は v3.9.58 で
    Arcanum型（fixed＋無地＋status-bar default、ぼかし無し）済みで、
    点検でも backdrop-filter はヘッダーに無いことを確認。 */
-#verBadge{ flex:none; margin-left:6px; font-size:11.5px; font-weight:700; letter-spacing:.02em; line-height:1.1; color:var(--tx); opacity:1; pointer-events:none; white-space:nowrap; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+#verBadge{ flex:none; margin:0; font-size:11px; font-weight:600; letter-spacing:.02em; line-height:1.1; color:var(--tx); opacity:1; pointer-events:none; white-space:nowrap; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
 /* v3.9.60 B案: トースト新設。33RPM/Arcanum同一型をソースから移植
    （下112px・ピル・z200・自動消滅2.6秒、Undo付き6秒）。色はPopcornの
    --tx/--bgに写像。 */
@@ -451,7 +455,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .fmband .fm svg{ width:19px; height:19px; display:block; }
 .fmband .fml{ font-size:10px; font-weight:700; line-height:1.2; white-space:nowrap; }
 .fmband .fm.on{ background:#D99A16; color:#190A05; } /* v3.9.8 本人「フィルマークスと同じ黄色使ったるよね。このアプリに合わせてほしい」: ONはPopcornのマスタード */
-.fmband .fm-rate{ cursor:default; color:#e8a020; }
+.fmband .fm-rate{ cursor:pointer; color:#e8a020; } /* v3.9.85 星も押せる（下シートで評価） */
 .fmband .fm-rate.dim{ color:var(--sub); }
 .grid.mini .fmband .fm svg{ width:16px; height:16px; } .grid.mini .fmband .fml{ font-size:9px; }
 .grid.micro .fmband .fm svg{ width:14px; height:14px; } .grid.micro .fmband .fml{ font-size:8.5px; }
@@ -876,25 +880,60 @@ body.win95[data-wtheme="5"]{ --bg:#5E718C; --panel:#ECE0CC; --panel2:#D8CBB9; --
 html:has(body.win95[data-wtheme="5"]){ background:#5E718C; }
 body.win95[data-wtheme="6"]{ --bg:#190A05; --panel:#ECE0CC; --panel2:#2B1A10; --line:#4A3421; --line2:#4A3421; --tx:#FFFADB; --sub:#C9B294; --acc:#B38A00; --wface:#3A2818; --wface2:#2B1A10; --whi:#FFFADB; --wlight:#BA9566; --wshadow:#190A05; --wdark:#190A05; --wsunken:#FFFADB; --wfacetx:#190A05; --wfacesub:#6B5B49; --wbtntx:#FFFADB; --wsunkentx:#190A05; --wtitle:#081531; --wtitletx:#FFFADB; --wsel:#631319; --wseltx:#FFFADB; --wchip:#B38A00; --wchiptx:#190A05; --wplay:#631319; --wplaytx:#FFFADB; --wnav:#B38A00; --wnavtx:#190A05; --wnavface:#3A2818; --wnavfacetx:#FFFADB; --wbadge:#631319; --wbadgetx:#FFFADB; }
 html:has(body.win95[data-wtheme="6"]){ background:#190A05; }
-/* ヘッダー: マスタード黄（全配色共通、33RPM v3.317） */
+/* ヘッダー統一 v3.9.85（本人2026-12-24 10:58）: Damplow v7.519 の型。
+   実測値（33RPM v3.390 共通ヘッダー仕様、Damplowソース393px描画）:
+   帯33px（境界1px込み）、行 padding safe+2/2/左右7・gap4、
+   ロゴ16px太字 ls.04、副題11px 800 ls.08 #6b4e00、版11px 600 #444、
+   ボタン32x28 gap4 アイコン20px、ベベル白/黒＋内側 #dfdfdf/#808080。
+   帯だけはDamplow銀灰でなくPopcornの黄色 #D99A16（全配色共通）。 */
+:root{ --dh-ink:#000; --dh-sub:#6b4e00; --dh-ver:#444; --dh-face:#c0c0c0;
+  --dh-hi:#fff; --dh-light:#dfdfdf; --dh-shadow:#808080; --dh-dark:#000;
+  --dh-badge:#a52f25;
+  --dh-font:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
 body.win95 header{
-  background:#D99A16; color:#190A05; backdrop-filter:none; -webkit-backdrop-filter:none;
-  border-bottom:1px solid var(--wdark);
-  box-shadow:inset 0 1px 0 var(--whi), inset 0 -1px 0 var(--wshadow);
+  background:#D99A16; color:var(--dh-ink); backdrop-filter:none; -webkit-backdrop-filter:none;
+  border-bottom:1px solid var(--dh-dark);
+  box-shadow:inset 0 -1px 0 var(--dh-shadow), inset 0 1px 0 var(--dh-hi);
+  filter:none; transform:none; opacity:1; text-shadow:none;
+  -webkit-font-smoothing:antialiased; text-rendering:auto;
 }
-body.win95 h1 .en{ color:#631319; }
-body.win95 #savetime{ color:#190A05; }
-body.win95 #verBadge{ color:#190A05; opacity:1; } /* 版表示はドット字にしない（読みやすさ優先 v3.9.79） */
+body.win95 header *{ -webkit-font-smoothing:antialiased; text-rendering:auto; text-shadow:none; }
+body.win95 .hrow{ display:flex; align-items:center; gap:4px; }
+body.win95 h1.appname{
+  font-family:var(--wfont); font-size:16px; font-weight:700; letter-spacing:.04em;
+  color:var(--dh-ink); margin:0; white-space:nowrap; flex:none; line-height:1.2;
+}
+body.win95 .appsub{
+  font-family:var(--dh-font); font-size:11px; font-weight:800; letter-spacing:.08em;
+  color:var(--dh-sub); white-space:nowrap; flex:none; overflow:hidden; text-overflow:ellipsis;
+}
+body.win95 #syncdot{ width:8px; height:8px; margin:0; vertical-align:0; flex:none; }
+body.win95 #savetime{ font-family:var(--dh-font); font-size:11px; font-weight:500; color:#555; flex:none; }
+body.win95 .topsp{ flex:1; min-width:0; }
+body.win95 #verBadge{
+  font-family:var(--dh-font); font-size:11px; font-weight:600; letter-spacing:.02em;
+  color:var(--dh-ver); opacity:1; flex:none; margin:0; white-space:nowrap;
+} /* 版表示はドット字にしない（読みやすさ優先 v3.9.79） */
 body.win95 #bellbtn, body.win95 #gearbtn{
-  background:var(--panel); color:var(--wfacetx); border-radius:0;
-  border:1px solid; border-color:var(--whi) var(--wdark) var(--wdark) var(--whi);
-  box-shadow:inset 1px 1px 0 var(--wlight), inset -1px -1px 0 var(--wshadow);
+  position:relative; display:inline-flex; align-items:center; justify-content:center;
+  width:32px; height:28px; min-height:28px; padding:0; flex:none;
+  background:var(--dh-face); color:var(--dh-ink); border-radius:0;
+  border:1px solid; border-color:var(--dh-hi) var(--dh-dark) var(--dh-dark) var(--dh-hi);
+  box-shadow:inset 1px 1px 0 var(--dh-light), inset -1px -1px 0 var(--dh-shadow);
+  -webkit-touch-callout:none; user-select:none;
 }
+body.win95 #bellbtn svg, body.win95 #gearbtn svg{ width:20px; height:20px; }
 body.win95 #bellbtn:active, body.win95 #gearbtn:active{
-  border-color:var(--wdark) var(--whi) var(--whi) var(--wdark);
-  box-shadow:inset 1px 1px 0 var(--wshadow), inset -1px -1px 0 var(--wlight);
+  border-color:var(--dh-dark) var(--dh-hi) var(--dh-hi) var(--dh-dark);
+  box-shadow:inset 1px 1px 0 var(--dh-shadow);
 }
-body.win95 #bellbadge{ border-radius:0; background:var(--wbadge); color:var(--wbadgetx); }
+body.win95 #bellbadge{
+  position:absolute; top:-4px; right:-4px; min-width:15px; height:15px;
+  padding:0 3px; box-sizing:border-box; border-radius:0;
+  background:var(--dh-badge); color:#fff; font-family:var(--dh-font);
+  font-size:9.5px; font-weight:700; line-height:15px;
+}
+@media (max-width:360px){ body.win95 .appsub{ display:none; } }
 /* 下部タブ: Damplow形タスクバー（両端・最下部に密着、33RPM v3.322） */
 body.win95 #nav{
   left:0; right:0; transform:none; margin:0; width:100%; max-width:none;
@@ -1166,9 +1205,8 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
   <!-- ======= header (Musilabo top bar) ======= -->
   <header>
     <div class="hrow">
-      <span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span>
-      <span id="verBadge"></span>
-      <span id="savetime"></span>
+      <h1 class="appname">Popcorn</h1><span id="syncdot" onclick="onSyncBarTap()" title="同期状態：緑＝同期済み／赤＝未同期・エラー／明滅＝同期中"></span><span class="appsub">MOVIE ATLAS</span><span id="savetime"></span>
+      <span class="topsp"></span><span id="verBadge"></span>
       <button id="bellbtn" onclick="openHist()" aria-label="更新履歴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.2 2.6a.6.6 0 01-.55.9H5.35a.6.6 0 01-.55-.9L6 16z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg><span id="bellbadge"></span></button>
       <button id="gearbtn" onclick="showView('set')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
@@ -2425,7 +2463,7 @@ function movieBandHTML(m){
   return '<div class="fmband">'
     +'<button type="button" class="fm'+(watched?' on':'')+'" aria-label="観た" aria-pressed="'+watched+'" onclick="bandToggle(event,\'watched\',\''+id+'\')">'+FM_EYE+'</button>'
     +'<button type="button" class="fm'+(want?' on':'')+'" aria-label="観たい" aria-pressed="'+want+'" onclick="bandToggle(event,\'want\',\''+id+'\')">'+FM_CLIP+'</button>'
-    +'<span class="fm fm-rate'+(own!=null?'':' dim')+'" aria-label="評価">'+FM_STAR+'<span class="fml">'+rate+'</span></span>'
+    +'<button type="button" class="fm fm-rate'+(own!=null?'':' dim')+'" aria-label="星を付ける" onclick="bandRate(event,\''+id+'\')">'+FM_STAR+'<span class="fml">'+rate+'</span></button>'
     +'</div>';
 }
 /* v3.9.28 本人「似ている作品のカードの観た等のボタンの反応が悪い。
@@ -2451,7 +2489,7 @@ function scheduleRenderAll(){
 function bandPaint(ev, kind, on){
   const btn=ev&&ev.currentTarget; if(!btn) return;
   const band=btn.closest?btn.closest('.fmband'):null; if(!band) return;
-  band.querySelectorAll('button.fm').forEach(b=>{
+  band.querySelectorAll('button.fm:not(.fm-rate)').forEach(b=>{ /* 星ボタンは観た/観たいの塗り対象外 v3.9.85 */
     const k=b.getAttribute('aria-label')==='観た'?'watched':'want';
     const isOn=on&&k===kind;
     b.classList.toggle('on', isOn);
@@ -2482,6 +2520,23 @@ function bandToggle(ev, kind, id){
    観たになった瞬間に下シート（recpickの型）で星評価。入口はカード帯・
    詳細・予告・壁で共通。観たを外す時・観たいでは出さない。星は詳細と
    同じ1〜5タップ（同じ星をもう一度で消える、半分は表示だけ）。 */
+/* v3.9.85 本人「この状態で星おしたら星つけれるようにしてほしい」
+   （記録タブのカード一覧）: 帯の星を押したら詳細を開かず、その場で
+   星評価の下シート（openRateSheet）を出す。登録済みは状態を変えずに
+   評価だけ付け替え、未登録は観たとして登録してからシートを出す。 */
+function bandRate(ev, id){
+  if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+  const m=BANDREG[id]; if(!m) return;
+  const lib=bandLibOf(m);
+  if(lib){ openRateSheet(lib); return; }
+  if(m.catalogKey) addCatalogFilm(m.catalogKey, 'watched', null, true);
+  else if(m.tmdbId){
+    addTmdbFilmById({ tmdbId:m.tmdbId, title:m.title||'', titleOrig:m.titleOrig||'',
+      year:m.year||null, poster:m.poster||null, director:m.director||'', runtime:m.runtime||null,
+      mediaType:m.mediaType||'movie' }, 'watched', null, true);
+  } else return;
+  const f=bandLibOf(m); if(f) openRateSheet(f);
+}
 let RATE=null;
 function openRateSheet(film){
   if(!film) return;
@@ -6462,6 +6517,10 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.85', d:'2026年12月24日', notes:[
+    'ヘッダーをDamplowと統一した。PopcornのタイトルとMOVIE ATLASの副題を出し、緑の丸はタイトルのすぐ後ろ、バージョンは右側のボタンの左に置いた。ボタンの大きさと間隔もDamplowに合わせた。帯の黄色はPopcornの色のまま',
+    '記録タブのカード一覧で、帯の星を押したらその場で星評価の下シートが出るようにした。詳細を開かなくても星を付け替えられる',
+  ]},
   { v:'3.9.84', d:'2026年12月24日', notes:[
     'ステータスバーの透明化をオフにした（default）。実はv3.9.58から既にオフの形だったので、ホーム画面のショートカットを削除して再追加すると反映される。再追加後は上の安全領域が0になるが、ヘッダーや各画面の位置が崩れないことを確認済み。注意: 再追加すると端末内の設定が消えることがある（同期シークレットは入れ直し、TMDbトークンは自動で戻る）',
   ]},
@@ -8286,7 +8345,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.84';
+const APP_VERSION='3.9.85';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
