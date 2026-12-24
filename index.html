@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.136">
+<meta name="app-version" content="3.9.137">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -101,6 +101,7 @@ main{ padding:12px 14px 0; width:100%; max-width:640px; margin:0 auto; position:
 .btn.on{ background:var(--acc); color:#1c1508; border-color:var(--acc); font-weight:700; }
 .btn.danger{ color:var(--red); border-color:var(--red); }
 .btnrow{ display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
+a.btn{ text-decoration:none; } /* v3.9.137 映画館検索もPopcornのボタン形式 */
 textarea,input.textin,select.textin{ width:100%; background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:11px 12px; font-size:max(16px,.92em); }
 textarea{ min-height:56px; resize:vertical; }
 .selin{ background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:9px 10px; font-size:max(16px,.92em); }
@@ -7677,6 +7678,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.137', d:'2026年12月24日', notes:[
+    '映画館検索の見た目をPopcornの形式に合わせた'] },
   { v:'3.9.136', d:'2026年12月24日', notes:[
     '劇場でやっている映画は、詳細に「劇場」欄と映画館検索を付けた。どこで観られるか、上映劇場と上映時間をそのまま探せる。公開予定の映画にも出る',
     '電卓の背景をアプリの赤にした。キーのクリック音と、間違えた時のhuh?の猫も付いている'] },
@@ -10106,7 +10109,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.136';
+const APP_VERSION='3.9.137';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
