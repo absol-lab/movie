@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.112">
+<meta name="app-version" content="3.9.113">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2567,6 +2567,7 @@ function openPersonWorkDetail(i){
   if(!personDetail) return;
   const m=personDetail.works[i]; if(!m) return;
   openFilmDetail({ kind:'personwork', idx:i, tmdbId:m.id, title:m.title||m.original_title||'',
+    mediaType:m._media||'movie',
     titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
@@ -2617,7 +2618,7 @@ function modeIcon(m){
    リストの絵柄も33RPM ART_LIST_GLYPH そのまま（3行、点＋棒、同じ24の箱）。 */
 const REC_LIST_GLYPH='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
   +[5,11,17].map(y=>'<rect x="3" y="'+y+'" width="3.4" height="3.4" rx="1.7"/><rect x="8.6" y="'+(y+0.4)+'" width="12.4" height="2.6" rx="1"/>').join('')+'</svg>';
-function modeBarHTML(withList,withMedia){
+function modeBarHTML(withList,withMedia,mediaCtx){
   const listOn = !!withList && typeof UI!=='undefined' && UI.recLayout==='list';
   let h='<div class="moderow"><div class="modebar" role="group" aria-label="表示の大きさ">'
     + MODES.map(m=>'<button type="button" data-cmode="'+m+'" class="'+(!listOn&&cardMode()===m?'on':'')+'" aria-label="'+MODE_LABELS[m]+'" onclick="setCardMode(\''+m+'\')">'+modeIcon(m)+'</button>').join('');
@@ -2629,10 +2630,13 @@ function modeBarHTML(withList,withMedia){
      右下は順番変えるやつだけになるはず」: 記録画面だけ、サイズ列の
      右端に映画・ドラマ・アニメの3ボタン。選んだものをもう一度押すと
      すべてに戻る */
-  if(withMedia)
+  if(withMedia){
+    const cur = mediaCtx==='person' ? personMedia : UI.recMedia;
+    const fn = mediaCtx==='person' ? 'togglePersonMedia' : 'toggleRecMedia';
     h+='<div class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ">'
-      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" data-recmedia="'+p[0]+'" class="'+(UI.recMedia===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="toggleRecMedia(\''+p[0]+'\')">'+p[1]+'</button>').join('')
+      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" data-recmedia="'+p[0]+'" class="'+(cur===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="'+fn+'(\''+p[0]+'\')">'+p[1]+'</button>').join('')
       +'</div>';
+  }
   return h+'</div>';
 }
 function toggleRecMedia(k){ setRecMedia(UI.recMedia===k?'all':k); }
@@ -5410,7 +5414,7 @@ function tmdbRowHTML(m, i){
   const already=!!filmByTmdbId(m.id);
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openTmdbDetail('+i+')',
-    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'', mediaType:m._media||'movie',
       year:year?parseInt(year,10):null,
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
@@ -6547,7 +6551,7 @@ function personCardHTML(kind, p){
    判定は端末に覚えて再取得しない。 */
 const LS_EXTRAKW='movie.extrakw.v1';
 async function hideKeywordExtras(kind, personId, works){
-  const cands=works.filter(m=>(m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200);
+  const cands=works.filter(m=>m._media==='movie' && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200);
   if(!cands.length) return;
   let cache={};
   try{ cache=JSON.parse(storeGet(LS_EXTRAKW)||'{}')||{}; }catch(e){}
@@ -6579,8 +6583,16 @@ function personWorksFromCredits(kind, j){
   const byId={}; const out=[];
   const add=(m,role)=>{
     if(!m || !m.id) return;
-    if(!byId[m.id]){ byId[m.id]=Object.assign({}, m, { _personRoles:[] }); out.push(byId[m.id]); }
-    if(byId[m.id]._personRoles.indexOf(role)<0) byId[m.id]._personRoles.push(role);
+    const key=(m.media_type||'movie')+':'+m.id;
+    if(!byId[key]){
+      const isAnime=(m.genre_ids||[]).indexOf(16)>=0;
+      byId[key]=Object.assign({}, m, { _personRoles:[],
+        title:m.title||m.name||'', original_title:m.original_title||m.original_name||'',
+        release_date:m.release_date||m.first_air_date||'',
+        _media: isAnime ? 'anime' : ((m.media_type==='tv') ? 'tv' : 'movie') });
+      out.push(byId[key]);
+    }
+    if(byId[key]._personRoles.indexOf(role)<0) byId[key]._personRoles.push(role);
   };
   (j.cast||[]).forEach(m=>add(m,'cast'));
   (j.crew||[]).forEach(m=>{
@@ -6601,18 +6613,18 @@ async function openPersonDetail(kind, id, name, profile, fromList){
      v3.9.70 本人「新しい順がデフォで頼む」: 既定は降順（新しい順）。
      並び替え設定は端末に保存していない（メモリ内のみ）ため、
      旧設定が残る端末はなく、全端末で新しい順が既定になる。 */
-  personWorksSort='date'; personWorksDir='desc';
+  personWorksSort='date'; personWorksDir='desc'; personMedia='all';
   personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true };
   renderPersonBody(kind);
   try{ window.scrollTo(0,0); }catch(e){}
   try{
-    const j=await tmdbFetch('/person/'+id+'/movie_credits?language=ja-JP');
+    const j=await tmdbFetch('/person/'+id+'/combined_credits?language=ja-JP'); /* v3.9.113 映画・ドラマ・アニメ全部 */
     const raw = personWorksFromCredits(kind, j); /* v3.9.110 出演・監督・脚本・原作 */
     const seen={};
     /* v3.9.41 本人「監督作品こういうのさ公開日順にして」:
        人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
     const baseTitles=raw.filter(m=>m && (m.genre_ids||[]).indexOf(99)<0).map(m=>m.original_title||m.title);
-    const works=raw.filter(m=>m && m.id && !isExtraWork(m, baseTitles) && !seen[m.id] && (seen[m.id]=1)) /* v3.9.89/100 特典・メイキングは一覧に出さない */
+    const works=raw.filter(m=>m && m.id && (m._media!=='movie' || !isExtraWork(m, baseTitles)) && !seen[m._media+':'+m.id] && (seen[m._media+':'+m.id]=1)) /* v3.9.89/100 特典・メイキングは一覧に出さない */
       .sort((a,b)=>{
         const da=String(a.release_date||''), db=String(b.release_date||'');
         if(!da && !db) return (b.popularity||0)-(a.popularity||0);
@@ -6642,9 +6654,14 @@ function personWorkCardHTML(m, i){
   const registered=!!filmByTmdbId(m.id);
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openPersonWorkDetail('+i+')',
-    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'', mediaType:m._media||'movie',
       year:year?parseInt(year,10):null,
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
+}
+let personMedia='all'; /* v3.9.113 本人「キャストのところにも映画とかドラマとかアニメとかのボタンつけて」 */
+function togglePersonMedia(k){
+  personMedia = personMedia===k ? 'all' : k;
+  if(personDetail) renderPersonBody(personDetail.kind);
 }
 let personWorksSort='date'; /* v3.9.41 公開日順／評価高い順の切替 */
 let personWorksDir='desc'; /* v3.9.45 Arcanum時計ボタン: asc=▲昇順 desc=▼降順（v3.9.70 既定は新しい順=desc） */
@@ -6714,7 +6731,11 @@ function personDetailHTML(kind){
     const curSort=(PERSON_WORKS_SORTS.find(x=>x[0]===personWorksSort)||PERSON_WORKS_SORTS[0])[1];
     h+='<div class="searchkinds"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
       /* v3.9.45 Arcanumの時計ボタン移植（グリフ・▲▼・aria-label同一） */
-      +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button></div>';
+      +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button>'
+      /* v3.9.113 本人「並び替えってとこの列の一番右に」: 映画・ドラマ・アニメは並び替え列の右端 */
+      +'<span style="flex:1"></span><span class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ">'
+      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+'</button>').join('')
+      +'</span></div>';
     if(personSortOpen){
       const sel=personWheelSel||personWorksSort;
       h+='<div class="recpickwrap" onclick="if(event.target===this)closePersonSort()"><div class="recpick"><div class="rpgrab"></div>'
@@ -6724,7 +6745,7 @@ function personDetailHTML(kind){
         +'</div></div></div></div>';
     }
     /* v3.9.110 役割ごとに欄分け。複数に当たる作品は各欄に出る */
-    const sorted=personWorksSorted();
+    const sorted=personWorksSorted().filter(x=>personMedia==='all' || x.m._media===personMedia);
     [['cast','出演作'],['director','監督作'],['writer','脚本'],['source','原作']].forEach(sec=>{
       const works=sorted.filter(x=>x.m._personRoles && x.m._personRoles.indexOf(sec[0])>=0);
       if(!works.length) return;
@@ -6926,7 +6947,7 @@ function castWorkCardHTML(m, i){
   const year=m.release_date ? m.release_date.slice(0,4) : null;
   return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
     onclick:'openCastWorkDetail('+i+')',
-    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'',
+    movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'', mediaType:m._media||'movie',
       year:year?parseInt(year,10):null,
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average } });
 }
@@ -7067,6 +7088,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.113', d:'2026年12月24日', notes:[
+    'キャストのページにも映画・ドラマ・アニメのボタンを付けた。並び替えの列の右端で、ドラマやアニメの出演作も出るようになった'] },
   { v:'3.9.112', d:'2026年12月24日', notes:[
     'アプリの色をツインピークスのイメージにした。赤いカーテンの帯、生成りの地、黒と松の緑。右上のベルと歯車も灰色をやめてアプリの色にした'] },
   { v:'3.9.111', d:'2026年12月24日', notes:[
@@ -9034,7 +9057,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.112';
+const APP_VERSION='3.9.113';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
