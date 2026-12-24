@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.146">
+<meta name="app-version" content="3.9.147">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3316,7 +3316,9 @@ function isFan(f){ const k=fanKeyOf(f); return (DB.fans||[]).some(x=>fanKeyOf(x)
 function fanBtnHTML(f){
   const id='f'+(++fanSeq); FANREG[id]=f;
   const on=isFan(f);
-  return '<button type="button" class="fanbtn'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleFan(\''+id+'\')">'+FM_FAN+'<span>Fan!</span></button>';
+  /* v3.9.147 本人「どっちの状態がfanに追加されてるのか分かりにくいから
+     されてない時は＋マークもつけといて」 */
+  return '<button type="button" class="fanbtn'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="toggleFan(\''+id+'\')">'+FM_FAN+'<span>'+(on?'Fan!':'＋ Fan!')+'</span></button>';
 }
 function toggleFan(id){
   const f=FANREG[id]; if(!f) return;
@@ -7970,6 +7972,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.147', d:'2026年12月25日', notes:[
+    'Fanボタンは、追加されていない時は「＋ Fan!」と出すようにした'] },
   { v:'3.9.146', d:'2026年12月25日', notes:[
     '「時刻を押すと、その回の座席が見れるよ」みたいな説明を全部外した',
     '映画館検索ボタンを角丸く、小さくした'] },
@@ -10414,7 +10418,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.146';
+const APP_VERSION='3.9.147';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
