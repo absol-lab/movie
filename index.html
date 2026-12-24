@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.142">
+<meta name="app-version" content="3.9.143">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -726,6 +726,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
 .searchkinds{ display:flex; gap:5px; margin:6px 0 2px; overflow-x:auto; scrollbar-width:none; } /* v3.9.36 本人「映画とかのボタンデカくね？」: 切替36pxでもまだ大きいので全体の寸法感（履歴帯12.5px・ヘッダー28px）に合わせて30px級へ */
 .searchkinds::-webkit-scrollbar{ display:none; }
+.searchkinds .modebar{ flex:none; } .searchkinds .modebar button{ padding:5px 9px; white-space:nowrap; letter-spacing:0; }
 .searchkinds .tagchip{ flex:none; white-space:nowrap; min-height:30px; padding:3px 10px; font-size:12px; line-height:1.3; letter-spacing:.06em; justify-content:center; }
 /* v3.9.37 本人「検索にジャンル・年・国などの絞り込みがない」: 種類ボタンと同寸法の絞り込み行 */
 .searchfilters{ display:flex; gap:5px; margin:5px 0 2px; overflow-x:auto; scrollbar-width:none; }
@@ -2257,6 +2258,30 @@ function isExtraWork(m, baseTitles){
     return true;
   return false;
 }
+/* v3.9.143 本人「こういうドキュメンタリーとかメイキングはカードの
+   関連に入れてって言ったはず」「もしそこちゃんとできないなら
+   アニメの隣にドキュメンタリーとかのタブ作って」:
+   人物ページで、ドキュメンタリー／メイキング／トーク／ニュース／
+   リアリティ／本人出演は出演作・監督作等の本編欄に混ぜず、
+   「関連（ドキュメンタリー・メイキング）」へ分ける。アニメの隣の
+   「ドキュメンタリー」タブでも同じ分だけを見られる。
+   監督・脚本・原作として作ったドキュメンタリーは本編欄に残す
+   （作った側の作品まで関連へ落とさない）。メイキング・特典は
+   役割によらず関連。アニメの本人役ゲスト声優はアニメ欄に残す。 */
+function isPersonDocWork(m, baseTitles){
+  if(!m) return false;
+  if(isExtraWork(m, baseTitles)) return true;
+  const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
+  const roles=m._personRoles||[];
+  const creator=roles.some(r=>r==='director'||r==='writer'||r==='source');
+  if(creator) return false;
+  if(gids.indexOf(99)>=0) return true; /* ドキュメンタリー */
+  if(gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return true; /* ニュース／リアリティ／トーク */
+  const chars=(m._characters||[]).join(' ');
+  if(gids.indexOf(16)<0 && /\b(self|himself|herself|themselves|guest|host|narrator)\b/i.test(chars)) return true;
+  return false;
+}
+
 let EXTRAITEMS=[];
 function openExtraDetail(i){
   const m=EXTRAITEMS[i]; if(!m) return;
@@ -7114,8 +7139,8 @@ function personCardHTML(kind, p){
 /* v3.9.105 本人「こういうのはまとめてね」: 出演作一覧に残る
    ドキュメンタリーのうち票が少ないものはキーワードを見て、
    舞台裏系（behind the scenes 等）が付いていれば特典として外す。
-   本物のドキュメンタリー（票が多い／キーワード無し）は残す。
-   判定は端末に覚えて再取得しない。 */
+   v3.9.143: 外して消すのではなく関連（ドキュメンタリー・
+   メイキング）へ移す。判定は端末に覚えて再取得しない。 */
 const LS_EXTRAKW='movie.extrakw.v1';
 async function hideKeywordExtras(kind, personId, works){
   const cands=works.filter(m=>m._media==='movie' && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200);
@@ -7136,7 +7161,7 @@ async function hideKeywordExtras(kind, personId, works){
     if(verdict===1) changed=true;
   }));
   if(changed && personDetail && personDetail.id===personId && personDetail.kind===kind){
-    personDetail.works=personDetail.works.filter(m=>cache[m.id]!==1);
+    personDetail.works.forEach(m=>{ if(cache[m.id]===1) m._docRelated=true; });
     renderPersonBody(kind);
   }
 }
@@ -7153,13 +7178,15 @@ function personWorksFromCredits(kind, j){
     const key=(m.media_type||'movie')+':'+m.id;
     if(!byId[key]){
       const isAnime=(m.genre_ids||[]).indexOf(16)>=0;
-      byId[key]=Object.assign({}, m, { _personRoles:[],
+      byId[key]=Object.assign({}, m, { _personRoles:[], _characters:[], _jobs:[],
         title:m.title||m.name||'', original_title:m.original_title||m.original_name||'',
         release_date:m.release_date||m.first_air_date||'',
         _media: isAnime ? 'anime' : ((m.media_type==='tv') ? 'tv' : 'movie') });
       out.push(byId[key]);
     }
     if(byId[key]._personRoles.indexOf(role)<0) byId[key]._personRoles.push(role);
+    if(m.character && byId[key]._characters.indexOf(m.character)<0) byId[key]._characters.push(m.character);
+    if(m.job && byId[key]._jobs.indexOf(m.job)<0) byId[key]._jobs.push(m.job);
   };
   (j.cast||[]).forEach(m=>add(m,'cast'));
   (j.crew||[]).forEach(m=>{
@@ -7191,7 +7218,9 @@ async function openPersonDetail(kind, id, name, profile, fromList){
     /* v3.9.41 本人「監督作品こういうのさ公開日順にして」:
        人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
     const baseTitles=raw.filter(m=>m && (m.genre_ids||[]).indexOf(99)<0).map(m=>m.original_title||m.title);
-    const works=raw.filter(m=>m && m.id && (m._media!=='movie' || !isExtraWork(m, baseTitles)) && !seen[m._media+':'+m.id] && (seen[m._media+':'+m.id]=1)) /* v3.9.89/100 特典・メイキングは一覧に出さない */
+    /* v3.9.143 ドキュメンタリー・メイキングは消さず関連へ分ける */
+    raw.forEach(m=>{ if(m) m._docRelated=isPersonDocWork(m, baseTitles); });
+    const works=raw.filter(m=>m && m.id && !seen[m._media+':'+m.id] && (seen[m._media+':'+m.id]=1))
       .sort((a,b)=>{
         const da=String(a.release_date||''), db=String(b.release_date||'');
         if(!da && !db) return (b.popularity||0)-(a.popularity||0);
@@ -7301,7 +7330,7 @@ function personDetailHTML(kind){
       +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button>'
       /* v3.9.113 本人「並び替えってとこの列の一番右に」: 映画・ドラマ・アニメは並び替え列の右端 */
       +'<span style="flex:1"></span><span class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ">'
-      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+'</button>').join('')
+      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ'],['doc','ドキュメンタリー']].map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+'</button>').join('')
       +'</span></div>';
     if(personSortOpen){
       const sel=personWheelSel||personWorksSort;
@@ -7311,14 +7340,23 @@ function personDetailHTML(kind){
         +PERSON_WORKS_SORTS.map(x=>'<div class="rpwitem'+(sel===x[0]?' on':'')+'" data-k="'+x[0]+'" onclick="tapPersonWheel(\''+x[0]+'\')">'+x[1]+'</div>').join('')
         +'</div></div></div></div>';
     }
-    /* v3.9.110 役割ごとに欄分け。複数に当たる作品は各欄に出る */
-    const sorted=personWorksSorted().filter(x=>personMedia==='all' || x.m._media===personMedia);
-    [['cast','出演作'],['director','監督作'],['writer','脚本'],['source','原作']].forEach(sec=>{
-      const works=sorted.filter(x=>x.m._personRoles && x.m._personRoles.indexOf(sec[0])>=0);
-      if(!works.length) return;
-      h+='<div class="secttl">'+sec[1]+' <span style="color:var(--sub);font-size:.78em">— '+works.length+'本</span></div>';
-      h+=gridHTML(works.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
-    });
+    /* v3.9.110 役割ごとに欄分け。複数に当たる作品は各欄に出る
+       v3.9.143 ドキュメンタリー・メイキング・トーク・本人出演は
+       本編欄に混ぜず関連へ。アニメの隣のドキュメンタリータブで
+       その分だけ、通常表示では一番下の関連欄で見られる */
+    const allSorted=personWorksSorted();
+    const docWorks=allSorted.filter(x=>x.m._docRelated);
+    if(personMedia!=='doc'){
+      /* v3.9.143 本人「出演作と原作とか監督とか脚本とか全部統一して
+         って言ったのにまだ別れてる」: 役割で欄を分けず1つの一覧に
+         統一する（同じ作品が複数欄に重複して出る形も無くなる） */
+      const sorted=allSorted.filter(x=>!x.m._docRelated && (personMedia==='all' || x.m._media===personMedia));
+      if(sorted.length) h+=gridHTML(sorted.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
+    }
+    if(docWorks.length && (personMedia==='all' || personMedia==='doc')){
+      h+='<div class="secttl">関連（ドキュメンタリー・メイキング） <span style="color:var(--sub);font-size:.78em">— '+docWorks.length+'本</span></div>';
+      h+=gridHTML(docWorks.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
+    }
   }
   /* v3.9.103: 空の箱は出さない */
   return h;
@@ -7912,6 +7950,10 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.143', d:'2026年12月25日', notes:[
+    '人物ページでドキュメンタリーやメイキング、トーク番組、本人が出ているだけの作品が出演作に混ざっていたのを、「関連（ドキュメンタリー・メイキング）」へ分けた',
+    '映画・ドラマ・アニメの並びに「ドキュメンタリー」タブを付けた。押すと関連の分だけが見られる。監督・脚本・原作として作ったドキュメンタリーは今まで通り本編に出る',
+    '人物ページで出演作・監督作・脚本・原作と分かれていた欄を、全部1つの一覧に統一した'] },
   { v:'3.9.142', d:'2026年12月25日', notes:[
     '配信先を実態に合わせた。Prime Videoチャンネルなどの別料金チャンネルは「見放題」から分けて「チャンネル」として出すようにした',
     '『灼熱の魂』はアマプラ見放題ではなくシネフィルWOWOWチャンネルのみだったため、アマプラのアイコンとアマプラ絞り込みから外した'] },
@@ -10358,7 +10400,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.142';
+const APP_VERSION='3.9.143';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
