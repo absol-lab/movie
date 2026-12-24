@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.137">
+<meta name="app-version" content="3.9.138">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -101,7 +101,41 @@ main{ padding:12px 14px 0; width:100%; max-width:640px; margin:0 auto; position:
 .btn.on{ background:var(--acc); color:#1c1508; border-color:var(--acc); font-weight:700; }
 .btn.danger{ color:var(--red); border-color:var(--red); }
 .btnrow{ display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
-a.btn{ text-decoration:none; } /* v3.9.137 映画館検索もPopcornのボタン形式 */
+a.btn{ text-decoration:none; }
+/* v3.9.138 映画館検索（アプリ内完結）: 地域一覧／現在地／お気に入り＋日付＋上映時刻。
+   形はPopcornの既存形式（ovpanel右スライド・ピル・ベベル）に合わせる */
+#cinemapanel{ z-index:130; }
+.cineseg{ display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; margin:4px 0 14px; }
+.cineseg button{ flex:1; min-height:44px; border:none; background:var(--panel); color:var(--tx); font:inherit; font-size:14px; font-weight:700; cursor:pointer; padding:6px 2px; }
+.cineseg button+button{ border-left:1px solid var(--line); }
+.cineseg button.on{ background:var(--acc); color:#1c1508; }
+.cineprefrow{ display:flex; align-items:center; gap:8px; margin:0 0 14px; }
+.cineprefrow select{ flex:1; }
+.cinesect{ font-size:19px; font-weight:800; margin:18px 0 10px; }
+.cinegrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+.cinegrid .btn{ width:100%; min-height:48px; font-size:15px; }
+.cinedates{ display:flex; gap:2px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:8px 0; margin:0 0 6px; overflow-x:auto; scrollbar-width:none; }
+.cinedates button{ flex:1 0 44px; border:none; background:none; color:var(--tx); font:inherit; cursor:pointer; padding:6px 0; border-radius:999px; line-height:1.25; }
+.cinedates button b{ display:block; font-size:17px; }
+.cinedates button span{ font-size:13px; }
+.cinedates button.sat{ color:#3a6fd8; } .cinedates button.sun{ color:#c0392b; }
+.cinedates button.on{ background:var(--acc); color:#1c1508; }
+.cinearea{ font-size:20px; font-weight:800; margin:20px 0 4px; }
+.cinetheater{ border-top:1px solid var(--line); padding:12px 0 14px; }
+.cinetheater .ctname{ display:flex; align-items:center; gap:9px; font-size:17px; font-weight:700; }
+.cinetheater .ctcheck{ margin-left:auto; flex:none; }
+.cinetimes{ display:flex; flex-wrap:wrap; gap:9px; margin-top:10px; }
+.cinetime{ border:1px solid var(--line); border-radius:999px; padding:8px 16px; min-height:44px; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; font-size:16px; line-height:1.2; background:var(--panel); }
+.cinetime small{ font-size:11px; color:var(--sub); }
+.cinetime.past{ opacity:.45; }
+.cinefmt{ font-size:12px; color:var(--sub); margin-top:10px; font-weight:700; }
+.cineempty{ color:var(--sub); line-height:1.7; padding:18px 2px; }
+.cineprefbtn{ position:fixed; right:16px; bottom:calc(22px + env(safe-area-inset-bottom,0px)); z-index:135; border:none; border-radius:999px; background:var(--acc); color:#1c1508; font:inherit; font-size:16px; font-weight:800; padding:13px 22px; min-height:52px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); }
+.cineprefsheet{ position:fixed; inset:0; z-index:140; background:rgba(10,6,2,.48); display:flex; align-items:flex-end; }
+.cineprefcard{ width:100%; max-height:78dvh; overflow-y:auto; background:var(--panel); color:var(--tx); border-radius:16px 16px 0 0; padding:14px 14px calc(18px + env(safe-area-inset-bottom,0px)); }
+.cineprefcard h3{ margin:2px 0 10px; font-size:16px; }
+.cineprefgrid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:9px; }
+.cineprefgrid .btn{ width:100%; min-height:48px; }
 textarea,input.textin,select.textin{ width:100%; background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:11px 12px; font-size:max(16px,.92em); }
 textarea{ min-height:56px; resize:vertical; }
 .selin{ background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:9px 10px; font-size:max(16px,.92em); }
@@ -402,7 +436,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 /* ---------- lightbox ---------- */
 #lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.9); display:none; align-items:flex-start; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 18px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); backdrop-filter:none; -webkit-backdrop-filter:none; } /* v3.9.1 本人「詳細シートの上がボケてる」: シート上端を画面上端から離し、題名付近にぼかし（上端のスクロールエッジ／背景ぼかし）がかからない形 */
 #lightbox.open{ display:flex; animation:fadein .25s ease; }
-.lbcard{ position:relative; width:100%; max-width:400px; max-height:88dvh; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 18px 18px; text-align:center; }
+.lbcard{ position:relative; width:100%; max-width:400px; max-height:88dvh; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; /* v3.9.138 本人「スクロールできない」: 詳細シートの縦スクロールを明示 */ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 18px 18px; text-align:center; }
 #lightbox img{ max-width:78%; max-height:52dvh; object-fit:contain; border:1px solid var(--line); border-radius:10px; }
 #lightbox .cap{ margin-top:14px; text-align:center; }
 #lightbox .cap .t{ font-weight:800; font-size:1.05em; }
@@ -423,9 +457,10 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #posterzoom .pzthumb{ flex:none; width:52px; padding:0; background:none; border:2px solid transparent; border-radius:6px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 #posterzoom .pzthumb img{ width:100%; aspect-ratio:2/3; object-fit:contain; object-position:center; display:block; border-radius:4px; background:var(--panel2); -webkit-touch-callout:none; -webkit-user-drag:none; }
 #posterzoom .pzthumb.on{ border-color:#D99A16; }
-#pzclose{ position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); right:10px; z-index:2; width:36px; height:36px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--tx); font-weight:700; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+#pzclose{ position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); left:10px; z-index:2; min-width:64px; height:36px; padding:0 12px; border-radius:999px; font-weight:800; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--tx); font-weight:700; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dposter{ padding:0; background:none; border:none; cursor:pointer; font:inherit; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-#lbclose{ position:absolute; top:8px; right:8px; z-index:2; width:36px; height:36px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--tx); font-weight:700; cursor:pointer; }
+/* v3.9.138 本人「バツボタンじゃなくて全部一個前に戻るボタンに変えて」 */
+#lbclose{ position:absolute; top:8px; left:8px; /* v3.9.138 本人「右上じゃなくて左上にして」 */ z-index:2; min-width:64px; height:36px; padding:0 12px; border-radius:999px; font-weight:800; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--tx); font-weight:700; cursor:pointer; }
 
 /* ================================================================
    v3.5.0 カード作り直し（Filmarks形）＋UI統一（33RPM/Damplow win95）
@@ -587,9 +622,9 @@ figure.work .ph{ position:relative; }
    px寸法で締める: 題名20／メタ12／人物名13.5（省略せず折り返す）／
    ポスター118で右列を広く取る。行間はシート内で1.45に固定。 */
 #lightbox .lbcard{ width:100%; max-width:min(560px,100%); min-width:0; overflow-x:hidden; overscroll-behavior-x:none; /* v3.9.3 本人「横スク廃止して」: 詳細シートは横スクロール禁止・全部画面幅に収める */ max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px); text-align:left; padding:14px 14px 12px; line-height:1.4; filter:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
-#lbbody{ min-width:0; max-width:100%; overflow-x:hidden; }
+#lbbody{ min-width:0; max-width:100%; overflow-x:hidden; padding-top:44px; } /* v3.9.138 本人「映画タイトルの上ね」: ←は題名の上に置く */
 #lbbody *{ max-width:100%; }
-#lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em; padding-right:40px; filter:none; text-shadow:none; }
+#lightbox .dttl{ font-size:20px; font-weight:800; line-height:1.3; letter-spacing:.02em;  filter:none; text-shadow:none; }
 #lightbox .dttl .dyr{ color:var(--sub); font-weight:600; font-size:14px; white-space:nowrap; }
 #lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; overflow-wrap:anywhere; }
 #lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; white-space:pre-line; overflow-wrap:break-word; } /* v3.9.68 本人「ジャンルのところ変な改行になってるから、いっそのことジャンルごと改行していい」 */
@@ -614,6 +649,7 @@ button.dprow{ cursor:pointer; }
 .dvote .vnum{ font-weight:800; font-size:15px; }
 .dvote .vsub{ color:var(--sub); font-size:10.5px; width:100%; }
 .dvote .vmatch{ font-weight:800; color:var(--acc); font-size:11.5px; }
+.cinema-search-btn{ width:100%; margin-top:8px; padding:9px 6px; font-size:13px; }
 .dtoggle{ display:flex; gap:0; margin-top:8px; } /* 観た/観たいボタンは右列幅で2分割・隙間なし（色はPopcornのマスタード） */
 .dtoggle button{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   min-height:48px; padding:6px 0; background:rgba(128,128,128,.16); border:none; border-radius:0;
@@ -627,8 +663,8 @@ button.dprow{ cursor:pointer; }
 .dtrailer{ margin-top:9px; }
 #lightbox .dtrailerbtn{ display:flex; align-items:center; justify-content:flex-start; width:100%;
   min-height:38px; padding:7px 9px; text-align:center; background:rgba(128,128,128,.16);
-  border:none; border-radius:8px; color:var(--tx); font:inherit; font-weight:700;
-  font-size:13.5px; line-height:1.3; text-decoration:none; cursor:pointer;
+  border:none; border-radius:8px; color:#14100C; font:inherit; font-weight:800;
+  font-size:15px; line-height:1.3; text-decoration:none; cursor:pointer;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dtrailer iframe{ width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; display:block; background:#000; }
 .dtrailerrow{ display:flex; gap:8px; }
@@ -1087,6 +1123,11 @@ body.win95 .btn.on, body.win95 .tagchip.on, body.win95 .chip.on, body.win95 .mod
   box-shadow:inset 1px 1px 0 var(--wshadow), inset -1px -1px 0 var(--wlight);
 }
 body.win95 .btn.primary{ background:var(--wplay); color:var(--wplaytx); font-weight:700; }
+/* v3.9.138 本人「予告編を再生するとかの文字見にくい」: 明るい面に生成り文字で
+   読めなかった。ボタンと同じ面・濃い文字・大きめにする */
+body.win95 #lightbox .dtrailerbtn{ background:var(--wface2); color:var(--wbtntx); border-radius:0;
+  border:1px solid; border-color:var(--whi) var(--wdark) var(--wdark) var(--whi);
+  box-shadow:inset 1px 1px 0 var(--wlight), inset -1px -1px 0 var(--wshadow); }
 body.win95 .btn.danger{ color:#631319; }
 body.win95 .modebar{
   background:var(--wface); border-radius:0;
@@ -1191,161 +1232,12 @@ body.win95 ::-webkit-scrollbar-thumb{
 
 </style>
 <script>
-/* 共有クリック音（Damplow正本素材、~/workspace/shared-click-sound/）。
-   翔万指示 2026-12-22「今33rpmでクリック音2%にしてるけどそれが一番いい。
-   全アプリでこれにしてバー消して」: gain 0.02 固定、音量バーなし、
-   オン/オフのみ。素材は翔万のクリップから切り出した実音（合成音ではない）。
-   鳴る条件も Damplow と同一: ボタンらしい操作だけ、pointerdown では鳴らさず
-   同じ部品の上で12px以内で離した時だけ。スクロール/ドラッグ/2本指/
-   pointercancel/部品の外は無音。連打制限60ms。開いただけでは
-   AudioContext を作らない。ambient で他アプリの音楽を止めない。
-   v3.9.132 本人「amで曲聞きながら使える？音消えない？」「消えるけど」:
-   普段はambient（他アプリの音楽と混ざる）。予告が実際に鳴っている間
-   （__popSounding）はセッションをambientへ落とさない。
-   v3.9.135 本人「ボタン押したら消える」: v3.9.132の「鳴り終わったら
-   即suspend」は逆効果だった。押すたびresumeで音声セッションを
-   再開（activate）すること自体が他アプリの曲を止める。加えてambient
-   宣言を押した瞬間にしていたため、宣言が端末側へ届く前に文脈が
-   起動し、既定の排他セッション（soloAmbient）で鳴って曲を止めた。
-   直し方: (1)ambient宣言は起動時（このscriptの実行時）に済ませ、
-   最初の押下よりずっと前に端末へ届かせる。(2)鳴り終わっても
-   suspendしない。ambientのまま文脈を生かし、押すたびの再開を無くす
-   （休ませるのは画面を離れた時だけ）。(3)sampleRate 22050の固定を
-   やめる。端末の既定レートと違う文脈は音声経路の組み替えを招き、
-   他アプリの再生を止める一因になる。素材は文脈側で変換される。
-   旧800Hz合成タップと全アプリ一斉ミュート（2026-11-13）はこの実装で置換。
-   ミュート解除の範囲はクリック音のみ（他に効果音・BGMは無い）。 */
-(function(){
-  var B64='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sv+u/97/8v8BABkAOQBVAFcAXgBQAGQAewBSACEAMwA3ADwALAAaAA8A+P/E/67/p/+V/5X/o/+l/7P/+v8pAEwAlACyAMAAygDFALwArgCNAIcAYwBQAFAAGQD3/9r/w/+Z/47/g/+J/6j/of+b/6r/qf+7/9//+/8IACoASABwAKEAvgDTAM4AqQCgAHkAPAArAAYA6f/m/+L/zf/h/9T/sv/I/8//zP+8/73/yf/E/9X/+/84AFQAWwBqAHAAcABkAFMAVQAtABYA+//p/x8APAAtAEEALwAeAAIA2f/U/7//y//d/+D/3v/Y//7/DgAtAC8APwBBADMAFwD6//H/6/8dABgAHgAlAC8ARQBGAFEAVABTAE0AIQAVAAcA9f/i/9f/3//g/97/3v/x/+f/CQACAPr/CwD2/+j/5v////n/DQAaAB8APgA/ADoAIAAYABgABQAIAA0A8v/Z/9X/y//Y//H/+v8gAB0AGAAUABEAEwAOAAcA9v8JAAcADgAIAAwAKAAnABQAKwArABEAIQAPABMAFgAcACoAIAAjABoADwAiAP7/3f/V/8b/2v/Y/9L/z//K/+T/8v8EABAAJQAiAB8AEAD5//L/8//y/wgA//8JAAkAEQAbABcAHgAQAAMAAADq/9P/zv+//6r/v//Z/9T/1//m//T/8P/1/wYAHAANAAEA8//u//H/7f/p//f/8f/c/9T/yv/D/9//8//x/+f/5P+//9H/2//O/+H/+P/1//H/9v/k/97/7P/p/9//4f/j/9n/3//u//X//f8FAAYA/v/4//T/9f/z/+7/6//e/8v/6P/p/9P/0//P/+v/+f/s//L/+/8HABAA/f/0//L/+P8EAP//DQAPAA8ABAD4/+L/8/////7/AAAKABQAAgD5//b/7v/7//z/FAAbAC4AHgAVABcABQAaABkAEQAGAAkAFwADABIAEADz/+v/2//Q/+P/5//w//3/AwAEAAkAEQAWABgAHAAWACIAKwAhABkAFQARAAEABgAJABUABQADAP//7//Y/9P/4v/u/+r/7v8BAAAACgAiACEALwAnACsANQAVABoAHAALAP3/4v/s//P/+P8PAAkACwAHAP7/9P/0//T/+v8JAB4AFAAZACsAHgAVABUAFAAfABEADQAUAA0ABgAAAAoAFQAIAAoABwAGAAgADQAUABEAFQATAAYA/f8CABIAEQAbAAQABAAOABAAEAANABMAEwASAA8ACgD+/wIAAwAMAA4A/f/1//n/+f/5/wMACQADAPn/6f/1//j//////wUADwALAAYA9v/v/+L/4f/o/+f/5v/j/9v/5//l/+X/6v/s/+j/5//1//b/7//3//X/AQD2//X//v/5//D/7//r/+b/8f/2//v/8//t//z//P/3//j/AAD5//r/9v/0//T/+v/5//f/9P/o//L/9P8AAP7/+v8DAPv/8//2//D/9f8DAPr/+f/5//z//////wUAEQAaAA8ACwAIAAUACAAFAAsABQD7/wIAAAD9//v////5//j/9f/3/+7/8P/v//L//v/6////AwD+//f/+/8AAPz/CgAMAAUABAAGAAgACwD+/wAAAAD5////+P/+/wAA/f/9//j/+//7//j//P/3//j/+P/4//v///8AAPj//f/7//j/AQAEAP//BQAKAA0AFAAJAAQAAAAHAAsACQAIAPz/+//3//7//f8BAP7/BAAAAAIAAAD9/wIABAACAAgACQAJAAYACgASABMADQAJAAcABgAIAA4AEAACAAIABwACAAEABAAFAAUACAAGAAQACQAJAAsACwANAAwACwAIAAUABgAGAAgABwAFAAIA///7/wAA///8//r//f8AAP3/BAAGAAUABAADAP//BgADAAoACAAIAAYAAAAAAAEAAAAHAAcABwAMAAYACQAMAAMAAQD//wIAAgADAAUAAQAEAAcAAwAAAAEABQAKAAkACQAJAAUABwAEAAEABAAFAAYABAAAAAcACAABAAUABQACAAUAAgACAP3//v8CAAIA/////wIAAgABAAUAAgAFAAMAAwAAAAAABwAKAAQAAAADAAAAAwACAAEAAQADAAAAAQD9//r//v/9//3/AAAFAAMAAAAFAAQAAwAFAAQAAwABAAUACAAIAAEAAAACAAEAAgACAAIAAAD//wAAAgACAAIAAgADAAUAAQD//wAAAwABAP3/BQACAAMAAAAAAAIABAAEAAIABAAFAAYAAwAEAAIAAQABAAEA/v/+/wAA//8CAAAAAgACAAEA//8AAAAAAQACAAEAAQD/////AAAAAAAAAQABAAEA//8AAAAAAQACAP7//f///////f////7/AAAAAPz//P/6//n//f/9//7//v/+//3//P/8//v//f/+/wAA/v/+//z//P/7//v//P/8/////v/9//7///8AAAAAAQABAAIA/f/+//3//v////7//v/8//3//v/+/////v/9//3//f/+//3//f/+//////////7//v/9////AQAAAAAAAAD//wAAAQD///7//v////////////7//v8AAP//AAD///7//v/+/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAD/////AAD/////AAABAAEAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAD/////////////AAD//wAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-  var ctx=null, buf=null, decoding=false, lastAt=0, active=0;
-  function enabled(){
-    try{
-      var u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
-      return !(u && u.sndOn===false);
-    }catch(e){ return true; }
-  }
-  function applySession(){
-    if(window.__popSounding) return; /* 予告再生中だけplaybackを保つ */
-    try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){}
-  }
-  applySession(); /* v3.9.135: ambient宣言は起動時に。押した瞬間の宣言では
-     端末側へ届く前に文脈が起動し、排他セッションで曲を止める */
-  function restCtx(){
-    /* 画面を離れた時だけ休ませる。鳴り終わるたびのsuspendは、
-       次の押下のresume（セッション再開）で曲を止めるのでしない */
-    if(!ctx || active>0) return;
-    try{ if(ctx.state==='running') ctx.suspend(); }catch(e){}
-    applySession();
-  }
-  function ensureCtx(){
-    if(ctx) return ctx;
-    try{
-      applySession();
-      var AC=window.AudioContext||window.webkitAudioContext;
-      if(!AC) return null;
-      ctx=new AC(); /* v3.9.135: sampleRate固定なし（端末既定レート） */
-    }catch(e){ ctx=null; }
-    return ctx;
-  }
-  function play(){
-    if(!enabled()) return;
-    var now=Date.now();
-    if(now-lastAt<60) return;
-    lastAt=now;
-    var c=ensureCtx(); if(!c) return;
-    applySession();
-    function go(){
-      if(!buf) return;
-      try{
-        var src=c.createBufferSource(); src.buffer=buf;
-        var g=c.createGain(); g.gain.value=0.02;
-        src.connect(g); g.connect(c.destination);
-        active++;
-        var rested=false;
-        /* v3.9.135: 鳴り終わってもsuspendしない（ambientのまま生かす。
-           押すたびのresume＝セッション再開が曲を止めていた） */
-        var rest=function(){ if(rested) return; rested=true; active--; };
-        src.onended=rest;
-        src.start(0);
-        setTimeout(rest,600);
-      }catch(e){}
-    }
-    if(buf){
-      if(c.state==='running'){ go(); return; }
-      if(play._pending) return;
-      play._pending=true;
-      var rp=null;
-      try{ rp=c.resume(); }catch(e){}
-      var done=function(){ play._pending=false; if(c.state==='running') go(); };
-      if(rp&&rp.then) rp.then(done).catch(function(){ play._pending=false; });
-      else setTimeout(done,120);
-      return;
-    }
-    if(decoding) return;
-    decoding=true;
-    try{
-      var bin=atob(B64), arr=new Uint8Array(bin.length);
-      for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
-      var pr=c.decodeAudioData(arr.buffer,
-        function(b){ buf=b; decoding=false;
-          if(c.state==='running'){ go(); return; }
-          var rp2=null; try{ rp2=c.resume(); }catch(e){}
-          if(rp2&&rp2.then) rp2.then(function(){ if(c.state==='running') go(); }).catch(function(){});
-          else go();
-        },
-        function(){ decoding=false; });
-      if(pr&&pr.catch) pr.catch(function(){ decoding=false; });
-    }catch(e){ decoding=false; }
-  }
-  function pressKind(t){
-    if(!t||!t.closest) return null;
-    if(t.closest('.fxkey')) return null;
-    if(t.closest('input[type="range"],.zoomable')) return null;
-    if(t.closest('canvas')) return null;
-    var b=t.closest('button,input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],select,a[href]');
-    if(b) return (!b.disabled&&b.getAttribute('aria-disabled')!=='true')
-      ? {kind:'press',el:b} : null;
-    var a=t.closest('[role="button"],[onclick]');
-    if(a) return (!a.disabled&&a.getAttribute('aria-disabled')!=='true')
-      ? {kind:'tap',el:a} : null;
-    return null;
-  }
-  var pendingTap=null;
-  document.addEventListener('pointerdown',function(e){
-    if(e.button!==undefined&&e.button!==0) return;
-    if(pendingTap){ pendingTap=null; return; }
-    var p=pressKind(e.target);
-    if(!p) return;
-    pendingTap={id:e.pointerId,x:e.clientX,y:e.clientY,el:p.el};
-  },true);
-  document.addEventListener('pointermove',function(e){
-    var p=pendingTap;
-    if(!p||e.pointerId!==p.id) return;
-    var dx=e.clientX-p.x,dy=e.clientY-p.y;
-    if(dx*dx+dy*dy>144) pendingTap=null;
-  },true);
-  document.addEventListener('pointerup',function(e){
-    var p=pendingTap; pendingTap=null;
-    if(!p||e.pointerId!==p.id) return;
-    var dx=e.clientX-p.x,dy=e.clientY-p.y;
-    if(dx*dx+dy*dy>144) return;
-    if(p.el.contains&&!p.el.contains(e.target)) return;
-    play();
-  },true);
-  document.addEventListener('pointercancel',function(){
-    pendingTap=null;
-  },true);
-  document.addEventListener('keydown',function(e){
-    if(e.repeat) return;
-    if((e.key==='Enter'||e.key===' ')&&pressKind(e.target)) play();
-  },true);
-  document.addEventListener('visibilitychange',function(){
-    if(document.hidden){ active=0; restCtx(); }
-    else applySession(); /* 戻った時もambientを先に宣言しておく */
-  });
-  window.addEventListener('pagehide',function(){ active=0; restCtx(); });
-  window.HVButtonSound=play;
-})();
+/* v3.9.138 本人「クリック音が原因ならpopcornはseいらないや」:
+   PopcornのSE（クリック音・電卓キー音・正解／失敗音）は全部外した。
+   AudioContextを作らないので、ボタン操作で他アプリの曲を止めない。
+   音が出るのは予告が実際に鳴っている時だけ。普段のセッションは
+   ambient（他アプリの音楽と混ざる）を起動時に宣言しておく。 */
+try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){}
 </script>
 </head>
 <body>
@@ -1410,16 +1302,21 @@ try{ var _u=JSON.parse(localStorage.getItem('movie.ui.v1')||'null');
     <div id="histbody"></div>
   </div></div>
 
+  <div id="cinemapanel" class="ovpanel"><div class="pin">
+    <div class="panelnav"><button class="backbtn" onclick="closeCinemaSearch()">‹ 戻る</button><div class="panelttl" id="cinemattl"></div></div>
+    <div id="cinemabody"></div>
+  </div></div>
+
   <input type="file" id="importfile" accept=".json,application/json" style="display:none" onchange="importDataFile(this)">
 
   <div id="lightbox" onclick="if(event.target===this) closeLightbox()">
     <div class="lbcard">
-      <button id="lbclose" onclick="closeLightbox()" aria-label="閉じる">✕</button>
+      <button id="lbclose" onclick="closeLightbox()" aria-label="1つ前に戻る">←</button>
       <div id="lbbody"></div>
     </div>
   </div>
   <div id="posterzoom" onclick="if(event.target===this) closePosterZoom()">
-    <button id="pzclose" onclick="closePosterZoom()" aria-label="閉じる">✕</button>
+    <button id="pzclose" onclick="closePosterZoom()" aria-label="1つ前に戻る">←</button>
     <div class="pzmain" onclick="closePosterZoom()"><img id="pzimg" alt=""></div>
     <div class="pzrow" id="pzrow"></div>
   </div>
@@ -1892,8 +1789,7 @@ function closePosterZoom(){ PZSEQ++; PZSEL++; const pz=$('posterzoom'); if(pz) p
 /* v3.9.132 本人「amで曲聞きながら使える？」「消えるけど」: 音声
    セッションは一元管理する。普段はambient（他アプリの音楽と混ざる）。
    playback（他アプリを止める）にするのは予告が実際に音を出して
-   いる時だけ。__popSounding はクリック音側がambientへ落とさない
-   ための印。 */
+   いる時だけ。__popSounding は予告が鳴っている印。 */
 function audioSessionSet(type){
   window.__popSounding=(type==='playback');
   try{ if(navigator.audioSession) navigator.audioSession.type=type; }catch(e){}
@@ -1904,16 +1800,37 @@ function detailStopTrailer(){
   const el=$('dtrailer'); if(el) el.innerHTML='';
   if(LB) LB._trailerPlaying=false;
 }
-function closeLightbox(){ closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } detailStopTrailer(); LB=null; audioSessionSet('ambient'); if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent(); }
+function closeLightbox(force){
+  /* v3.9.138 本人「似ている映画からその映画のカード飛んだらいっこまえに
+     もどれない」: 履歴があれば閉じずに1つ前のカードへ戻る */
+  if(!force && LB_STACK.length){
+    const prev=LB_STACK.pop();
+    detailStopTrailer();
+    LB=prev.ctx; prefetchPosterVariants(LB); renderDetail();
+    const lb=$('lightbox'); if(lb){ lb.classList.toggle('trsheet', !!LB.trailerDetailOnly); lb.classList.add('open'); }
+    const c=document.querySelector('.lbcard'); if(c) c.scrollTop=prev.scroll||0;
+    return;
+  }
+  LB_STACK=[];
+  closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } detailStopTrailer(); LB=null; audioSessionSet('ambient'); if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent();
+}
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・キャスト／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
    成分ワード（keywords）／似ている作品。無い項目は出さない（捏造禁止）。
    トークン無し・カタログ作品は手持ち情報だけで成立する。 */
 let LB=null;
+let LB_STACK=[]; /* v3.9.138 似ている作品から飛んだら1つ前に戻れる履歴 */
 const DCache={};
 let SIMITEMS=[];
-function openFilmDetail(ctx){ LB=ctx; prefetchPosterVariants(ctx); renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
+function openFilmDetail(ctx){
+  const lbEl=$('lightbox');
+  if(LB && lbEl && lbEl.classList.contains('open') && LB!==ctx){
+    const c0=document.querySelector('.lbcard');
+    LB_STACK.push({ ctx:LB, scroll:c0?c0.scrollTop:0 });
+    if(LB_STACK.length>20) LB_STACK.shift();
+  }
+  LB=ctx; prefetchPosterVariants(ctx); renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
 function detailMeta1(ctx, d){
   const parts=[];
   const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
@@ -2015,7 +1932,7 @@ function detailShowAllCast(){
   const el=$('dpeople'); if(el) el.innerHTML=detailPeopleHTML(LB, LB._d, true, LB.trailerDetailOnly);
 }
 function detailPerson(kind, id, name){
-  closeLightbox();
+  closeLightbox(true);
   searchKind='cast'; showView('search'); /* v3.9.110 人物はキャスト1つに統合 */
   openPersonDetail('cast', id, name||'');
 }
@@ -2110,8 +2027,8 @@ async function addTmdbFilmById(ctx, status, rating, quiet){
 function lbLibRating(v){ if(LB && LB.libId){ onLibRating(LB.libId, v); renderAll(); } }
 function lbLibDate(v){ if(LB && LB.libId){ onLibDate(LB.libId, v); renderAll(); } }
 function lbLibMemo(v){ if(LB && LB.libId){ onLibMemo(LB.libId, v); } }
-function lbLibToggle(){ if(LB && LB.libId){ const id=LB.libId; closeLightbox(); onLibToggle(id); } }
-function lbLibDelete(){ if(LB && LB.libId){ const id=LB.libId; onLibDelete(id); if(!filmById(id)) closeLightbox(); } }
+function lbLibToggle(){ if(LB && LB.libId){ const id=LB.libId; closeLightbox(true); onLibToggle(id); } }
+function lbLibDelete(){ if(LB && LB.libId){ const id=LB.libId; onLibDelete(id); if(!filmById(id)) closeLightbox(true); } }
 function synopsisTranslation(d, lang){
   const list=(d&&d.translations&&d.translations.translations)||[];
   const t=list.find(x=>x.iso_639_1===lang && x.data && (x.data.overview||x.data.tagline));
@@ -2141,9 +2058,8 @@ function detailSynopsisHTML(ctx,d){
   const wiki=String((d&&d._wikiOverview)||'').trim();
   const enOv=String((enTr&&enTr.overview)||(d&&d._overviewEn)||'').trim();
   const ov = hook || jaOv || (hasJaScript(ctxOv)?ctxOv:'') || wiki || ctxOv || enOv; /* 手書きフックが一番その作品への愛がある */
-  const tag=String((d&&d.tagline)||(jaTr&&jaTr.tagline)||(enTr&&enTr.tagline)||'').trim();
+  /* v3.9.138 本人「キャッチコピーいらないかも」: taglineは出さない */
   let h='';
-  if(tag && ov.indexOf(tag)<0) h+='<div class="dtagline">'+esc(tag)+'</div>';
   if(ov){
     const sentences=synopsisSentences(ov);
     const spoiler=/(真犯人|犯人は|正体は|正体が|結末|最後に|ついに明か|殺したのは|死んでしまう|死ぬことになる|killer is|turns out|in the end|dies at)/i;
@@ -2389,19 +2305,289 @@ function fillTheater(ctx){
   const wrap=$('dtheaterwrap'), box=$('dtheater');
   if(!wrap || !box) return;
   const st=theaterStatus(ctx);
-  if(!st){ wrap.style.display='none'; box.innerHTML=''; return; }
-  const title=detailTitlePair(ctx.title, ctx.titleOrig, ctx.originLang).big || ctx.title || '';
-  const q1=encodeURIComponent('「'+title+'」 上映劇場 上映時間');
-  const q2=encodeURIComponent('site:eiga.com 「'+title+'」 上映館');
+  /* v3.9.138 本人「もちろん上映してる映画だけね」: 公開予定には出さない */
+  if(!st || st.t!=='now'){ wrap.style.display='none'; box.innerHTML=''; return; }
   const dateTxt=st.d ? (function(){ const p=st.d.split('-'); return p[0]+'年'+parseInt(p[1],10)+'月'+parseInt(p[2],10)+'日'; })() : '';
-  box.innerHTML='<div class="note">'+(st.t==='now'
-      ? '劇場で上映中'+(dateTxt?'（日本公開 '+dateTxt+'）':'')
-      : '劇場公開予定'+(dateTxt?'（'+dateTxt+'）':''))+'</div>'
-    +'<div class="btnrow">'
-    +'<a class="btn" href="https://www.google.com/search?q='+q1+'" target="_blank" rel="noopener">映画館検索</a>'
-    +'<a class="btn" href="https://www.google.com/search?q='+q2+'" target="_blank" rel="noopener">映画.comで探す</a>'
-    +'</div>';
+  /* v3.9.138 本人「映画館検索イメージと違う」「映画.comで探すってやつ
+     いらない」「映画館検索はアプリ内で完結したい」「外部飛ぶんじゃ
+     なくてね」: 外部リンクは全部消し、アプリ内の映画館検索画面
+     （地域一覧／現在地／お気に入り＋日付＋上映時刻）を開くボタンだけ。 */
+  box.innerHTML='<button type="button" class="btn cinema-search-btn" onclick="openCinemaSearch()">映画館検索</button>';
   wrap.style.display='';
+}
+/* ================= 映画館検索（アプリ内完結 v3.9.138） =================
+   スクショの形: 地域一覧（主要地域→五十音順、右下ボタンで都道府県切替）／現在地／
+   お気に入り、日付列、エリアごとの映画館と上映時刻のピル。
+   上映時刻は中継（popcorn-cinema Worker）が取得してJSONで返し、
+   外部サイトへは飛ばない。取得できない時はその旨を正直に出す。 */
+const CINEMA_API='https://popcorn-cinema.absol-lab.workers.dev/';
+const CINEMA_PREFS=[['北海道',1],['青森県',2],['岩手県',3],['宮城県',4],['秋田県',5],['山形県',6],['福島県',7],['茨城県',8],['栃木県',9],['群馬県',10],['埼玉県',11],['千葉県',12],['東京都',13],['神奈川県',14],['新潟県',15],['富山県',16],['石川県',17],['福井県',18],['山梨県',19],['長野県',20],['岐阜県',21],['静岡県',22],['愛知県',23],['三重県',24],['滋賀県',25],['京都府',26],['大阪府',27],['兵庫県',28],['奈良県',29],['和歌山県',30],['鳥取県',31],['島根県',32],['岡山県',33],['広島県',34],['山口県',35],['徳島県',36],['香川県',37],['愛媛県',38],['高知県',39],['福岡県',40],['佐賀県',41],['長崎県',42],['熊本県',43],['大分県',44],['宮崎県',45],['鹿児島県',46],['沖縄県',47]];
+let CINEMA=null;
+function cinemaDateStr(off){ const d=new Date(); d.setDate(d.getDate()+off);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function cinemaCheckins(){ try{ return JSON.parse(localStorage.getItem('movie.cinemaCheckins.v1')||'[]'); }catch(e){ return []; } }
+function cinemaSaveCheckins(list){ try{ localStorage.setItem('movie.cinemaCheckins.v1', JSON.stringify(list)); }catch(e){} }
+async function cinemaFetch(params){
+  const q=new URLSearchParams(params);
+  const res=await fetch(CINEMA_API+'?'+q.toString());
+  if(!res.ok) throw new Error('cinema HTTP '+res.status);
+  const data=await res.json();
+  if(data && data.error) throw new Error(data.error);
+  return data;
+}
+function openCinemaSearch(){
+  const ctx=LB; if(!ctx) return;
+  const title=detailTitlePair(ctx.title, ctx.titleOrig, ctx.originLang).big || ctx.title || '';
+  let pref=13;
+  try{ const saved=parseInt(localStorage.getItem('movie.cinemaPref.v1')||'',10); if(saved>=1&&saved<=47) pref=saved; }catch(e){}
+  CINEMA={ title:title, tab:'region', pref:pref, area:null, areaName:'', dateOff:0,
+    areas:null, areasFor:0, results:null, loading:false, error:'', geo:null, geoState:'', prefSheet:false };
+  $('cinemattl').textContent=title;
+  $('cinemapanel').classList.add('open');
+  $('cinemapanel').scrollTop=0;
+  cinemaLoadAreas();
+}
+function closeCinemaSearch(){ $('cinemapanel').classList.remove('open'); CINEMA=null; }
+function cinemaSetTab(tab){
+  if(!CINEMA) return;
+  CINEMA.tab=tab; CINEMA.error='';
+  if(tab==='region' && !CINEMA.area) cinemaLoadAreas();
+  else if(tab==='near') cinemaLoadNear();
+  else if(tab==='checkin') cinemaLoadCheckins();
+  renderCinema();
+}
+function cinemaOpenPrefSheet(){ if(CINEMA){ CINEMA.prefSheet=true; renderCinema(); } }
+function cinemaClosePrefSheet(){ if(CINEMA){ CINEMA.prefSheet=false; renderCinema(); } }
+function cinemaSetPref(pref){
+  if(!CINEMA) return;
+  CINEMA.prefSheet=false;
+  CINEMA.pref=parseInt(pref,10)||13; CINEMA.area=null; CINEMA.areaName=''; CINEMA.results=null;
+  try{ localStorage.setItem('movie.cinemaPref.v1', String(CINEMA.pref)); }catch(e){}
+  cinemaLoadAreas();
+}
+function cinemaPickArea(code, name){
+  if(!CINEMA) return;
+  CINEMA.area=code; CINEMA.areaName=name||'';
+  cinemaLoadArea();
+}
+function cinemaBackToAreas(){ if(!CINEMA) return; CINEMA.area=null; CINEMA.results=null; renderCinema(); }
+function cinemaSetDate(off){
+  if(!CINEMA) return;
+  CINEMA.dateOff=off;
+  if(CINEMA.tab==='region' && CINEMA.area) cinemaLoadArea();
+  else if(CINEMA.tab==='near') cinemaLoadNear(true);
+  else if(CINEMA.tab==='checkin') cinemaLoadCheckins();
+  renderCinema();
+}
+async function cinemaLoadAreas(){
+  const c=CINEMA; if(!c) return;
+  if(c.areas && c.areasFor===c.pref){ renderCinema(); return; }
+  c.loading=true; c.error=''; renderCinema();
+  try{
+    const data=await cinemaFetch({ title:c.title, pref:String(c.pref) });
+    if(CINEMA!==c) return;
+    c.areas=data.areas||[]; c.areasFor=c.pref;
+  }catch(e){ if(CINEMA===c) c.error='上映館を取得できなかったよ。少し待って開き直してね。'; }
+  if(CINEMA===c){ c.loading=false; renderCinema(); }
+}
+async function cinemaLoadArea(){
+  const c=CINEMA; if(!c || !c.area) return;
+  c.loading=true; c.error=''; c.results=null; renderCinema();
+  try{
+    const data=await cinemaFetch({ title:c.title, pref:String(c.pref), area:String(c.area), date:cinemaDateStr(c.dateOff) });
+    if(CINEMA!==c) return;
+    c.results=data.areas||[];
+  }catch(e){ if(CINEMA===c) c.error='上映時刻を取得できなかったよ。少し待って開き直してね。'; }
+  if(CINEMA===c){ c.loading=false; renderCinema(); }
+}
+function cinemaLoadNear(keepGeo){
+  const c=CINEMA; if(!c) return;
+  if(keepGeo && c.geo){ cinemaFetchNear(); return; }
+  if(!navigator.geolocation){ c.geoState='denied'; renderCinema(); return; }
+  c.geoState='asking'; renderCinema();
+  navigator.geolocation.getCurrentPosition(function(pos){
+    if(CINEMA!==c) return;
+    c.geo={ lat:pos.coords.latitude, lon:pos.coords.longitude };
+    c.geoState='ok'; cinemaFetchNear();
+  }, function(){
+    if(CINEMA!==c) return;
+    c.geoState='denied'; renderCinema();
+  }, { timeout:10000, maximumAge:300000 });
+}
+async function cinemaFetchNear(){
+  const c=CINEMA; if(!c || !c.geo) return;
+  c.loading=true; c.error=''; c.results=null; renderCinema();
+  try{
+    const data=await cinemaFetch({ title:c.title, lat:String(c.geo.lat), lon:String(c.geo.lon), date:cinemaDateStr(c.dateOff) });
+    if(CINEMA!==c) return;
+    c.results=data.areas||[];
+    if(data.pref) c.pref=data.pref;
+  }catch(e){ if(CINEMA===c) c.error='近くの上映館を取得できなかったよ。少し待って開き直してね。'; }
+  if(CINEMA===c){ c.loading=false; renderCinema(); }
+}
+async function cinemaLoadCheckins(){
+  const c=CINEMA; if(!c) return;
+  const saved=cinemaCheckins();
+  if(!saved.length){ c.results=[]; renderCinema(); return; }
+  c.loading=true; c.error=''; renderCinema();
+  try{
+    const byArea={};
+    for(const item of saved){
+      const key=item.pref+'/'+item.area;
+      if(!byArea[key]){
+        const data=await cinemaFetch({ title:c.title, pref:String(item.pref), area:String(item.area), date:cinemaDateStr(c.dateOff) });
+        byArea[key]=data.areas||[];
+      }
+    }
+    if(CINEMA!==c) return;
+    const wanted=new Set(saved.map(x=>x.theater));
+    c.results=Object.values(byArea).flat().map(a=>({ name:a.name,
+      theaters:(a.theaters||[]).filter(t=>wanted.has(t.name)) })).filter(a=>a.theaters.length);
+  }catch(e){ if(CINEMA===c) c.error='お気に入りの映画館の上映時刻を取得できなかったよ。'; }
+  if(CINEMA===c){ c.loading=false; renderCinema(); }
+}
+function cinemaToggleCheckin(pref, area, theater){
+  const c=CINEMA; if(!c) return;
+  let list=cinemaCheckins();
+  const idx=list.findIndex(x=>x.theater===theater);
+  if(idx>=0) list.splice(idx,1);
+  else list.push({ pref:pref, area:area, theater:theater, at:Date.now() });
+  cinemaSaveCheckins(list);
+  if(c.tab==='checkin') cinemaLoadCheckins();
+  renderCinema();
+}
+function cinemaDatesHTML(){
+  const c=CINEMA; const days=['日','月','火','水','木','金','土'];
+  let h='<div class="cinedates">';
+  for(let i=0;i<7;i++){
+    const d=new Date(); d.setDate(d.getDate()+i);
+    const cls=(d.getDay()===0?'sun':d.getDay()===6?'sat':'')+(c.dateOff===i?' on':'');
+    h+='<button type="button" class="'+cls+'" onclick="cinemaSetDate('+i+')"><b>'+d.getDate()+'</b><span>'+days[d.getDay()]+'</span></button>';
+  }
+  return h+'</div>';
+}
+function cinemaResultsHTML(){
+  const c=CINEMA;
+  if(c.loading) return '<div class="cineempty">上映館と上映時刻を読み込んでるよ…</div>';
+  if(c.error) return '<div class="cineempty">'+esc(c.error)+'</div>';
+  const areas=c.results||[];
+  if(!areas.length) return '<div class="cineempty">この日は上映が見つからなかったよ。</div>';
+  const checked=new Set(cinemaCheckins().map(x=>x.theater));
+  const now=new Date(); const isToday=c.dateOff===0;
+  let h='';
+  for(const a of areas){
+    h+='<div class="cinearea">'+esc(a.name||'')+(a.distanceKm!=null?' <span style="font-size:13px;color:var(--sub);font-weight:700">約'+a.distanceKm+'km</span>':'')+'</div>';
+    for(const t of (a.theaters||[])){
+      const on=checked.has(t.name);
+      h+='<div class="cinetheater"><div class="ctname"><span>'+esc(t.name)+'</span>'
+        +'<button type="button" class="btn small ctcheck'+(on?' on':'')+'" onclick="cinemaToggleCheckin('+(a.pref||c.pref)+',\''+escA(String(a.code||c.area||''))+'\',\''+escA(t.name)+'\')">'+(on?'✓ お気に入り済み':'お気に入り')+'</button></div>';
+      for(const g of (t.groups||[{ format:'', times:t.times||[] }])){
+        if(g.format) h+='<div class="cinefmt">'+esc(g.format)+'</div>';
+        h+='<div class="cinetimes">';
+        for(const tm of (g.times||[])){
+          const start=typeof tm==='string'?tm:tm.start, end=typeof tm==='string'?'':(tm.end||'');
+          let past=false;
+          if(isToday && start){ const p=start.split(':'); const d=new Date(); d.setHours(parseInt(p[0],10),parseInt(p[1],10),0,0); past=d<now; }
+          h+='<span class="cinetime'+(past?' past':'')+'">'+esc(start)+(end?'<small>〜 '+esc(end)+'</small>':'')+'</span>';
+        }
+        h+='</div>';
+      }
+      h+='</div>';
+    }
+  }
+  return h;
+}
+const CINEMA_MAJOR={ 13:['渋谷','新宿','有楽町','池袋','立川','六本木'],
+  12:['柏','千葉ニュータウン','海浜幕張','船橋','松戸','木更津'],
+  8:['守谷','つくば','水戸','土浦','ひたちなか','取手'],
+  14:['川崎','横浜','みなとみらい','港北ニュータウン','辻堂','小田原'],
+  11:['大宮','川口','越谷レイクタウン','浦和','所沢','川越'],
+  23:['名駅','栄','上小田井','大高','岡崎','豊橋'],
+  27:['梅田','なんば','天王寺','京橋','堺','枚方'],
+  40:['天神','博多','キャナルシティ','ももち','北九州','久留米'] };
+const CINEMA_READING={ '昭島':'あきしま','池袋':'いけぶくろ','上野':'うえの','大泉':'おおいずみ','大井町':'おおいまち','大森':'おおもり','お台場':'おだいば','亀有':'かめあり','吉祥寺':'きちじょうじ','木場':'きば','錦糸町':'きんしちょう','渋谷':'しぶや','新宿':'しんじゅく','立川':'たちかわ','六本木':'ろっぽんぎ','有楽町':'ゆうらくちょう','日比谷':'ひびや','品川':'しながわ','蒲田':'かまた','町田':'まちだ','八王子':'はちおうじ','府中':'ふちゅう','調布':'ちょうふ','中野':'なかの','高円寺':'こうえんじ','下北沢':'しもきたざわ','恵比寿':'えびす','目黒':'めぐろ','五反田':'ごたんだ','新橋':'しんばし','銀座':'ぎんざ','秋葉原':'あきはばら','浅草':'あさくさ','北千住':'きたせんじゅ','赤羽':'あかばね','練馬':'ねりま','板橋':'いたばし','大塚':'おおつか','巣鴨':'すがも','田端':'たばた','日暮里':'にっぽり','押上':'おしあげ','豊洲':'とよす','有明':'ありあけ','二子玉川':'ふたこたまがわ','自由が丘':'じゆうがおか','三軒茶屋':'さんげんじゃや','下高井戸':'しもたかいど','新百合ヶ丘':'しんゆりがおか','柏':'かしわ','柏の葉':'かしわのは','千葉ニュータウン':'ちばにゅーたうん','海浜幕張':'かいひんまくはり','船橋':'ふなばし','松戸':'まつど','木更津':'きさらづ','成田':'なりた','津田沼':'つだぬま','市川':'いちかわ','守谷':'もりや','守谷市':'もりやし','つくば':'つくば','水戸':'みと','土浦':'つちうら','ひたちなか':'ひたちなか','取手':'とりで','川崎':'かわさき','横浜':'よこはま','みなとみらい':'みなとみらい','港北ニュータウン':'こうほくにゅーたうん','辻堂':'つじどう','小田原':'おだわら','大宮':'おおみや','川口':'かわぐち','越谷レイクタウン':'こしがやれいくたうん','浦和':'うらわ','所沢':'ところざわ','川越':'かわごえ','名駅':'めいえき','栄':'さかえ','上小田井':'かみおたい','大高':'おおだか','岡崎':'おかざき','豊橋':'とよはし','梅田':'うめだ','なんば':'なんば','難波':'なんば','天王寺':'てんのうじ','京橋':'きょうばし','堺':'さかい','枚方':'ひらかた','天神':'てんじん','博多':'はかた','北九州':'きたきゅうしゅう','久留米':'くるめ','札幌':'さっぽろ','仙台':'せんだい','新潟':'にいがた','静岡':'しずおか','浜松':'はままつ','京都':'きょうと','神戸':'こうべ','三宮':'さんのみや','姫路':'ひめじ','奈良':'なら','岡山':'おかやま','広島':'ひろしま','福山':'ふくやま','高松':'たかまつ','松山':'まつやま','高知':'こうち','熊本':'くまもと','大分':'おおいた','宮崎':'みやざき','鹿児島':'かごしま','那覇':'なは' };
+function cinemaReading(name){
+  if(CINEMA_READING[name]) return CINEMA_READING[name];
+  if(/^[ぁ-ん]/.test(name)) return name;
+  return null;
+}
+function cinemaGojuonRow(name){
+  const r=cinemaReading(name);
+  if(!r) return 'その他';
+  const c=r[0];
+  if('あいうえお'.includes(c)) return 'あ';
+  if('かきくけこがぎぐげご'.includes(c)) return 'か';
+  if('さしすせそざじずぜぞ'.includes(c)) return 'さ';
+  if('たちつてとだぢづでど'.includes(c)) return 'た';
+  if('なにぬねの'.includes(c)) return 'な';
+  if('はひふへほばびぶべぼぱぴぷぺぽ'.includes(c)) return 'は';
+  if('まみむめも'.includes(c)) return 'ま';
+  if('やゆよ'.includes(c)) return 'や';
+  if('らりるれろ'.includes(c)) return 'ら';
+  if('わをん'.includes(c)) return 'わ';
+  return 'その他';
+}
+function cinemaAreaBtn(a){
+  return '<button type="button" class="btn" onclick="cinemaPickArea(\''+escA(String(a.code))+'\',\''+escA(a.name)+'\')">'+esc(a.name)+'</button>';
+}
+function renderCinema(){
+  const c=CINEMA; const body=$('cinemabody');
+  if(!c || !body) return;
+  let h='<div class="cineseg">'
+    +'<button type="button" class="'+(c.tab==='region'?'on':'')+'" onclick="cinemaSetTab(\'region\')">地域一覧</button>'
+    +'<button type="button" class="'+(c.tab==='near'?'on':'')+'" onclick="cinemaSetTab(\'near\')">現在地</button>'
+    +'<button type="button" class="'+(c.tab==='checkin'?'on':'')+'" onclick="cinemaSetTab(\'checkin\')">お気に入り</button>'
+    +'</div>';
+  if(c.tab==='region' && !c.area){
+    if(c.loading) h+='<div class="cineempty">上映している地域を読み込んでるよ…</div>';
+    else if(c.error) h+='<div class="cineempty">'+esc(c.error)+'</div>';
+    else if(!c.areas || !c.areas.length) h+='<div class="cineempty">この都道府県では上映館が見つからなかったよ。</div>';
+    else{
+      const majorNames=CINEMA_MAJOR[c.pref]||[];
+      let major=majorNames.map(n=>c.areas.find(a=>a.name===n)).filter(Boolean);
+      if(major.length<3){
+        const byTheaters=[...c.areas].sort((a,b)=>(b.theaters||[]).length-(a.theaters||[]).length);
+        for(const a of byTheaters){ if(major.length>=6) break; if(!major.includes(a)) major.push(a); }
+      }
+      h+='<div class="cinesect">主要地域</div><div class="cinegrid">'
+        +major.map(cinemaAreaBtn).join('')+'</div>';
+      const rest=c.areas.filter(a=>!major.includes(a));
+      const rows=['あ','か','さ','た','な','は','ま','や','ら','わ','その他'];
+      const sortedRest=[...rest].sort((a,b)=>{
+        const ra=cinemaReading(a.name), rb=cinemaReading(b.name);
+        if(ra&&rb) return ra<rb?-1:ra>rb?1:0;
+        if(ra) return -1; if(rb) return 1; return 0;
+      });
+      for(const row of rows){
+        const inRow=sortedRest.filter(a=>cinemaGojuonRow(a.name)===row);
+        if(!inRow.length) continue;
+        h+='<div class="cinesect">'+row+'</div><div class="cinegrid">'
+          +inRow.map(cinemaAreaBtn).join('')+'</div>';
+      }
+    }
+    const prefName=(CINEMA_PREFS.find(p=>p[1]===c.pref)||['東京都'])[0];
+    h+='<button type="button" class="cineprefbtn" onclick="cinemaOpenPrefSheet()">'+esc(prefName)+' ▾</button>';
+    if(c.prefSheet){
+      h+='<div class="cineprefsheet" onclick="if(event.target===this)cinemaClosePrefSheet()"><div class="cineprefcard">'
+        +'<h3>都道府県を選ぶ</h3><div class="cineprefgrid">'
+        +CINEMA_PREFS.map(p=>'<button type="button" class="btn'+(p[1]===c.pref?' on':'')+'" onclick="cinemaSetPref('+p[1]+')">'+p[0]+'</button>').join('')
+        +'</div></div></div>';
+    }
+  } else if(c.tab==='region' && c.area){
+    h+='<div class="btnrow" style="margin:0 0 10px"><button type="button" class="btn small" onclick="cinemaBackToAreas()">‹ 地域一覧</button></div>'
+      +cinemaDatesHTML()+cinemaResultsHTML();
+  } else if(c.tab==='near'){
+    h+=cinemaDatesHTML();
+    if(c.geoState==='asking') h+='<div class="cineempty">現在地を確認してるよ…</div>';
+    else if(c.geoState==='denied') h+='<div class="cineempty">現在地を使えなかったよ。地域一覧から選んでね。</div>';
+    else h+=cinemaResultsHTML();
+  } else {
+    h+=cinemaDatesHTML();
+    const saved=cinemaCheckins();
+    if(!saved.length && !c.loading) h+='<div class="cineempty">まだお気に入りの映画館がないよ。地域一覧か現在地で映画館のお気に入りを押すと、その映画館で上映しているところがここに出るよ。</div>';
+    else h+=cinemaResultsHTML();
+  }
+  body.innerHTML=h;
 }
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
@@ -2426,6 +2612,8 @@ function renderDetail(){
   h+='<div class="dtop"><div class="dpostercol"><button type="button" class="dposter" onclick="openPosterZoom(this)" aria-label="ポスターを拡大">'
     +(poster?'<img src="'+escA(poster)+'" alt="" onerror="this.remove()">':'<div class="pfb2">'+esc(ctx.title||'')+'</div>')+(ctx.tmdbId?'<span id="dflag">'+flagHTML(ctx.tmdbId)+'</span>':'')
     +'</button><div class="dvote" id="dvote">'+detailVoteHTML(ctx,null)+'</div>'
+    /* v3.9.138 本人「映画館検索はTmdb6.6/10ってところの下にボタン移動させて」 */
+    +'<div id="dtheaterwrap" style="display:none"><div id="dtheater"></div></div>'
     +'</div><div class="drightcol"><div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false)+'</div>'
     +detailToggleHTML(ctx)
     +'</div></div>';
@@ -2435,8 +2623,6 @@ function renderDetail(){
     h+='<div class="axchips">'+ctx.reasons.map(r=>'<span class="axchip">'+esc(r)+'</span>').join('')+'</div>';
   if(ctx.axisDetail) h+='<div class="daxis">'+axisBarsHTML(ctx.axisDetail)+'</div>';
   h+='<div class="dactions" id="dactions">'+detailActionsHTML(ctx)+'</div>';
-  /* v3.9.136 本人「劇場でやってるやつどこで見れるかみたいなやつつけてほしい」「映画館検索ってやつ」 */
-  h+='<div class="dsect" id="dtheaterwrap" style="display:none"><div class="dsecttl">劇場</div><div id="dtheater"></div></div>';
   h+='<div class="dsect" id="dprovwrap" style="display:none"><div class="dsecttl">観る</div><div id="lbprov"></div></div>';
   h+='<div class="dsect" id="dostwrap" style="display:none"><div class="dsecttl">サントラ</div><div id="dost"></div></div>';
   const ovHtml=detailSynopsisHTML(ctx,null);
@@ -6338,6 +6524,25 @@ function provDetailText(e){
   if(!lines.length) lines.push('日本での配信・レンタル・購入情報なし');
   return lines.join('\n'); /* 本人2026-12-23「TMDbで調べ〜みたいな説明文は書かなくていい」出典行は出さない */
 }
+function provDeepLink(name, title){
+  const base=String(name||'').replace(/（広告付き）$/,'').trim();
+  const q=encodeURIComponent(title||'');
+  if(!q) return null;
+  const map={
+    'Amazon Prime Video':'https://www.amazon.co.jp/s?k='+q+'&i=instant-video',
+    'Amazon Video':'https://www.amazon.co.jp/s?k='+q+'&i=instant-video',
+    'Netflix':'https://www.netflix.com/search?q='+q,
+    'U-NEXT':'https://video.unext.jp/freeword?query='+q,
+    'Disney Plus':'https://www.disneyplus.com/ja-jp/search?q='+q,
+    'Hulu':'https://www.hulu.jp/search?q='+q,
+    'Apple TV':'https://tv.apple.com/jp/search?term='+q,
+    'Apple TV Store':'https://tv.apple.com/jp/search?term='+q,
+    'ABEMA':'https://abema.tv/search?q='+q,
+    'FOD':'https://fod.fujitv.co.jp/search/?q='+q,
+    'MUBI':'https://mubi.com/ja/search/films?query='+q
+  };
+  return map[base] || null;
+}
 async function fillLbProv(tmdbId){
   const lp=$('lbprov'), wrap=$('dprovwrap');
   if(!lp) return;
@@ -6361,8 +6566,13 @@ async function fillLbProv(tmdbId){
              JustWatchリンクで着地（捏造URLは作らない）。 */
           /* v3.9.67 本人「ここサブスクの名前の文字いらない」: アイコンだけ（名前はaria-labelに残す） */
           const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'');
-          return e.link
-            ? '<a class="provlogo" href="'+escA(e.link)+'" target="_blank" rel="noopener" aria-label="'+escA(pv.name)+'で観る">'+inner+'</a>'
+          /* v3.9.138 本人「サブスクのアイコン押したらそのアプリのその映画に
+             飛んでほしい」「映画のカードの中の場合ね」: JustWatchではなく
+             各サービスの作品検索へ直接飛ぶ（アプリが開く）。個別IDは
+             捏造しないので題名検索で着地させる。 */
+          const href=provDeepLink(pv.name, (LB&&LB.title)||'') || e.link;
+          return href
+            ? '<a class="provlogo" href="'+escA(href)+'" target="_blank" rel="noopener" aria-label="'+escA(pv.name)+'で観る">'+inner+'</a>'
             : '<div class="provlogo">'+inner+'</div>';
         }).join('')+'</div>'
       : '<div class="provnone">なし</div>')
@@ -7405,7 +7615,7 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1', mode:'' };
+const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1', mode:'' };
 let UI=Object.assign({}, UI_DEFAULTS);
 function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
@@ -7439,130 +7649,27 @@ function setAppMode(m){
 /* v3.9.135 本人「開発者モードに電卓のカギかけて」「33rpmみたいに」:
    33RPM（music-standalone）の電卓を型ごと移植。コードは
    Damplow/Arcanum/33RPMの開発者コードと同一（ハッシュ照合のみ）。
-   見た目・キー配置・キー音・判定は＝・外側タップで戻る、まで同じ。
-   成功音（ショットガン）と失敗時の猫も33RPMと同じリンク共有コピー
-   から取得し、公開ファイルには入れない。公開モードへ戻すのは
+   見た目・キー配置・判定は＝・外側タップで戻る、まで同じ。
+   v3.9.138 SEは全部外した（キー音・成功音なし、失敗時の猫は無音）。
+   公開モードへ戻すのは
    カギなし（設定一番下の公開モードボタン）。 */
 const DEV_KEY_HASH='9f32b95b67460e416e20212a0a24dfd9b606248615656b62d2637722a2d2a1fc';
 /* --- 電卓（Damplow app-core.js / app-settings.js から型を移植） ---
-   見た目・キー配置・キー音・判定は＝・外側タップで戻る、まで同じ。
-   成功音（ショットガン）と失敗時の猫はDamplowと同じ
-   リンク共有コピーから取得し、公開ファイルには入れない。 */
-const ACTRESS_LOCK_SHOTGUN_URL = 'https://drive.usercontent.google.com/download?id=1LJ4Rxk9cojBfJoerukNOlqwoCaYUdBm3&export=download&confirm=t';
-const ACTRESS_LOCK_CAT_URL = 'https://drive.usercontent.google.com/download?id=1H1L4FOw5YBAQZRe6UhqfxToH-KAhsArc&export=download&confirm=t';
-const ACTRESS_LOCK_REGISTER_B64 = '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';
+   見た目・キー配置・判定は＝・外側タップで戻る、まで同じ。
+   SEは無し（v3.9.138）。失敗時の猫だけ無音で出す。 */
 let devCalcPin='', devCalcErr='';
-let actressLockAC=null, actressLockRegisterBuf=null, actressLockRegisterLoading=false;
-let actressLockPendingBeeps=[];
-function actressLockACtx(){
-  /* ambient: mixes with other apps' music instead of stopping
-     it (v3.266). The calculator used to force 'playback'. */
-  /* ...but never downgrade the session under a playing ♫
-     track (its manner setting may hold 'playback'; flipping
-     to ambient mid-song would mute it on silent switch). */
-  if(navigator.audioSession && !window.__popSounding) { try{ navigator.audioSession.type='ambient'; }catch(e){} }
-  if(!actressLockAC) actressLockAC=new (window.AudioContext||window.webkitAudioContext)();
-  if(actressLockAC.state==='suspended' || actressLockAC.state==='interrupted'){
-    const pr=actressLockAC.resume(); if(pr && pr.catch) pr.catch(function(){});
-  }
-  return actressLockAC;
-}
-function actressLockUnlock(){
-  /* iOS only unlocks WebAudio inside a tap gesture: play a
-     silent buffer while the gesture is still live, so the
-     first key press is not silent. */
-  try{
-    const ac=actressLockACtx();
-    const src=ac.createBufferSource();
-    src.buffer=ac.createBuffer(1,1,ac.sampleRate);
-    src.connect(ac.destination); src.start(0);
-  }catch(e){}
-}
-function devCalcGain(){
-  /* v3.266: not scaled by the click volume -- scaling the
-     quiet register clip
-     (mean -28.6dB) by it made key presses inaudible on
-     iPhone. Damplow plays it at full SE volume (gain 1.25);
-     only the sound on/off switch applies here. */
-  return (typeof UI!=='undefined' && UI && !UI.sndOn)? 0 : 1;
-}
-function actressLockPlay(buf, rate, gainV, delay){
-  if(!buf) return;
-  const ac=actressLockACtx();
-  const start=function(){
-    try{
-      const src=ac.createBufferSource(); src.buffer=buf; src.playbackRate.value=rate||1;
-      const g=ac.createGain(); g.gain.value=(gainV||1)*devCalcGain();
-      src.connect(g); g.connect(ac.destination);
-      src.start(ac.currentTime+(delay||0));
-    }catch(e){}
-  };
-  /* Scheduling on a suspended context freezes the sound at
-     currentTime until some later resume; wait for the resume
-     first so the press sounds immediately. */
-  if(ac.state==='running') start();
-  else { const pr=ac.resume(); if(pr && pr.then) pr.then(start).catch(start); else start(); }
-}
-async function actressLockLoadRegister(){
-  if(actressLockRegisterBuf || actressLockRegisterLoading) return;
-  actressLockRegisterLoading=true;
-  try{
-    const bin=atob(ACTRESS_LOCK_REGISTER_B64);
-    const arr=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
-    actressLockRegisterBuf=await actressLockACtx().decodeAudioData(arr.buffer);
-    const q=actressLockPendingBeeps; actressLockPendingBeeps=[];
-    q.filter(b=>Date.now()-b[2]<4000).forEach((b,i)=>actressLockBeep(b[0],b[1],i*0.07));
-  }catch(e){} finally{ actressLockRegisterLoading=false; }
-}
-function actressLockBeep(freq, dur, delay){
-  try{
-    actressLockUnlock();
-    actressLockLoadRegister();
-    if(!actressLockRegisterBuf){
-      if(actressLockPendingBeeps.length<12) actressLockPendingBeeps.push([freq,dur,Date.now()]);
-      return;
-    }
-    actressLockPlay(actressLockRegisterBuf, 1, 1.25, delay);
-  }catch(e){}
-}
-/* v3.326 (Shoma 2026-12-22 01:27: 他のアプリでも頼む。
-   damplow以外): the passcode-success shotgun + FAH shout at
-   about half its old loudness here -- gain 0.397, half of
-   the 0.794 Damplow still uses (Damplow itself unchanged).
-   Both play paths below share this constant. */
-const DEV_CALC_SHOTGUN_GAIN=0.397;
-let devCalcShotgunBuf=null, devCalcShotgunLoading=false, devCalcPendingShotgun=0;
-async function devCalcLoadShotgun(){
-  if(devCalcShotgunBuf || devCalcShotgunLoading) return;
-  devCalcShotgunLoading=true;
-  try{
-    const res=await fetch(ACTRESS_LOCK_SHOTGUN_URL);
-    if(!res.ok) throw new Error('shotgun HTTP '+res.status);
-    devCalcShotgunBuf=await actressLockACtx().decodeAudioData(await res.arrayBuffer());
-    if(devCalcPendingShotgun && Date.now()-devCalcPendingShotgun<20000){
-      devCalcPendingShotgun=0;
-      actressLockPlay(devCalcShotgunBuf, 1, DEV_CALC_SHOTGUN_GAIN, 0);
-    }
-  }catch(e){} finally{ devCalcShotgunLoading=false; }
-}
 function actressLockResult(ok){
+  /* v3.9.138 SEなし: 成功音は鳴らさない。失敗時の猫は無音で出すだけ */
+  if(ok) return;
   try{
-    if(ok){
-      actressLockACtx();
-      if(devCalcShotgunBuf) actressLockPlay(devCalcShotgunBuf, 1, DEV_CALC_SHOTGUN_GAIN, 0);
-      else { devCalcPendingShotgun=Date.now(); devCalcLoadShotgun(); }
-    }else{
-      const old=document.getElementById('actlock-cat'); if(old) old.remove();
-      const img=document.createElement('video');
-      img.id='actlock-cat'; img.src=ACTRESS_LOCK_CAT_URL; img.playsInline=true;
-      img.volume=devCalcGain();
-      img.style.cssText='position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:10011;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
-      document.body.appendChild(img);
-      const pr=img.play();
-      if(pr && pr.catch) pr.catch(()=>{ try{ img.muted=true; const p2=img.play(); if(p2 && p2.catch) p2.catch(()=>{}); }catch(e){} });
-      setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1600);
-    }
+    const old=document.getElementById('actlock-cat'); if(old) old.remove();
+    const img=document.createElement('video');
+    img.id='actlock-cat'; img.src=ACTRESS_LOCK_CAT_URL; img.playsInline=true;
+    img.muted=true; img.volume=0;
+    img.style.cssText='position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:10011;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+    document.body.appendChild(img);
+    const pr=img.play(); if(pr && pr.catch) pr.catch(()=>{});
+    setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1600);
   }catch(e){}
 }
 function damplowCalculatorHTML(pin, handler){
@@ -7590,7 +7697,7 @@ pad += '<div style="display:flex;align-items:center;justify-content:space-betwee
 pad += '</div><div class="fxplate">';
 pad += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
 ['log','ln','eˣ','aⁿ','ˣ√y','°\'"','sin','cos','tan','√'].forEach(k=>{
-  pad += '<div><div class="fxfnlab">' + k + '</div><button onclick="actressLockBeep(880,0.07)" class="fxkey fxfn" style="width:100%"></button></div>';
+  pad += '<div><div class="fxfnlab">' + k + '</div><button type="button" class="fxkey fxfn" style="width:100%"></button></div>';
 });
 pad += '</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:9px">';
 [['7','fxnum'],['8','fxnum'],['9','fxnum'],['del','fxred'],['C','fxred'],
@@ -7600,7 +7707,7 @@ pad += '</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7
   if(!cls){ pad += '<span></span>'; return; }
   const label = k === 'del'? 'C': (k === 'C'? 'AC': k);
   const act = (k === '×' || k === '÷' || k === '+' || k === '−' || k === '.' || k === 'π')
-    ? 'actressLockBeep(1047,0.07)' : handler + '(\'' + k + '\')';
+    ? 'void(0)' : handler + '(\'' + k + '\')';
   pad += '<button onclick="' + act + '" class="fxkey ' + cls + '">' + label + '</button>';
 });
 pad += '</div></div></div></div>';
@@ -7635,19 +7742,17 @@ function devCalcOpen(){
     document.body.appendChild(ov);
   }
   ov.style.display='block';
-  actressLockUnlock();
   devCalcRender();
-  try{ actressLockLoadRegister(); devCalcLoadShotgun(); }catch(e){}
 }
 function devCalcClose(){
   const ov=$('devcalc-ov'); if(ov) ov.style.display='none';
   devCalcPin=''; devCalcErr='';
 }
 function devCalcKey(k){
-  if(k==='del'){ actressLockBeep(697,0.09); devCalcPin=devCalcPin.slice(0,-1); }
-  else if(k==='C'){ actressLockBeep(697,0.12); devCalcPin=''; }
-  else if(k==='='){ actressLockBeep(1209,0.09); devCalcSubmit(); return; }
-  else { actressLockBeep(1209,0.09); if(devCalcPin.length<8) devCalcPin+=k; }
+  if(k==='del'){ devCalcPin=devCalcPin.slice(0,-1); }
+  else if(k==='C'){ devCalcPin=''; }
+  else if(k==='='){ devCalcSubmit(); return; }
+  else { if(devCalcPin.length<8) devCalcPin+=k; }
   devCalcErr='';
   devCalcRender();
 }
@@ -7671,13 +7776,14 @@ function applyUI(){
   document.body.style.lineHeight=lhMap[UI.lh]||'1.6';
 }
 
-/* ================= sound =================
-   クリック音は <head> の共有実装（Damplow正本素材・gain 0.02固定・
-   音量バーなし）。ここでは設定でオンにした時の試し鳴らしだけ橋渡しする。 */
-function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
-
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.138', d:'2026年12月24日', notes:[
+    'PopcornのSEを全部外した。クリック音も電卓のキー音も鳴らないので、ボタンを押してもApple Musicの曲は止まらない。音が出るのは予告が鳴っている時だけ',
+    '映画館検索をアプリ内で完結する形にした。TMDb評価の下のボタンから、地域一覧（主要地域→五十音順、右下で県切替）／現在地（近い順）／お気に入りと日付を選んで、上映している映画館と上映時刻をそのまま見られる。外部サイトへは飛ばない。上映中の映画だけに出る',
+    '「予告編を再生」の文字が明るい面に生成りで読めなかったのを、濃い文字で大きくした。キャッチコピーは外した',
+    '映画のカードの中のサブスクアイコンを押すと、そのサービスのその映画の検索へ直接飛ぶようにした',
+    '詳細シートがスクロールできなかったのを直した。似ている作品から飛んだ時は1つ前のカードに戻れるようにし、バツボタンは全部「←」に変えた'] },
   { v:'3.9.137', d:'2026年12月24日', notes:[
     '映画館検索の見た目をPopcornの形式に合わせた'] },
   { v:'3.9.136', d:'2026年12月24日', notes:[
@@ -8205,7 +8311,6 @@ const SR_ICONS={
   drive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 19a4.5 4.5 0 1 1 .42-8.98 6 6 0 0 1 11.5 1.38A3.9 3.9 0 0 1 17.5 19z"/></svg>',
   font:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 12 4l7 16"/><path d="M7.6 14h8.8"/></svg>',
   lh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h11M4 17h11"/><path d="M18.5 4v16M18.5 4 16 6.5M18.5 4l2.5 2.5M18.5 20 16 17.5M18.5 20l2.5-2.5"/></svg>',
-  snd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>',
   tmdb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.8-4.8"/></svg>',
   data:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13"/><path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/></svg>',
   hist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 8.6A8.5 8.5 0 1 1 3.6 13"/><path d="M4 3.8V9h5.2"/><path d="M12 8v4.5l3 2"/></svg>',
@@ -8225,7 +8330,6 @@ function renderSettings(){
     + setRow(SR_ICONS.font,'文字設定', FS_LABEL[UI.fs]||'標準', "openPanel('font')")
     + setRow(SR_ICONS.lh,'行間', LH_LABEL[UI.lh]||'標準', "openPanel('lh')")
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
-    + setRow(SR_ICONS.snd,'サウンド', UI.sndOn ? 'オン' : 'オフ', "openPanel('sound')")
     + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
     + setRow(SR_ICONS.about,'YouTube', '本体ログインで広告対策', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
@@ -8247,7 +8351,7 @@ function renderSettings(){
   el.innerHTML=h;
   renderSyncStatus();
 }
-const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'TMDb連携', youtube:'YouTube', font:'文字設定', lh:'行間', display:'画面の質感', sound:'サウンド', data:'データ', about:'このアプリについて' };
+const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'TMDb連携', youtube:'YouTube', font:'文字設定', lh:'行間', display:'画面の質感', data:'データ', about:'このアプリについて' };
 let panelKey=null;
 function openPanel(key){
   panelKey=key;
@@ -8345,12 +8449,6 @@ function renderPanel(){
       +optRow('オフ（前の見た目）', UI.win95===false, 'setWin95Off()')
       +'</div>';
   }
-  else if(key==='sound'){
-    h='<div class="groupcard">'
-      +optRow('オン', UI.sndOn, 'setSnd(true)')
-      +optRow('オフ', !UI.sndOn, 'setSnd(false)')
-      +'</div>';
-  }
   else if(key==='data'){
     h='<div class="card"><div style="font-weight:700">データ</div><div class="btnrow">'
       +'<button class="btn" onclick="exportData()">エクスポート</button>'
@@ -8376,7 +8474,6 @@ function saveProfileName(){
 }
 function setFs(v){ UI.fs=v; saveUI(); applyUI(); renderPanel(); }
 function setLh(v){ UI.lh=v; saveUI(); applyUI(); renderPanel(); }
-function setSnd(on){ UI.sndOn=!!on; saveUI(); renderPanel(); if(UI.sndOn) playTap(); }
 function setWTheme(k){ UI.wtheme=/^[1-6]$/.test(k)?k:'1'; UI.win95=true; saveUI(); applyUI(); renderPanel(); pinNav(); }
 function setWin95Off(){ UI.win95=false; saveUI(); applyUI(); renderPanel(); pinNav(); }
 
@@ -9832,6 +9929,7 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
 /* detail views: settings panel and history panel swipe right anywhere to go back */
 swipeBack($('settingspanel'), $('settingspanel'), ()=>$('settingsmain'), ()=>{ closePanel(); }, ()=>!!panelKey);
 swipeBack($('histpanel'), $('histpanel'), null, ()=>{ closeHist(); }, ()=>histOpen);
+swipeBack($('cinemapanel'), $('cinemapanel'), null, ()=>{ closeCinemaSearch(); }, ()=>!!CINEMA);
 /* film detail (lightbox): drag the card right to close */
 swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>{ closeLightbox(); },
   e=>!!(e.target.closest && e.target.closest('.lbcard')) && $('lightbox').classList.contains('open'));
@@ -10109,7 +10207,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.137';
+const APP_VERSION='3.9.138';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
