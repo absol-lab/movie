@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.128">
+<meta name="app-version" content="3.9.129">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -979,6 +979,20 @@ body.win95[data-wtheme="1"] .fmband .fm{ color:#5A4A3A; }
 body.win95[data-wtheme="1"] .fmband .fm.on{ background:#7A1E2B; color:#FFF3D6; }
 body.win95[data-wtheme="1"] .fmband .fm-rate{ color:#9A5B00; }
 body.win95[data-wtheme="1"] .fmband .fm-rate.dim{ color:#8A7A66; }
+/* v3.9.129 本人「見にくい」: 詳細シートは生成りの地なのに、
+   見出し・ジャンルのチップ・タブ・ラベル等の副文字が地（カーテン）
+   用の薄い金 #E8C87A のままで読めなかった。地と文字色はセット:
+   生成りの面の上は全部濃い茶にする */
+body.win95[data-wtheme="1"] #lightbox .lbcard .dphead,
+body.win95[data-wtheme="1"] #lightbox .lbcard .tagchip,
+body.win95[data-wtheme="1"] #lightbox .lbcard .axchip,
+body.win95[data-wtheme="1"] #lightbox .lbcard .note,
+body.win95[data-wtheme="1"] #lightbox .lbcard .dtoggle button,
+body.win95[data-wtheme="1"] #lightbox .lbcard .provtab,
+body.win95[data-wtheme="1"] #lightbox .lbcard .provnone,
+body.win95[data-wtheme="1"] #lightbox .lbcard .dactgrid label,
+body.win95[data-wtheme="1"] #lightbox .lbcard .ostmeta{ color:#5A4A3A; }
+body.win95[data-wtheme="1"] #lightbox .lbcard .provtab.on{ color:#14100C; }
 body.win95[data-wtheme="1"]::before,
 body.win95[data-wtheme="1"]::after{
   content:""; position:fixed; top:0; bottom:0; width:6px; z-index:29;
@@ -7344,6 +7358,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.129', d:'2026年12月24日', notes:[
+    '詳細の薄い金文字を見える色にした。生成りの地の上では濃い茶にした'] },
   { v:'3.9.128', d:'2026年12月24日', notes:[
     '下のタブの白黒ギザギザの線を長く細くした。太く短い山型だったのを、横に長く走る細いジグザグの帯にした',
     '検索で入力したあと映画からドラマなどへ切り替えても、入力した言葉が消えないようにした。切り替え先でもその言葉で検索する'] },
@@ -9719,7 +9735,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.128';
+const APP_VERSION='3.9.129';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
