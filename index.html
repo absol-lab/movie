@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.90">
+<meta name="app-version" content="3.9.91">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6166,6 +6166,22 @@ const personSearch={
   cast:{ q:'', results:[], seq:0, timer:null }
 };
 let personDetail=null; /* {kind,id,name,works,loading} */
+/* v3.9.91 本人「こっからキャスト一覧に戻った時見てたところに
+   戻って欲しい」: 一覧のカードから人物詳細を開く時にスクロール
+   位置を覚え、戻るボタン／スワイプ戻りのどちらでも見ていた所へ
+   戻す。詳細・予告・Fanから開いた時は一覧の位置を上書きしない。 */
+const personListScroll={ cast:null, directors:null };
+function rememberPersonListScroll(kind){
+  if(kind!=='cast' && kind!=='directors') return;
+  personListScroll[kind]=window.scrollY
+    || document.documentElement.scrollTop || 0;
+}
+function restorePersonListScroll(kind){
+  const y=personListScroll[kind];
+  if(typeof y!=='number') return;
+  const go=()=>{ try{ window.scrollTo(0,y); }catch(e){} };
+  go(); requestAnimationFrame(go);
+}
 function onDirQueryInput(v){ onPersonQueryInput('directors', v); }
 function onCastQueryInput(v){ onPersonQueryInput('cast', v); }
 function doDirSearch(){ runPersonSearch('directors'); }
@@ -6254,10 +6270,11 @@ function personCardHTML(kind, p){
   const img=p.profile_path ? 'https://image.tmdb.org/t/p/w185'+p.profile_path : null;
   const known=(p.known_for||[]).filter(m=>m && (m.title||m.name)).length;
   return slimCardHTML({ poster:img, title:p.name||'', showTitle:true,
-    onclick:"openPersonDetail('"+kind+"',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'))\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
+    onclick:"openPersonDetail('"+kind+"',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'),true)\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
     band:[['代表作', known?known+'本':null]] });
 }
-async function openPersonDetail(kind, id, name, profile){
+async function openPersonDetail(kind, id, name, profile, fromList){
+  if(fromList) rememberPersonListScroll(kind); /* v3.9.91 一覧の見ていた所を覚える */
   personSortOpen=false; personWheelSel=null;
   /* v3.9.45 本人「絶対公開順じゃない」: 並び順が人物をまたいで残り、
      前の人物で評価高い順にすると次の人物の出演作もその順で出ていた。
@@ -6297,7 +6314,7 @@ function closePersonDetail(){
   const k=personDetail && personDetail.kind;
   personDetail=null; personSortOpen=false; personWheelSel=null;
   searchMode='browse';
-  if(k){ searchKind=k; renderSearch(); }
+  if(k){ searchKind=k; renderSearch(); restorePersonListScroll(k); }
 }
 function personWorkCardHTML(m, i){
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
@@ -6454,11 +6471,17 @@ function directorStats(){
 }
 function directorCardHTML(d){
   return slimCardHTML({ poster:d.poster, title:d.name, showTitle:true,
-    onclick:"openDirector(this.getAttribute('data-dir'))\" data-dir=\""+escA(d.name),
+    onclick:"openDirector(this.getAttribute('data-dir'),true)\" data-dir=\""+escA(d.name),
     band:[['観た', d.watched.length+'本'], ['全', d.total+'本']] });
 }
-function openDirector(name){ dirDetail=name; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){} }
-function closeDirector(){ dirDetail=null; searchMode='browse'; renderSearch(); }
+function openDirector(name, fromList){
+  if(fromList) rememberPersonListScroll('directors');
+  dirDetail=name; renderDirectors(); try{ window.scrollTo(0,0); }catch(e){}
+}
+function closeDirector(){
+  dirDetail=null; searchMode='browse'; renderSearch();
+  restorePersonListScroll('directors');
+}
 function renderDirectors(){
   syncSearchHead();
   const wrap=$('directorswrap'); if(!wrap) return;
@@ -6579,16 +6602,20 @@ function castCardHTML(p){
      中身をやめ、TMDb人物詳細の出演作全部（公開日順／評価高い順の
      ホイール付き）を開く。検索側の人物カードと同じ中身に統一。 */
   return slimCardHTML({ poster:img, title:p.name, showTitle:true,
-    onclick:"openPersonDetail('cast',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'))\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
+    onclick:"openPersonDetail('cast',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'),true)\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
     band:[['出演', p.films.length+'本'], ['観た', p.watched+'本']] });
 }
 function openCast(id){
+  rememberPersonListScroll('cast');
   castDetail=id; castWorks=[];
   renderCast();
   try{ window.scrollTo(0,0); }catch(e){}
   loadCastWorks(id);
 }
-function closeCast(){ castDetail=null; castWorks=[]; searchMode='browse'; renderSearch(); }
+function closeCast(){
+  castDetail=null; castWorks=[]; searchMode='browse'; renderSearch();
+  restorePersonListScroll('cast');
+}
 async function loadCastWorks(personId){
   if(!getTmdbToken()) return;
   try{
@@ -6721,6 +6748,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.91', d:'2026年12月24日', notes:[
+    '人物詳細からキャスト一覧に戻った時、一覧で見ていた所に戻るようにした。戻るボタンでも左スワイプでも同じ。監督一覧も同じ形にした'] },
   { v:'3.9.90', d:'2026年12月24日', notes:[
     '検索トップのサブスクのアイコンも壁と同じ形に統一した。見放題タブでは見放題のアイコンだけが出て、プライムビデオとApple TVは1個ずつになる。レンタル・購入タブではレンタル・購入のアイコン（Amazon VideoとApple TV Store）だけが出る。タブを切り替えると、プライムとApple TVは対応する側へ選択が引き継がれる'] },
   { v:'3.9.89', d:'2026年12月24日', notes:[
@@ -8412,9 +8441,10 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
       setTimeout(()=>{
         cur.classList.remove('swiping'); cur.style.transition=''; cur.style.transform='';
         if(tgt.act){
-          /* 検索の中の一個前の画面へ（検索トップ・人物一覧など） */
+          /* 検索の中の一個前の画面へ（検索トップ・人物一覧など）。
+             v3.9.91 人物一覧へ戻る時は見ていた所へ復元するので、
+             ここで先頭へ飛ばさない（検索入力の取消は自身で先頭へ）。 */
           tgt.act();
-          try{ window.scrollTo(0,0); }catch(_){}
           pinNav();
           return;
         }
@@ -8586,7 +8616,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.90';
+const APP_VERSION='3.9.91';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
