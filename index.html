@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.129">
+<meta name="app-version" content="3.9.130">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1017,26 +1017,27 @@ body.win95[data-wtheme="1"] #nav{
      ジグザグの帯。周期112px・山22px・帯22px・斜面21.4度にした */
   /* v3.9.128 本人「多分ねギザギザの線が短いんだと思う」
      「もしくは今の長さであれば線を細くするか、どっちか」:
-     両方寄せて合う方にする。周期112→160pxで斜面の線を
-     60→84pxへ長くし、帯22→16pxへ細くする。山24px・
-     斜面16.7度（山の内角147度）。太く短い山型から、
-     長く細い横走りのジグザグ帯へ */
-  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='40'><rect width='160' height='40' fill='%23F5EDD8'/><polygon points='0,0 80,24 160,0 160,16 80,40 0,16' fill='%2314100C'/><polygon points='0,-40 80,-16 160,-40 160,-24 80,0 0,-24' fill='%2314100C'/></svg>");
+     周期160px・山24px・帯16px・斜面84px・16.7度にした */
+  /* v3.9.130 本人「ちょっとギザギザ縮小して」「というか、太すぎ」:
+     全体を少し縮小し、帯は比例よりさらに細くする。
+     周期160→128px・高さ40→30px・山24→20px・帯16→10px。
+     斜面67px・17.4度で、長さの感じは残して太さだけ落とす */
+  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='30'><rect width='128' height='30' fill='%23F5EDD8'/><polygon points='0,0 64,20 128,0 128,10 64,30 0,10' fill='%2314100C'/><polygon points='0,-30 64,-10 128,-30 128,-20 64,0 0,-20' fill='%2314100C'/></svg>");
   background-color:#F5EDD8;
   background-image:var(--chevron);
-  background-size:160px 40px;
+  background-size:128px 30px;
   padding-top:7px; border-top:2px solid #14100C;
 }
 /* v3.9.119 本人「それはいらない」: 下タブ上のギザギザの山の帯は消す（タブ背景の細いギザギザは残す） */
 body.win95[data-wtheme="1"] .secttl{
-  /* v3.9.128: 見出し下も同じ長く細い帯（半分の大きさ） */
-  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='40'><rect width='160' height='40' fill='%23F5EDD8'/><polygon points='0,0 80,24 160,0 160,16 80,40 0,16' fill='%2314100C'/><polygon points='0,-40 80,-16 160,-40 160,-24 80,0 0,-24' fill='%2314100C'/></svg>");
+  /* v3.9.130: 見出し下も同じ縮小・細い帯（半分の大きさ） */
+  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='30'><rect width='128' height='30' fill='%23F5EDD8'/><polygon points='0,0 64,20 128,0 128,10 64,30 0,10' fill='%2314100C'/><polygon points='0,-30 64,-10 128,-30 128,-20 64,0 0,-20' fill='%2314100C'/></svg>");
   background-color:#F5EDD8;
   background-image:var(--chevron);
-  background-size:80px 20px;
+  background-size:64px 15px;
   background-repeat:repeat-x;
   background-position:left bottom;
-  padding-bottom:25px; border-bottom:2px solid #14100C;
+  padding-bottom:20px; border-bottom:2px solid #14100C;
 }
 
 body.win95[data-wtheme="2"]{ --bg:#1B2742; --panel:#ECE0CC; --panel2:#D8CBB9; --line:#33415E; --line2:#33415E; --tx:#FFFADB; --sub:#A9B4C6; --acc:#B38A00; --wface:#26324E; --wface2:#D8CBB9; --whi:#FFFADB; --wlight:#7286A3; --wshadow:#081531; --wdark:#190A05; --wsunken:#FFFADB; --wfacetx:#190A05; --wfacesub:#6B5B49; --wbtntx:#190A05; --wsunkentx:#190A05; --wtitle:#B38A00; --wtitletx:#190A05; --wsel:#631319; --wseltx:#FFFADB; --wchip:#B38A00; --wchiptx:#190A05; --wplay:#631319; --wplaytx:#FFFADB; --wnav:#B38A00; --wnavtx:#190A05; --wnavface:#26324E; --wnavfacetx:#FFFADB; --wbadge:#631319; --wbadgetx:#FFFADB; }
@@ -7358,6 +7359,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.130', d:'2026年12月24日', notes:[
+    '下のタブの白黒ギザギザを少し縮小して、線を細くした。太すぎた帯を落として、長く走る感じは残した'] },
   { v:'3.9.129', d:'2026年12月24日', notes:[
     '詳細の薄い金文字を見える色にした。生成りの地の上では濃い茶にした'] },
   { v:'3.9.128', d:'2026年12月24日', notes:[
@@ -9735,7 +9738,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.129';
+const APP_VERSION='3.9.130';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
