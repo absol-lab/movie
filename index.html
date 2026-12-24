@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.82">
+<meta name="app-version" content="3.9.83">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2229,8 +2229,8 @@ function ytSignIn(){
       callback: function(resp){
         if(resp && resp.access_token){
           rememberYtSignedIn();
-          ytSignInNote('ログイン済みです。予告編を再生して広告が出ないか確認してください。広告が残る時は、ホーム画面から開き直してもう一度再生してください。');
-          const b=$('ytsigninbtn'); if(b) b.textContent='ログイン済み（もう一度）';
+          ytSignInNote('Googleサインイン済みです。ただしこれはGoogle側だけで、広告を消すには上の「YouTube本体にログイン」も必要です。');
+          const b=$('ytsigninbtn'); if(b) b.textContent='Googleサインイン済み（もう一度）';
           /* 再生中の埋め込みはサインイン前に生まれている。作り直して
              サインイン済みの保存領域で生まれた埋め込みにする。 */
           if(LB && LB._trailerPlaying && LB._trailerKey) detailPlayTrailer(LB._trailerKey);
@@ -6462,6 +6462,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.83', d:'2026年12月24日', notes:[
+    '予告の広告対策を根本から直した。今までの「ログイン済み」はGoogle側のサインインだけで、YouTube本体のログインではなかったので、埋め込みにPremiumが渡っていなかった。設定→YouTubeの一番上に「YouTube本体にログイン」を付けた。押すとアプリの中でYouTubeが開くので（YouTubeアプリには飛ばない形）、Premiumのロゴと自分のアイコンが出ていれば本体ログイン済み、出ていなければその画面でログインして、✕で閉じてから予告の最初の再生ボタンを押してほしい。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログイン',
+  ]},
   { v:'3.9.82', d:'2026年12月24日', notes:[
     '予告の広告対策を根本から変えた。今まではスクロールで自動再生していたので、君が動画に触れる前に広告の判定が走ってログイン状態が見えていなかった。Arcanum・33RPMと同じく、最初の1本だけ再生ボタンをタップして始める形にした。一度触れた後は今まで通り縦スクロールで自動再生する。設定→YouTubeにログイン済みで、最初の再生ボタンを押してから見てほしい',
   ]},
@@ -6878,7 +6881,7 @@ function renderSettings(){
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
     + setRow(SR_ICONS.snd,'サウンド', UI.sndOn ? 'オン' : 'オフ', "openPanel('sound')")
     + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
-    + setRow(SR_ICONS.about,'YouTube', ytSignedInSession ? 'Googleサインイン済み' : '未ログイン', "openPanel('youtube')")
+    + setRow(SR_ICONS.about,'YouTube', '本体ログインで広告対策', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
@@ -6932,23 +6935,36 @@ function renderPanel(){
   }
   else if(key==='youtube'){
     h='<div class="card"><div style="font-weight:700">YouTube</div>'
-      /* v3.9.75 本人「ログイン押したらアプリ飛ぶ」＋「33RPMの弾くタブで
-         どうやってログイン・広告なしを成立させたか、ソースを実物で確認
-         して同じ形に」。33RPM現行 tsYtSignIn（music-standalone実ソース
-         確認）: 主経路はGSIポップアップ（initTokenClient、ux_mode popup、
-         scope openid email、同じクライアントID）で、アプリの中で
-         サインインが完結し、セッションがこのアプリの保存領域に残る。
-         埋め込みは tsEmbedHtml と同形（youtube.com、storage-access、
-         referrerpolicy、rel=0）で既に一致。v3.9.53 の素リンク
-         （ServiceLogin→continue youtube.com）は、押した先が
-         accounts.google.com でも、ログイン後の youtube.com への移動が
-         iOSユニバーサルリンクでYouTubeアプリを開いてしまった（実機）。
-         修正: 素リンクを廃止し、33RPMと同じGSIポップアップを唯一の
-         入口にする。33RPMにあるGSI未読込時の画面ごと移動フォール
-         バックは、まさにアプリへ飛ぶ経路なので入れず、読み込んで
-         もう一度押す形にする（ytSignIn内）。 */
-      +'<div class="btnrow" style="margin-top:8px"><button class="btn primary" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'ログイン済み（もう一度）':'YouTubeにログイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px">押すとアプリの中でログイン画面が開きます（YouTubeアプリには飛びません）。ログインしたら予告タブで最初の1本の再生ボタンを押して再生してください（動画に触れることでログイン状態が渡ります。一度触れた後は縦スクロールで自動再生します）。Premiumのアカウントなら広告なしになります。一度ログインすれば記憶されます。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div></div>';
+      /* v3.9.83 本人「でるね」「これってログインできてるのか？
+         ログイン済みとは書いてあるけど」（動画: 設定は「ログイン済み
+         （もう一度）」なのに押すとアカウント選択が出る）。
+         切り分け: その表示の根拠は GSI トークン取得成功時に書く
+         localStorage movie.ytSignedIn だけで、accounts.google.com
+         側のサインイン。youtube.com 本体の第一者セッションでは
+         ないので、埋め込みにPremiumは渡っていなかった。Arcanumは
+         アプリ内ブラウザでYouTube本体にログイン済み（2026-11-17
+         実機、トラッキング防止オフで広告消失）、33RPMは画面ごと
+         移動時代（v3.180）に本体セッションが保存領域に残っている。
+         Popcornだけ本体セッションが一度も作れていなかった:
+         素リンク youtube.com/ はユニバーサルリンクでYouTubeアプリ
+         へ飛び（v3.9.33実機）、ServiceLogin→continue youtube.com
+         もログイン後に飛んだ（v3.9.53→v3.9.75実機）。
+         根本の手当て: YouTube公式のアプリ連携設定
+         （youtube.com/.well-known/apple-app-site-association、
+         2026-12-24実取得）に「noappパラメータ付きURLは
+         ディープリンクから除外」と明記がある。?noapp=1 付きの
+         素リンク（targetなし）ならYouTubeアプリに飛ばず、
+         Arcanumで実証済みのアプリ内ブラウザのシートで開き、
+         その中でYouTube本体にログインすれば Popcorn の保存領域に
+         youtube.com の第一者セッションが作れる。開いた画面で
+         Premiumロゴ＋自分のアイコンが見えるかで、本体ログイン
+         済みかどうかを本人が目で確認できる（今までの表示は
+         その根拠にならなかった）。GSIは33RPM同形の補助として
+         残すが、表示は「Googleサインイン」と正直に分ける。 */
+      +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://www.youtube.com/?noapp=1">YouTube本体にログイン</a></div>'
+      +'<div class="note" style="margin-top:6px">広告を消すには、まず上のボタンで開いた画面の中でYouTube本体にログインしてください（YouTubeアプリには飛びません）。Premiumのロゴと自分のアイコンが出ていれば本体ログイン済みです。出ていなければ、その画面でログインしてください。終わったら✕で閉じて、予告タブで最初の1本の再生ボタンを押して再生してください。一度触れた後は縦スクロールで自動再生します。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div>'
+      +'<div class="btnrow" style="margin-top:8px"><button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'Googleサインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px">下のGoogleサインインはGoogle側のサインインだけで、それだけでは広告は消えません。今まで「ログイン済み」と出ていたのはこの状態でした。</div></div>';
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -8267,7 +8283,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.82';
+const APP_VERSION='3.9.83';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
