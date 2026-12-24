@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.104">
+<meta name="app-version" content="3.9.105">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2064,13 +2064,22 @@ function isExtraWork(m, baseTitles){
   if(isDoc && /\bmaking\b|\bbehind\b|featurette/i.test(title)) return true;
   if(isDoc && (m.vote_count||0)<5) return true;
   if(isDoc && baseTitles && baseTitles.length){
+    /* v3.9.105 本人「さっきも言ったけどこういうのはまとめてね」:
+       Reflections on Titanic のように元の作品名が題名の途中にある
+       ドキュメンタリー特典も、その作品の特典として一覧から外す */
     const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-    const ot=norm(m.original_title||m.title);
+    const ot=' '+norm(m.original_title||m.title)+' ';
     for(const b of baseTitles){
       const bn=norm(b);
-      if(bn && bn!==ot && ot.indexOf(bn+' ')===0) return true;
+      if(bn && bn.length>=4 && ot.trim()!==bn && ot.indexOf(' '+bn+' ')>=0) return true;
     }
   }
+  /* v3.9.105: キーワードに舞台裏系が付いたドキュメンタリーは特典
+     （Dreams: Cinema of the Subconscious は題名に Inception が無く、
+     キーワード behind the scenes でしか特典と分からない） */
+  if(isDoc && Array.isArray(m.keywords)
+     && m.keywords.some(k=>/behind the scenes|making of|featurette|dvd extras|bonus feature/i.test(String((k&&k.name)||k||''))))
+    return true;
   return false;
 }
 let EXTRAITEMS=[];
@@ -2101,7 +2110,9 @@ async function fillDetailExtras(ctx,d){
   const consider=(m,requirePrefix)=>{
     if(!m || !m.id || m.id===ctx.tmdbId || seen[m.id]) return;
     const ot=norm(m.original_title||m.title);
-    const prefixed=base && ot.indexOf(base+' ')===0;
+    /* v3.9.105 Reflections on Titanic 型（元の作品名が途中）も関連へ */
+    const prefixed=base && (ot.indexOf(base+' ')===0
+      || ((m.genre_ids||[]).indexOf(99)>=0 && (' '+ot+' ').indexOf(' '+base+' ')>=0));
     if(requirePrefix && !prefixed) return;
     if(!prefixed && !isExtraWork(m)) return;
     if(prefixed && !isExtraWork(m) && (m.genre_ids||[]).indexOf(99)<0
@@ -6138,8 +6149,11 @@ function bestPosterUrl(tmdbId, mediaType, size){
    一番センスある現地版が確定（キャッシュ済み）ならそれを最初から出す。
    未確定で取得できる（トークンあり）間は仮ポスターを出さずプレート。
    取得できない場合だけ手持ちのポスターを最初から出す（差し替えなし）。 */
+const posterShown={}; /* v3.9.105 一度出したポスターは覚えて、描き直しでプレートに戻さない（ちらつき防止） */
 function confirmedPosterUrl(tmdbId, mediaType, fallback, size){
   if(!tmdbId) return fallback||null;
+  const shown=posterShown[(mediaType||'movie')+':'+tmdbId];
+  if(shown) return shown.replace('/t/p/w185/','/t/p/'+(size||'w342')+'/');
   const best=bestPosterUrl(tmdbId, mediaType, size);
   if(best) return best;
   if(getTmdbToken()) return null;
@@ -6240,9 +6254,25 @@ function pumpPosterQueue(){
       .then(()=>{ posterActive--; pumpPosterQueue(); });
   }
 }
+let posterObserver=null;
 function scanPosters(){
   if(!getTmdbToken()) return;
-  document.querySelectorAll('figure.work[data-tmdb]:not([data-pdone]), .calposter[data-tmdb]:not([data-pdone]), button.poster[data-tmdb]:not([data-pdone])').forEach(el=>{
+  /* v3.9.105 本人「ポスターが消えたり出たりちらついている」:
+     一覧の全カード分を一度に取得・描画すると端末の画像メモリが
+     圧迫されて表示済みポスターまで消えては戻る。画面に近い
+     カードだけ確定ポスターを取りに行く。 */
+  const els=document.querySelectorAll('figure.work[data-tmdb]:not([data-pdone]), .calposter[data-tmdb]:not([data-pdone]), button.poster[data-tmdb]:not([data-pdone])');
+  if(typeof IntersectionObserver!=='undefined'){
+    if(!posterObserver) posterObserver=new IntersectionObserver(entries=>{
+      entries.forEach(en=>{ if(en.isIntersecting){ posterObserver.unobserve(en.target); scanPosterEl(en.target); } });
+    }, { rootMargin:'700px 0px' });
+    els.forEach(el=>posterObserver.observe(el));
+    return;
+  }
+  els.forEach(scanPosterEl);
+}
+function scanPosterEl(el){
+    if(el.getAttribute('data-pdone')) return;
     el.setAttribute('data-pdone','1');
     const id=parseInt(el.getAttribute('data-tmdb'),10);
     const media=el.getAttribute('data-media')||'movie';
@@ -6250,17 +6280,17 @@ function scanPosters(){
     const apply=path=>{
       const box=el.querySelector('.ph .poster')||el;
       if(box.querySelector('img')) return; /* 確定した1枚は差し替えない（点滅防止） */
-      const src=path ? 'https://image.tmdb.org/t/p/w342'+path
+      const src=path ? 'https://image.tmdb.org/t/p/w185'+path
                      : (el.getAttribute('data-fallback')||el.getAttribute('data-poster')||'');
       if(!src) return;
+      posterShown[media+':'+id]=src; /* v3.9.105 描き直しでも同じ1枚を最初から出す */
       const img=document.createElement('img');
-      img.alt=''; img.loading='lazy'; img.onerror=()=>img.remove(); img.src=src;
+      img.alt=''; img.loading='lazy'; img.decoding='async'; img.onerror=()=>img.remove(); img.src=src;
       box.appendChild(img);
     };
     const cached=bestPosterPath(id, media);
     if(cached){ apply(cached); return; }
     fetchBestPoster(id, media).then(apply);
-  });
 }
 function scanProviders(){
   scanPosters();
@@ -6460,6 +6490,35 @@ function personCardHTML(kind, p){
     onclick:"openPersonDetail('"+kind+"',"+p.id+",this.getAttribute('data-name'),this.getAttribute('data-profile'),true)\" data-name=\""+escA(p.name||'')+"\" data-profile=\""+escA(img||''),
     band:[['代表作', known?known+'本':null]] });
 }
+/* v3.9.105 本人「こういうのはまとめてね」: 出演作一覧に残る
+   ドキュメンタリーのうち票が少ないものはキーワードを見て、
+   舞台裏系（behind the scenes 等）が付いていれば特典として外す。
+   本物のドキュメンタリー（票が多い／キーワード無し）は残す。
+   判定は端末に覚えて再取得しない。 */
+const LS_EXTRAKW='movie.extrakw.v1';
+async function hideKeywordExtras(kind, personId, works){
+  const cands=works.filter(m=>(m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200);
+  if(!cands.length) return;
+  let cache={};
+  try{ cache=JSON.parse(storeGet(LS_EXTRAKW)||'{}')||{}; }catch(e){}
+  let changed=false;
+  await Promise.all(cands.map(async m=>{
+    let verdict=cache[m.id];
+    if(verdict==null){
+      try{
+        const j=await tmdbFetch('/movie/'+m.id+'/keywords');
+        verdict=isExtraWork(Object.assign({}, m, { keywords:(j&&j.keywords)||[] })) ? 1 : 0;
+      }catch(e){ return; }
+      cache[m.id]=verdict;
+      try{ storeSet(LS_EXTRAKW, JSON.stringify(cache)); }catch(e){}
+    }
+    if(verdict===1) changed=true;
+  }));
+  if(changed && personDetail && personDetail.id===personId && personDetail.kind===kind){
+    personDetail.works=personDetail.works.filter(m=>cache[m.id]!==1);
+    renderPersonBody(kind);
+  }
+}
 async function openPersonDetail(kind, id, name, profile, fromList){
   if(fromList) rememberPersonListScroll(kind); /* v3.9.91 一覧の見ていた所を覚える */
   personSortOpen=false; personWheelSel=null;
@@ -6492,6 +6551,7 @@ async function openPersonDetail(kind, id, name, profile, fromList){
       });
     if(personDetail && personDetail.id===id && personDetail.kind===kind){
       personDetail.works=works; personDetail.loading=false;
+      hideKeywordExtras(kind, id, works); /* v3.9.105 題名で分からない特典はキーワードで外す */
     }
   }catch(e){
     if(personDetail && personDetail.id===id){ personDetail.works=[]; personDetail.loading=false; }
@@ -6725,6 +6785,7 @@ function renderDirectors(){
 const LS_CAST='movie.cast.v3'; /* v3: v3.9.63 主演欠けキャッシュ破棄（旧は order0 を末尾化して主演を落としていた） */
 let castDetail=null;       /* TMDb person id */
 let castLoading=false;
+const castAttempted={}; /* v3.9.105 取得に失敗した作品を描き直しのたびに再取得して一覧がちらつく輪を断つ */
 let castError='';
 let castWorks=[];          /* 人物詳細の未登録代表作 */
 function castCacheLoad(){ try{ const c=JSON.parse(storeGet(LS_CAST)||'null'); return (c && typeof c==='object') ? c : {}; }catch(e){ return {}; } }
@@ -6737,7 +6798,8 @@ function castTargetFilms(){
 async function ensureCastData(){
   if(castLoading || !getTmdbToken()) return;
   const cache=castCacheLoad();
-  const missing=castTargetFilms().filter(t=>!cache['m'+t.tmdbId]);
+  const missing=castTargetFilms().filter(t=>!cache['m'+t.tmdbId] && !castAttempted[t.tmdbId]);
+  missing.forEach(t=>{ castAttempted[t.tmdbId]=1; });
   if(!missing.length) return;
   castLoading=true; castError='';
   renderCast();
@@ -6936,6 +6998,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.105', d:'2026年12月24日', notes:[
+    '出演作一覧でポスターが消えたり出たりちらついていたのを直した。一覧の全カード分を一度に取りに行って端末の画像メモリを圧迫していたのと、取得に失敗した作品を描き直しのたびに取り直して一覧を作り直す輪があった。画面に近いカードだけ取りに行き、一度出したポスターは描き直しでもプレートに戻さない',
+    '特典映像を関連にまとめる形をさらに徹底した。Reflections on Titanicのように元の作品名が題名の途中にあるもの、Dreams: Cinema of the Subconsciousのように題名では分からずキーワードに舞台裏と付いているものも一覧から外れる。本物のドキュメンタリーは残る'] },
   { v:'3.9.104', d:'2026年12月24日', notes:[
     '予告タブでYouTubeの操作表示（タイトル・再生ボタン・シークバーなど）が出ないようにした。動画に触れても表示は出ず、縦スクロールと音出しは今まで通り。詳細の予告編は今まで通り操作できる'] },
   { v:'3.9.103', d:'2026年12月24日', notes:[
@@ -8881,7 +8946,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.104';
+const APP_VERSION='3.9.105';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
