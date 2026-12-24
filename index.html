@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.107">
+<meta name="app-version" content="3.9.108">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -183,6 +183,8 @@ figure.work select.selin{ max-width:100%; }
 .modebar button.on{ color:var(--tx); font-weight:600; box-shadow:inset 0 -3px 0 var(--acc); }
 .moderow .modebar{ flex:none; flex-shrink:0; }
 .moderow .modebar button{ flex:0 0 40px; width:40px; }
+.moderow .modebar.mediabar{ margin-left:auto; } /* v3.9.108 本人「映画ドラマアニメの切り替えボタンはサイズボックスの列の一番右に三つつけよう」「右下のやつから取り出して」: 記録画面のサイズ列の右端に映画・ドラマ・アニメ */
+.moderow .modebar.mediabar button{ flex:0 0 auto; width:auto; padding:5px 9px; font-size:12px; letter-spacing:0; white-space:nowrap; }
 /* ---------- recommendation card bits ---------- */
 .scorebox{ flex:none; width:58px; text-align:center; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:7px 0 5px; }
 .scorebox .num{ font-size:24px; font-weight:800; color:var(--acc); line-height:1; }
@@ -492,24 +494,17 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .recfloat .rfbtn{ background:none; border:none; font:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; min-width:38px; height:36px; padding:0 6px; border-radius:999px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recfloat .rfbtn svg{ width:20px; height:20px; display:block; }
 .recfloat .rfbtn.on{ background:#D99A16; color:#190A05; }
-.recfloat .rfmedia{ font-size:13px; font-weight:800; white-space:nowrap; }
 .recpickwrap{ position:fixed; inset:0; z-index:40; background:rgba(10,6,2,.48); }
 .recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; }
 @keyframes recpickup{ from{ transform:translateY(46px); opacity:.4; } to{ transform:none; opacity:1; } }
 .recpick .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
 .recpick h3{ margin:2px 0 4px; font-size:14px; } /* v3.9.25 本人「これもデカい」並び替え/表示設定シートをコンパクトに */
-.recpick .rpopt{ display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; border-bottom:1px solid rgba(38,50,78,.16); font:inherit; font-size:13.5px; color:inherit; text-align:left; padding:9px 2px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.recpick .rpopt.on{ font-weight:800; color:#8A5E00; }
-.recpick .rpopt .rpcheck{ color:#D99A16; font-weight:900; }
 .recpick .rpchips{ display:flex; flex-wrap:wrap; gap:6px; padding:4px 0 2px; }
 .recpick .rpchip{ background:#fff8ea; color:#26324E; border:1.5px solid rgba(38,50,78,.35); border-radius:999px; font:inherit; font-size:12.5px; font-weight:700; padding:6px 11px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recpick .rpchip.on{ background:#D99A16; border-color:#D99A16; color:#190A05; }
 
 .recpick .rphead{ display:flex; align-items:center; justify-content:space-between; }
 .recpick .rpradio{ width:18px; height:18px; flex:none; border-radius:50%; border:2px solid rgba(38,50,78,.45); display:inline-flex; align-items:center; justify-content:center; margin-right:9px; }
-.recpick .rpopt.on .rpradio{ border-color:#D99A16; }
-.recpick .rpopt.on .rpradio::after{ content:''; width:9px; height:9px; border-radius:50%; background:#D99A16; }
-.recpick .rpopt .rpleft{ display:flex; align-items:center; }
 .recpick .rpdone{ background:none; border:none; font:inherit; font-size:14px; font-weight:800; color:#8A5E00; cursor:pointer; padding:4px 2px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recpick .rpwheelwrap{ position:relative; margin-top:2px; }
 .recpick .rpband{ position:absolute; left:0; right:0; top:72px; height:36px; border-top:1.5px solid #D99A16; border-bottom:1.5px solid #D99A16; pointer-events:none; }
@@ -2556,14 +2551,25 @@ function modeIcon(m){
    リストの絵柄も33RPM ART_LIST_GLYPH そのまま（3行、点＋棒、同じ24の箱）。 */
 const REC_LIST_GLYPH='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
   +[5,11,17].map(y=>'<rect x="3" y="'+y+'" width="3.4" height="3.4" rx="1.7"/><rect x="8.6" y="'+(y+0.4)+'" width="12.4" height="2.6" rx="1"/>').join('')+'</svg>';
-function modeBarHTML(withList){
+function modeBarHTML(withList,withMedia){
   const listOn = !!withList && typeof UI!=='undefined' && UI.recLayout==='list';
   let h='<div class="moderow"><div class="modebar" role="group" aria-label="表示の大きさ">'
     + MODES.map(m=>'<button type="button" data-cmode="'+m+'" class="'+(!listOn&&cardMode()===m?'on':'')+'" aria-label="'+MODE_LABELS[m]+'" onclick="setCardMode(\''+m+'\')">'+modeIcon(m)+'</button>').join('');
   if(withList)
     h+='<button type="button" data-cmode="list" class="'+(listOn?'on':'')+'" aria-label="リスト表示" title="リスト表示" onclick="setRecLayout(\'list\')">'+REC_LIST_GLYPH+'</button>';
-  return h+'</div></div>';
+  h+='</div>';
+  /* v3.9.108 本人「映画ドラマアニメの切り替えボタンはサイズボックスの
+     列の一番右に三つつけよう」「右下のやつから取り出して。だから
+     右下は順番変えるやつだけになるはず」: 記録画面だけ、サイズ列の
+     右端に映画・ドラマ・アニメの3ボタン。選んだものをもう一度押すと
+     すべてに戻る */
+  if(withMedia)
+    h+='<div class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ">'
+      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" data-recmedia="'+p[0]+'" class="'+(UI.recMedia===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="toggleRecMedia(\''+p[0]+'\')">'+p[1]+'</button>').join('')
+      +'</div>';
+  return h+'</div>';
 }
+function toggleRecMedia(k){ setRecMedia(UI.recMedia===k?'all':k); }
 function setCardMode(m){
   if(MODES.indexOf(m)<0) return;
   UI.cardMode=m;
@@ -4632,7 +4638,6 @@ const FM_STATS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
    並び替え項目はFilmarksと同じ10項目。投稿日は登録順（配列順）で判定する
    （作品ごとの登録日時フィールドは無いため、捏造せず順序だけ使う）。 */
 const REC_SORT_LABELS={'post-desc':'投稿日新しい順','post-asc':'投稿日古い順','score-desc':'スコア高い順','score-asc':'スコア低い順','year-desc':'製作年新しい順','year-asc':'製作年古い順','title-asc':'タイトル昇順','title-desc':'タイトル降順','watched-desc':'鑑賞日新しい順','watched-asc':'鑑賞日古い順'};
-const REC_FILTER_LABELS={'all':'すべて','rated':'評価あり','unrated':'未評価','memo':'メモあり','dated':'鑑賞日あり'};
 const REC_MEDIA_LABELS={'all':'すべて','movie':'映画','tv':'ドラマ','anime':'アニメ'};
 let recPick=null;
 function recYearOf(f){ if(typeof f.year==='number') return f.year; const c=f.catalogKey?CATALOG_BY_KEY[f.catalogKey]:null; return (c&&typeof c.year==='number')?c.year:null; }
@@ -4667,15 +4672,13 @@ function applyRecordsList(list){
 }
 function recFloatVisible(){ return currentView==='records' && recordsSeg==='main' && myTab!=='fan'; }
 const RF_SORT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v13M7 17l-3.5-3.5M7 17l3.5-3.5M17 20V7M17 7l-3.5 3.5M17 7l3.5 3.5"/></svg>';
-const RF_FILTER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
 function renderRecFloat(){
   const wrap=$('recfloat'); if(!wrap) return;
   if(!recFloatVisible()){ wrap.innerHTML=''; recPick=null; return; }
-  const filterOn = UI.recFilter!=='all' || !!UI.recGenre;
+  /* v3.9.108 本人「右下は順番変えるやつだけ」: 右下は並び替えだけ。
+     映画・ドラマ・アニメはサイズ列の右端へ移した */
   let h='<div class="recfloat">'
     +'<button type="button" class="rfbtn" aria-label="並び替え" onclick="openRecPick(\'sort\')">'+RF_SORT+'</button>'
-    +'<button type="button" class="rfbtn'+(filterOn?' on':'')+'" aria-label="表示設定" onclick="openRecPick(\'display\')">'+RF_FILTER+'</button>'
-    +'<span class="rfbtn rfmedia" aria-label="選択中">'+REC_MEDIA_LABELS[UI.recMedia]+'</span>'
     +'</div>';
   if(recPick){
     h+='<div class="recpickwrap" onclick="if(event.target===this)closeRecPick()"><div class="recpick"><div class="rpgrab"></div>';
@@ -4688,24 +4691,6 @@ function renderRecFloat(){
         +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="rpwheel">'
         +REC_SORTS.map(k=>'<div class="rpwitem'+(sel===k?' on':'')+'" data-k="'+k+'" onclick="tapRecWheel(\''+k+'\')">'+REC_SORT_LABELS[k]+'</div>').join('')
         +'</div></div>';
-    } else if(recPick==='media'){
-      h+='<h3>種類</h3>'+['all','movie','tv','anime'].map(k=>'<button type="button" class="rpopt'+(UI.recMedia===k?' on':'')+'" onclick="setRecMedia(\''+k+'\')"><span>'+REC_MEDIA_LABELS[k]+'</span>'+(UI.recMedia===k?'<span class="rpcheck">✓</span>':'')+'</button>').join('');
-    } else {
-      /* v3.9.26: グリッド/リスト切替は表示設定シートからサイズボックス右へ移動 */
-      h+='<h3>表示設定</h3>'
-        +['all','movie','tv','anime'].map(k=>'<button type="button" class="rpopt'+(UI.recMedia===k?' on':'')+'" onclick="setRecMedia(\''+k+'\',true)"><span class="rpleft"><span class="rpradio"></span>'+REC_MEDIA_LABELS[k]+'</span></button>').join('')
-        +'<h3 style="margin-top:16px">絞り込み</h3><div class="rpchips">'
-        +Object.keys(REC_FILTER_LABELS).map(k=>'<button type="button" class="rpchip'+(UI.recFilter===k?' on':'')+'" onclick="setRecFilter(\''+k+'\')">'+REC_FILTER_LABELS[k]+'</button>').join('')
-        +'</div>';
-      const genres={};
-      DB.films.forEach(f=>{ if(f.status===myTab) recGenresOf(f).forEach(g=>{ genres[g]=1; }); });
-      const gl=Object.keys(genres).sort((a,b)=>a.localeCompare(b,'ja'));
-      if(gl.length){
-        h+='<h3 style="margin-top:14px">ジャンル</h3><div class="rpchips">'
-          +'<button type="button" class="rpchip'+(!UI.recGenre?' on':'')+'" onclick="setRecGenre(\'\')">すべて</button>'
-          +gl.map(g=>'<button type="button" class="rpchip'+(UI.recGenre===g?' on':'')+'" onclick="setRecGenre(\''+escA(g)+'\')">'+esc(g)+'</button>').join('')
-          +'</div>';
-      }
     }
     h+='</div></div>';
   }
@@ -4732,8 +4717,6 @@ function recListChanged(){ saveUI(); delete renderedRev.recordsHead; renderRecor
 function setRecSort(k){ if(REC_SORTS.indexOf(k)<0) return; UI.recSort=k; recPick=null; recListChanged(); }
 function setRecMedia(k,keepOpen){ if(['all','movie','tv','anime'].indexOf(k)<0) return; UI.recMedia=k; if(!keepOpen) recPick=null; recListChanged(); }
 function setRecLayout(k){ if(k!=='grid'&&k!=='list') return; UI.recLayout=k; recListChanged(); }
-function setRecFilter(k){ if(!REC_FILTER_LABELS[k]) return; UI.recFilter=k; recListChanged(); }
-function setRecGenre(g){ UI.recGenre=g||''; recListChanged(); }
 function recListRowHTML(f){
   const poster=confirmedPosterUrl(tmdbIdForFilm(f), f.mediaType||'movie', posterFor(f), 'w185');
   const meta=[recYearOf(f)||'', f.director||'', f.watchedDate||''].filter(Boolean).join(' ／ ');
@@ -4758,7 +4741,7 @@ function renderRecordsHead(){
     +'<button type="button" class="mytab'+(myTab==='want'?' on':'')+'" onclick="setMyTab(\'want\')">'+FM_CLIP+'<span class="myn">'+want.length+'</span></button>'
     +'<button type="button" class="mytab fan'+(myTab==='fan'?' on':'')+'" onclick="setMyTab(\'fan\')">'+FM_FAN+'<span class="myn">'+fans.length+'</span></button>'
     +'</div>';
-  h+=modeBarHTML(myTab!=='fan');
+  h+=modeBarHTML(myTab!=='fan',myTab!=='fan');
   if(myTab==='fan'){
     FANLIST=fans;
     h+= fans.length ? gridHTML(fans.map((f,i)=>slimCardHTML({ poster:f.profile, title:f.name, showTitle:true,
@@ -6973,7 +6956,7 @@ const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','ye
 const LS_UI='movie.ui.v1';
 const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; if(['all','rated','unrated','memo','dated'].indexOf(UI.recFilter)<0) UI.recFilter='all'; if(typeof UI.recGenre!=='string') UI.recGenre=''; if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -6998,6 +6981,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.108', d:'2026年12月24日', notes:[
+    '記録画面で、映画・ドラマ・アニメの切り替えを右下のボタンから取り出して、サイズ切替の列の一番右に3つのボタンで置いた。選んだものをもう一度押すとすべてに戻る。右下は並び替えだけになった'] },
   { v:'3.9.107', d:'2026年12月24日', notes:[
     '予告タブでポスターが何秒も出てから動画になる形をやめた。動画がすぐ出る。YouTubeのタイトルや操作表示は、動画の枠の外に追い出して切り取る形にしたので出てこない。終わったら頭から繰り返す'] },
   { v:'3.9.106', d:'2026年12月24日', notes:[
@@ -8954,7 +8939,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.107';
+const APP_VERSION='3.9.108';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
