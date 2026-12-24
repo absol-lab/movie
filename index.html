@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.133">
+<meta name="app-version" content="3.9.134">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -61,6 +61,7 @@ h1 .en{ color:var(--acc); font-size:.72em; letter-spacing:.22em; margin-left:8px
 h1.appname{ font-size:16px; font-weight:700; letter-spacing:.04em; margin:0; white-space:nowrap; flex:none; line-height:1.2; }
 .appsub{ font-size:11px; font-weight:800; letter-spacing:.08em; color:var(--acc); white-space:nowrap; flex:none; overflow:hidden; text-overflow:ellipsis; }
 .topsp{ flex:1; min-width:0; }
+body[data-mode="public"] #bellbtn, body[data-mode="public"] #syncdot, body[data-mode="public"] #savetime{ display:none; }
 #bellbtn,#gearbtn{ position:relative; width:32px; height:28px; min-height:28px; padding:0; flex:none; border-radius:999px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx); }
 #bellbtn svg,#gearbtn svg{ width:20px; height:20px; }
 #bellbadge{ position:absolute; top:-5px; right:-5px; min-width:15px; height:15px; padding:0 3px; border-radius:999px; background:var(--red); color:#fff; font-size:9.5px; font-weight:800; line-height:1; display:none; align-items:center; justify-content:center; }
@@ -7353,9 +7354,9 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1' };
+const UI_DEFAULTS={ fs:'std', lh:'std', sndOn:true, seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1', mode:'' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -7365,8 +7366,27 @@ function applyWin95(){
   document.body.classList.toggle('win95', UI.win95!==false);
   document.body.dataset.wtheme=/^[1-6]$/.test(UI.wtheme) ? UI.wtheme : '1';
 }
+/* v3.9.134 本人「開発者モードと公開モードの切り替えボタンを設定に付けて」:
+   開発者モード=今まで通り（Drive同期あり、設定全部）。
+   公開モード=友達が使う形。同期は止めて記録はこの端末だけに残し
+   （友達の記録が本人のDriveへ行かない／本人の記録も降りてこない）、
+   同期・更新履歴まわりを隠す。既定は、同期設定がある端末は開発者、
+   無い端末は公開（友達の端末が最初から公開になる）。 */
+function appMode(){
+  if(UI.mode==='dev' || UI.mode==='public') return UI.mode;
+  return relayCfgRaw() ? 'dev' : 'public';
+}
+function applyMode(){
+  document.body.dataset.mode=appMode();
+}
+function setAppMode(m){
+  if(m!=='dev' && m!=='public') return;
+  UI.mode=m; saveUI(); applyMode(); renderSettings(); renderSyncStatus();
+  toast(m==='dev' ? '開発者モードにしたよ' : '公開モードにしたよ。記録はこの端末だけに残る');
+  if(m==='dev' && typeof syncNow==='function') syncNow('mode');
+}
 function applyUI(){
-  applyWin95();
+  applyWin95(); applyMode();
   const fsMap={ std:'16px', big:'18px', huge:'20px' };
   const lhMap={ narrow:'1.45', std:'1.6', wide:'1.85' };
   document.body.style.fontSize=fsMap[UI.fs]||'16px';
@@ -7380,6 +7400,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.134', d:'2026年12月24日', notes:[
+    '設定に開発者モードと公開モードの切り替えを付けた。公開モードでは同期を止めて記録はこの端末だけに残し、同期や更新履歴まわりを隠す。開発者モードは今まで通り'] },
   { v:'3.9.133', d:'2026年12月24日', notes:[
     'バリアントポスターを選んでから表示されるまでを速くした。手持ちの小さい画像をその場で出し、大きい版は段階的に差し替える。裏の画面の描き直しも拡大を閉じるまで待つ'] },
   { v:'3.9.132', d:'2026年12月24日', notes:[
@@ -7909,7 +7931,16 @@ function setRow(icon, label, val, onclick){
 function renderSettings(){
   const el=$('settingswrap'); if(!el) return;
   let h='<div class="secttl">設定</div><div id="settingsmain">';
-  h+='<div class="groupcard">'+setRow(SR_ICONS.drive,'Google Drive 同期','<span id="syncrowval"></span>',"openPanel('sync')")+'</div>';
+  const mode=appMode();
+  h+='<div class="groupcard">'
+    +'<button class="optrow'+(mode==='dev'?' on':'')+'" onclick="setAppMode(\'dev\')"><span>開発者モード</span><span class="optcheck">✓</span></button>'
+    +'<button class="optrow'+(mode==='public'?' on':'')+'" onclick="setAppMode(\'public\')"><span>公開モード</span><span class="optcheck">✓</span></button>'
+    +'<div class="note" style="padding:6px 12px 10px">'+(mode==='dev'
+      ? '今まで通り。記録はDriveと同期する'
+      : '友達が使う形。記録はこの端末だけに残って、同期しない')+'</div>'
+    +'</div>';
+  if(mode==='dev')
+    h+='<div class="groupcard">'+setRow(SR_ICONS.drive,'Google Drive 同期','<span id="syncrowval"></span>',"openPanel('sync')")+'</div>';
   h+='<div class="groupcard">'+setRow(SR_ICONS.about,'プロフィール', esc((DB.profileName||'').trim()||'名前未設定'), "openPanel('profile')")+'</div>';
   h+='<div class="groupcard">'
     + setRow(SR_ICONS.font,'文字設定', FS_LABEL[UI.fs]||'標準', "openPanel('font')")
@@ -7919,7 +7950,7 @@ function renderSettings(){
     + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
     + setRow(SR_ICONS.about,'YouTube', '本体ログインで広告対策', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
-    + setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()')
+    + (mode==='dev' ? setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()') : '')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
     +'</div>';
   h+='</div>';
@@ -9704,7 +9735,12 @@ function scheduleSync(){
 }
 const LS_RELAY='movie.relay';
 const RELAY_URL_DEFAULT='https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
-function relayCfg(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret } : null; }catch(e){ return null; } }
+function relayCfgRaw(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret } : null; }catch(e){ return null; } }
+function relayCfg(){
+  /* 公開モードでは同期しない（記録はこの端末だけ） */
+  if(typeof UI!=='undefined' && UI.mode==='public') return null;
+  return relayCfgRaw();
+}
 function relayReady(){ return !!relayCfg(); }
 async function relayCall(op, name, content){
   const c=relayCfg(); if(!c) throw new Error('中継が未設定です');
@@ -9783,7 +9819,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.133';
+const APP_VERSION='3.9.134';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
