@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.106">
+<meta name="app-version" content="3.9.107">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -816,10 +816,9 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
    v3.9.66 本人「どうせ読めないからいらない」で予告画面から削除、
    詳細ポップアップには残す）。 */
 .trailerslide .trvideo{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
-  width:100%; aspect-ratio:16/9; background:#000; }
+  width:100%; aspect-ratio:16/9; background:#000; overflow:hidden; } /* v3.9.107 本人「なんじゃこりゃ」(v3.9.106のポスター表示映像): 枠は動画の16/9ぴったりで切り取る */
 .trailerslide .trbelow{ position:absolute; left:0; right:0; top:calc(50% + 28.125vw); } /* v3.9.63 本人「キャストの名前切れてるから映画タイトルごと動画に寄せて」「動画は真ん中固定ね」: 動画は中央固定のまま下の塊だけ動画へ寄せる */
-.trailerslide .trvideo iframe{ position:relative; z-index:1; width:100%; height:100%; border:0; display:block; background:#000; pointer-events:none; opacity:0; transition:opacity .25s ease; } /* v3.9.104 本人「自動再生になったけどこれうざいな」: 動画に触れてもYouTubeの操作表示を出さない。タッチは画面側で受けて音出し・縦スクロールに使う。v3.9.106 本人「どうがのひょうじまだでてる」: controls=0でも再生開始・一時停止の瞬間はYouTubeがタイトル等を出すため、再生が安定するまでiframe自体を隠しポスターを見せる */
-.trailerslide .trvideo.trshow iframe{ opacity:1; }
+.trailerslide .trvideo iframe{ position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; width:100%; height:220%; border:0; display:block; background:#000; pointer-events:none; } /* v3.9.107 本人「なんじゃこりゃ」: v3.9.106の「ポスターを3.2秒見せてから動画」は廃止し、動画をすぐ出す。YouTubeのタイトル・操作表示はプレイヤーの上下端に出るので、iframe自体を枠より縦長(220%)にして動画は中央の16/9に収め、上下の表示は枠の外(黒帯部分)に追い出して切り取る。タッチは画面側で受けて音出し・縦スクロールに使う */
 .trailerslide .trposter{ position:absolute; left:50%; top:0; transform:translateX(-50%);
   height:100%; aspect-ratio:2/3; object-fit:cover; }
 .trmeta{ flex:none; padding:4px 76px 0 14px; text-shadow:0 1px 8px rgba(0,0,0,.9); }
@@ -6999,6 +6998,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.107', d:'2026年12月24日', notes:[
+    '予告タブでポスターが何秒も出てから動画になる形をやめた。動画がすぐ出る。YouTubeのタイトルや操作表示は、動画の枠の外に追い出して切り取る形にしたので出てこない。終わったら頭から繰り返す'] },
   { v:'3.9.106', d:'2026年12月24日', notes:[
     '予告タブでYouTubeの表示がまだ出ていたのを根本から直した。操作表示を消す設定にしても、再生が始まる瞬間と止まる瞬間はYouTube側がタイトルなどを出すので、再生が安定するまで動画を隠してポスターを見せ、表示が消えてから動画を出すようにした'] },
   { v:'3.9.105', d:'2026年12月24日', notes:[
@@ -8191,7 +8192,7 @@ function openTvDetail(i){
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:false, soundOn:false, unmuteAt:0, revealTimer:0 }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理 */
+  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:false, soundOn:false, unmuteAt:0 }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理 */
 function trailerPickKey(vids){
   const list=(vids||[]).filter(v=>v.site==='YouTube' && v.key);
   const tr=list.filter(v=>v.type==='Trailer').sort((a,b)=>(b.official?1:0)-(a.official?1:0))[0]
@@ -8359,7 +8360,6 @@ function trailerSyncCurrent(){
     if(i===TR.idx && currentView==='trailer'){
       try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
       if(!slot.querySelector('iframe')){
-        slot.classList.remove('trshow'); trailerClearReveal();
         slot.innerHTML=trailerIframeHTML(m);
         TR.playing=false; TR.soundOn=false; TR.unmuteAt=0;
         const fr=slot.querySelector('iframe');
@@ -8412,8 +8412,8 @@ function trailerIframeHTML(m){
      出さない。注釈も消す（iv_load_policy=3）。広告対策の本体
      セッションと storage-access はそのままなので広告は戻らない想定 */
   const start='?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0&controls=0&disablekb=1&iv_load_policy=3&fs=0&modestbranding=1';
-  const poster=m.poster_path?'<img class="trposter" src="https://image.tmdb.org/t/p/w342'+m.poster_path+'" alt="">':'';
-  return poster+'<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
+  /* v3.9.107: ポスター下敷きは置かない。動画がすぐ出る */
+  return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
     +start+origin+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
 }
 /* v3.9.99: 再生状態の通知で音出しの順序を管理する。
@@ -8422,23 +8422,6 @@ function trailerIframeHTML(m){
 function trailerCmd(func,args){
   const slot=$('trvideo-'+TR.idx); const fr=slot&&slot.querySelector('iframe');
   if(fr&&fr.contentWindow){ try{ fr.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[]}),'*'); }catch(e){} }
-}
-/* v3.9.106: controls=0でも開始・停止の瞬間はYouTubeの表示が出る。
-   再生中になって表示が消える頃（3.2秒）までiframeを隠し、
-   止まったら即座に隠し直す。ポスターが代わりに見える。 */
-function trailerClearReveal(){ if(TR.revealTimer){ clearTimeout(TR.revealTimer); TR.revealTimer=0; } }
-function trailerScheduleReveal(){
-  const slot=$('trvideo-'+TR.idx);
-  if(!slot || slot.classList.contains('trshow') || TR.revealTimer) return;
-  TR.revealTimer=setTimeout(()=>{ TR.revealTimer=0;
-    const sl=$('trvideo-'+TR.idx);
-    if(sl && TR.playing && currentView==='trailer') sl.classList.add('trshow');
-  },3200);
-}
-function trailerHideVideo(){
-  trailerClearReveal();
-  const slot=$('trvideo-'+TR.idx);
-  if(slot) slot.classList.remove('trshow');
 }
 function trailerUnmute(){
   if(TR.soundOn || !TR.playing) return;
@@ -8452,12 +8435,11 @@ window.addEventListener('message',function(e){
     const st=d && d.info && d.info.playerState;
     if(st===1){
       TR.activated=true; TR.playing=true;
-      trailerScheduleReveal();
       if(TR.wantSound) trailerUnmute();
     } else if(st===0){
-      TR.playing=false; trailerHideVideo();
+      /* v3.9.107: 終了画面(おすすめ等)を出さず頭から繰り返す */
+      trailerCmd('seekTo',[0,true]); trailerCmd('playVideo');
     } else if(st===2){
-      trailerHideVideo();
       const wasPlaying=TR.playing; TR.playing=false;
       if(TR.soundOn && Date.now()-TR.unmuteAt<2500){
         /* 音を出したせいで止まった: 無音に戻して再生を続ける */
@@ -8477,7 +8459,7 @@ document.addEventListener('pointerdown',function(){
   else { const slot=$('trvideo-'+TR.idx); const fr=slot&&slot.querySelector('iframe'); if(fr&&fr._trKick) fr._trKick(); }
 },{passive:true});
 function trailerStop(){
-  TR.playing=false; TR.soundOn=false; trailerClearReveal();
+  TR.playing=false; TR.soundOn=false;
   TR.items.forEach((m,i)=>{
     const slot=$('trvideo-'+i);
     if(slot && slot.querySelector('iframe'))
@@ -8972,7 +8954,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.106';
+const APP_VERSION='3.9.107';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
