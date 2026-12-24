@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.127">
+<meta name="app-version" content="3.9.128">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1000,20 +1000,26 @@ body.win95[data-wtheme="1"] header{
 body.win95[data-wtheme="1"] #nav{
   /* v3.9.127 本人「下のギザギザまだちがう」: 旧は44pxの菱形
      チェック（45度）で床の柄ではなかった。実物の床は横に走る
-     ジグザグの帯で、山の高さと帯の太さがほぼ同じ。周期112px・
-     山22px・帯22px・斜面21.4度（山の内角137度）の帯柄にする */
-  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='112' height='44'><rect width='112' height='44' fill='%23F5EDD8'/><polygon points='0,0 56,22 112,0 112,22 56,44 0,22' fill='%2314100C'/><polygon points='0,-44 56,-22 112,-44 112,-22 56,0 0,-22' fill='%2314100C'/></svg>");
+     ジグザグの帯。周期112px・山22px・帯22px・斜面21.4度にした */
+  /* v3.9.128 本人「多分ねギザギザの線が短いんだと思う」
+     「もしくは今の長さであれば線を細くするか、どっちか」:
+     両方寄せて合う方にする。周期112→160pxで斜面の線を
+     60→84pxへ長くし、帯22→16pxへ細くする。山24px・
+     斜面16.7度（山の内角147度）。太く短い山型から、
+     長く細い横走りのジグザグ帯へ */
+  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='40'><rect width='160' height='40' fill='%23F5EDD8'/><polygon points='0,0 80,24 160,0 160,16 80,40 0,16' fill='%2314100C'/><polygon points='0,-40 80,-16 160,-40 160,-24 80,0 0,-24' fill='%2314100C'/></svg>");
   background-color:#F5EDD8;
   background-image:var(--chevron);
-  background-size:112px 44px;
+  background-size:160px 40px;
   padding-top:7px; border-top:2px solid #14100C;
 }
 /* v3.9.119 本人「それはいらない」: 下タブ上のギザギザの山の帯は消す（タブ背景の細いギザギザは残す） */
 body.win95[data-wtheme="1"] .secttl{
-  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='112' height='44'><rect width='112' height='44' fill='%23F5EDD8'/><polygon points='0,0 56,22 112,0 112,22 56,44 0,22' fill='%2314100C'/><polygon points='0,-44 56,-22 112,-44 112,-22 56,0 0,-22' fill='%2314100C'/></svg>");
+  /* v3.9.128: 見出し下も同じ長く細い帯（半分の大きさ） */
+  --chevron:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='40'><rect width='160' height='40' fill='%23F5EDD8'/><polygon points='0,0 80,24 160,0 160,16 80,40 0,16' fill='%2314100C'/><polygon points='0,-40 80,-16 160,-40 160,-24 80,0 0,-24' fill='%2314100C'/></svg>");
   background-color:#F5EDD8;
   background-image:var(--chevron);
-  background-size:56px 22px;
+  background-size:80px 20px;
   background-repeat:repeat-x;
   background-position:left bottom;
   padding-bottom:25px; border-bottom:2px solid #14100C;
@@ -7338,6 +7344,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.128', d:'2026年12月24日', notes:[
+    '下のタブの白黒ギザギザの線を長く細くした。太く短い山型だったのを、横に長く走る細いジグザグの帯にした',
+    '検索で入力したあと映画からドラマなどへ切り替えても、入力した言葉が消えないようにした。切り替え先でもその言葉で検索する'] },
   { v:'3.9.127', d:'2026年12月24日', notes:[
     'カーテンを実物の画像にした。正面から見た赤い部屋のカーテンそのものを地に敷いた',
     '下のタブの白黒ギザギザを直した。菱形のチェック柄だったのを、本物の床と同じ横に走るジグザグの帯にした'] },
@@ -8316,17 +8325,26 @@ function renderSearchHead(){
 }
 function setSearchKind(k){
   if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
+  /* v3.9.128 本人「検索で入力したあと映画からドラマに切り替えたら
+     入力欄消えるのやめてほしい」: 入力は種類ごとに別々に持って
+     いたため、切り替えると新しい種類の空の入力が出て消えた。
+     入力中の言葉は切り替え先へそのまま引き継いで検索し直す */
+  const carry=(searchMode==='input') ? String(searchQueryOf()||'') : '';
   searchKind=k; searchFilterOpen=null;
   if(k==='cast') searchProvider=null;
   renderSearch();
+  if(carry.trim() && carry!==String(searchQueryOf()||'')){
+    onSearchQueryInput(carry);
+    const inp=$('searchq'); if(inp) inp.value=carry;
+  }
   if(searchMode==='input'){
     const inp=$('searchq');
     if(inp){ try{ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
   }
-  if((k==='drama'||k==='anime') && !tvQuery.trim()){
+  if(!carry.trim() && (k==='drama'||k==='anime') && !tvQuery.trim()){
     if(searchFilterActive() || searchProvider) runTvDiscover(); else loadTvInitial();
   }
-  if(k==='movie' && !tmdbQuery.trim() && searchProvider) runTmdbDiscover();
+  if(!carry.trim() && k==='movie' && !tmdbQuery.trim() && searchProvider) runTmdbDiscover();
 }
 function renderSearch(){
   renderSearchHead();
@@ -9701,7 +9719,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.127';
+const APP_VERSION='3.9.128';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
