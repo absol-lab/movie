@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.99">
+<meta name="app-version" content="3.9.100">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2047,12 +2047,30 @@ async function fillSoundtrack(ctx){
         本編は115分・投票多数で当たらない）
    一覧（人物出演作・検索・壁・似ている作品）では出さず、元の映画の
    詳細に関連（特典・メイキング）として出す。 */
-function isExtraWork(m){
+function isExtraWork(m, baseTitles){
   if(!m) return false;
   const title=String(m.title||m.name||'')+' '+String(m.original_title||m.original_name||'');
-  if(/making[ -]of|behind[ -]the[ -]scenes|メイキング|特典映像|ビハインド|撮影の裏側/i.test(title)) return true;
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
-  if(gids.length===1 && gids[0]===99 && (m.vote_count||0)<5) return true;
+  const isDoc=gids.indexOf(99)>=0;
+  /* v3.9.100 本人「舞台裏とかメイキングとかは作品の中の関連に
+     まとめてほしい」: Dark Shadows: The Collinses（6分・票51）や
+     Ed Wood: Pie Plates Over Hollywood（14分）等、ドキュメンタリー
+     混じりジャンルで票もある特典が一覧に残っていた。判定を広げる:
+     (1) 舞台裏系ワードはドキュメンタリーなら票数によらず特典
+     (2) ドキュメンタリーで票がほぼ無いものはジャンル混じりでも特典
+     (3) 同じ一覧にある元の作品名＋副題（Dark Shadows: ○○）の
+         ドキュメンタリーは、その作品の特典 */
+  if(/making[ -]of|behind[ -]the[ -]scenes|メイキング|特典映像|ビハインド|撮影の裏側|舞台裏/i.test(title)) return true;
+  if(isDoc && /\bmaking\b|\bbehind\b|featurette/i.test(title)) return true;
+  if(isDoc && (m.vote_count||0)<5) return true;
+  if(isDoc && baseTitles && baseTitles.length){
+    const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const ot=norm(m.original_title||m.title);
+    for(const b of baseTitles){
+      const bn=norm(b);
+      if(bn && bn!==ot && ot.indexOf(bn+' ')===0) return true;
+    }
+  }
   return false;
 }
 let EXTRAITEMS=[];
@@ -2143,8 +2161,9 @@ function renderDetail(){
   const ovHtml=detailSynopsisHTML(ctx,null);
   h+='<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
   h+='<div class="dsect" id="dkeywords" style="display:none"><div class="dsecttl">成分ワード</div><div class="dkw" id="dkw"></div></div>';
-  h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
+  /* v3.9.100 本人「似ている作品とか関連の位置逆にして」: 関連が上 */
   h+='<div class="dsect" id="dextras" style="display:none"><div class="dsecttl">関連（特典・メイキング）</div><div class="dsimrow" id="dextrarow"></div></div>';
+  h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
   $('lbbody').innerHTML=h;
   fillLbProv(ctx.tmdbId||null);
   fillSoundtrack(ctx);
@@ -2181,7 +2200,7 @@ function rankSimilarWorks(src, recs, sims){
   const srcYear=parseInt(String((src&&(src.release_date||src.first_air_date))||'').slice(0,4),10)||null;
   const byId=new Map();
   const add=(list,kind)=>{ (list||[]).forEach((m,i)=>{
-    if(!m||!m.id||m.id===(src&&src.id)||!m.poster_path||isExtraWork(m)) return;
+    if(!m||!m.id||m.id===(src&&src.id)||!m.poster_path||isExtraWork(m, src?[src.original_title||src.title]:null)) return;
     const cur=byId.get(m.id)||{m:m,recRank:-1,simRank:-1};
     if(kind==='rec'&&cur.recRank<0) cur.recRank=i;
     if(kind==='sim'&&cur.simRank<0) cur.simRank=i;
@@ -6336,7 +6355,8 @@ async function openPersonDetail(kind, id, name, profile, fromList){
     const seen={};
     /* v3.9.41 本人「監督作品こういうのさ公開日順にして」:
        人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
-    const works=raw.filter(m=>m && m.id && !isExtraWork(m) && !seen[m.id] && (seen[m.id]=1)) /* v3.9.89 特典・メイキングは一覧に出さない */
+    const baseTitles=raw.filter(m=>m && (m.genre_ids||[]).indexOf(99)<0).map(m=>m.original_title||m.title);
+    const works=raw.filter(m=>m && m.id && !isExtraWork(m, baseTitles) && !seen[m.id] && (seen[m.id]=1)) /* v3.9.89/100 特典・メイキングは一覧に出さない */
       .sort((a,b)=>{
         const da=String(a.release_date||''), db=String(b.release_date||'');
         if(!da && !db) return (b.popularity||0)-(a.popularity||0);
@@ -6790,6 +6810,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.100', d:'2026年12月24日', notes:[
+    '舞台裏・メイキングなどの特典映像を一覧に出さず、元の作品の詳細の「関連（特典・メイキング）」にまとめる形を徹底した。Dark ShadowsやEd Woodのように元の作品名に副題が付いた特典も一覧から外れる',
+    '詳細で「関連（特典・メイキング）」を「似ている作品」より上に移した'] },
   { v:'3.9.99', d:'2026年12月24日', notes:[
     '予告タブの自動再生を直した。再生が始まる前に音を出そうとして止まっていたので、まず無音で再生を始めて、再生中になってから音を出す順序にした。縦スクロールでも押さずに再生される'] },
   { v:'3.9.98', d:'2026年12月24日', notes:[
@@ -8711,7 +8734,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.99';
+const APP_VERSION='3.9.100';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
