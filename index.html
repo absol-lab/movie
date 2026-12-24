@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.97">
+<meta name="app-version" content="3.9.98">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6790,6 +6790,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.98', d:'2026年12月24日', notes:[
+    '予告タブの最初の1本も自動再生にした。YouTube本体ログインで広告が消えた状態はそのまま保つ。音は最初のタッチで出る'] },
   { v:'3.9.97', d:'2026年12月24日', notes:[
     '壁画面の年の隣に観たいマークのボタンを付けた。押すと壁が観たい映画リストの中だけになり、もう一度押すと解除。年やサブスクの絞り込みとも組み合わせられる'] },
   { v:'3.9.96', d:'2026年12月24日', notes:[
@@ -7324,7 +7326,7 @@ function renderPanel(){
          その根拠にならなかった）。GSIは33RPM同形の補助として
          残すが、表示は「Googleサインイン」と正直に分ける。 */
       +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://www.youtube.com/?noapp=1">YouTube本体にログイン</a></div>'
-      +'<div class="note" style="margin-top:6px">広告を消すには、まず上のボタンで開いた画面の中でYouTube本体にログインしてください（YouTubeアプリには飛びません）。Premiumのロゴと自分のアイコンが出ていれば本体ログイン済みです。出ていなければ、その画面でログインしてください。終わったら✕で閉じて、予告タブで最初の1本の再生ボタンを押して再生してください。一度触れた後は縦スクロールで自動再生します。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div>'
+      +'<div class="note" style="margin-top:6px">広告を消すには、まず上のボタンで開いた画面の中でYouTube本体にログインしてください（YouTubeアプリには飛びません）。Premiumのロゴと自分のアイコンが出ていれば本体ログイン済みです。出ていなければ、その画面でログインしてください。終わったら✕で閉じて、予告タブを開くと最初の1本から自動再生します。広告が残る時は、iPhoneの設定→Safari→「サイト越えトラッキングを防ぐ」をオフにして、もう一度ログインしてください。</div>'
       +'<div class="btnrow" style="margin-top:8px"><button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'Googleサインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
       +'<div class="note" id="ytsigninnote" style="margin-top:6px">下のGoogleサインインはGoogle側のサインインだけで、それだけでは広告は消えません。今まで「ログイン済み」と出ていたのはこの状態でした。</div></div>';
   }
@@ -8126,8 +8128,8 @@ function trailerSyncCurrent(){
         if(fr){
           const kick=()=>{ try{
             fr.contentWindow.postMessage(JSON.stringify({event:'listening',id:'popcorn-trailer'}),'https://www.youtube.com');
+            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
             if(TR.activated){
-              fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
               fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
               fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
             }
@@ -8161,8 +8163,11 @@ function trailerIframeHTML(m){
      →タッチで音出し（縦スクロール体験は維持）。origin は
      enablejsapi の通知を受けるために必要（33RPMはYT.Playerが付ける）。 */
   const origin='&origin='+encodeURIComponent(location.origin);
-  const start=TR.activated ? '?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0'
-                           : '?enablejsapi=1&playsinline=1&rel=0';
+  /* v3.9.98 本人「予告さ自動再生にできない？」: v3.9.83でYouTube本体
+     ログイン（?noapp=1）が成立し広告が消えたので、最初の1本も無音
+     自動再生に戻す。本体セッションと storage-access はそのまま保つ。
+     音は再生開始後・最初のタッチで出す（iOSの音あり自動再生制限）。 */
+  const start='?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0';
   return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
     +start+origin+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
 }
@@ -8670,7 +8675,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.97';
+const APP_VERSION='3.9.98';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
