@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.87">
+<meta name="app-version" content="3.9.88">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -263,6 +263,7 @@ body:has(#v-rec.on .spherewrap) #nav{ bottom:0; }
 /* v3.9.33 本人「ジャンル選択はまとめて欲しい。横スクロールのチップ列ではなく、
    押したらポップアップが出る感じで」: 1個のボタン＋下から出るポップアップに集約 */
 .spheregenrebar{ flex:none; display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 2px 4px; }
+.spheregenrebar .wallsvcrow{ flex:1 1 100%; padding:2px 2px 0; }
 .spheregenrebtn{ min-height:34px; padding:5px 12px; font-size:12.5px; }
 .spheregenrebtn .gcount{ opacity:.65; font-size:.85em; margin-left:4px; }
 .spheregenrebtn .gcaret{ margin-left:6px; opacity:.7; }
@@ -3125,6 +3126,26 @@ function sphereApplyGenre(){
   sphereConfirmPosters(SPH.items);
   SPH.items.forEach(it=>sphereImg(it));
 }
+function wallSvcRowHTML(){
+  /* v3.9.88 本人「ジャンルの下にサブスクのアイコンをいつも通り横並びに
+     してほしい」: 壁のジャンル／年の下に検索トップと同じアイコン横並び。
+     並び順は searchProviders（アマプラ→U-NEXT→Netflix→Disney+→Apple TV→
+     Hulu…）のまま。押したら検索でそのサブスクの作品を出す（いつも通り）。 */
+  if(typeof searchProviders==='undefined' || !searchProviders.length){
+    if(typeof loadSearchProviders==='function') setTimeout(loadSearchProviders,0);
+    return '';
+  }
+  return '<div class="svcrow wallsvcrow">'+searchProviders.map(pr=>
+    '<button type="button" class="svcbtn" aria-label="'+escA(pr.name)+'で検索"'
+    +' onclick="openWallProvider('+pr.id+')">'
+    +'<img src="'+(pr.logo.indexOf('http')===0?escA(pr.logo):'https://image.tmdb.org/t/p/w92'+escA(pr.logo))+'" alt="" loading="lazy">'
+    +'</button>').join('')+'</div>';
+}
+function openWallProvider(id){
+  if(id===-1){ window.open('https://tver.jp/','_blank','noopener'); return; }
+  showView('search');
+  openSearchProvider(id);
+}
 function sphereGenreBar(){
   const bar=$('spheregenrebar'); if(!bar) return;
   const counts=sphereGenreCounts();
@@ -3137,6 +3158,7 @@ function sphereGenreBar(){
     +'<span class="gcaret">▾</span></button>'
     +'<button type="button" class="tagchip spheregenrebtn" onclick="openWallYear()">年：'
     +esc(curYear?curYear[1]:'すべて')+'<span class="gcaret">▾</span></button>';
+  h+=wallSvcRowHTML();
   if(SPH.genreOpen){
     h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallGenre()">'
       +'<div class="recpick"><div class="rpgrab"></div>'
@@ -6528,6 +6550,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.88', d:'2026年12月24日', notes:[
+    '壁画面のジャンルと年の下に、検索トップと同じサブスクのアイコンを横並びで置いた。並び順もいつも通り（アマプラ→U-NEXT→Netflix→Disney+→Apple TV→Hulu…）。アイコンを押すと検索でそのサブスクで観られる作品が出る'] },
   { v:'3.9.87', d:'2026年12月24日', notes:[
     '年の選択で、年代を開いている間は他の年代と「すべて」を隠すようにした。開いた年代と細かい年だけが見えるので見やすい。開いた年代をもう一度押して閉じると、全部戻る',
     '壁画面の年代と年の絞り込みを1つに統合した。検索の年と同じ形で、年代のボタンを押すと細かい年が出て、開いている間は他の年代は隠れる'] },
@@ -7269,6 +7293,7 @@ async function loadSearchProviders(){
     if(c && (Date.now()-c.at)<7*24*3600*1000 && Array.isArray(c.list) && c.list.length){
       searchProviders=sortSearchProviders(c.list.some(x=>x.id===-1)?c.list:c.list.concat([TVER_PROVIDER]));
       if(searchMode==='browse' && currentView==='search') renderSearchHead();
+      if(currentView==='rec') sphereGenreBar();
       return;
     }
   }catch(e){}
@@ -7301,6 +7326,8 @@ async function loadSearchProviders(){
   }catch(e){}
   searchProvidersLoading=false;
   if(searchMode==='browse' && currentView==='search') renderSearchHead();
+  if(currentView==='rec') sphereGenreBar();
+      if(currentView==='rec') sphereGenreBar();
 }
 function searchFakeHTML(){
   return '<button type="button" class="searchfake" onclick="enterSearchInput()">'
@@ -8360,7 +8387,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.87';
+const APP_VERSION='3.9.88';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
