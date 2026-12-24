@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.103">
+<meta name="app-version" content="3.9.104">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -818,7 +818,7 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trailerslide .trvideo{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
   width:100%; aspect-ratio:16/9; background:#000; }
 .trailerslide .trbelow{ position:absolute; left:0; right:0; top:calc(50% + 28.125vw); } /* v3.9.63 本人「キャストの名前切れてるから映画タイトルごと動画に寄せて」「動画は真ん中固定ね」: 動画は中央固定のまま下の塊だけ動画へ寄せる */
-.trailerslide .trvideo iframe{ width:100%; height:100%; border:0; display:block; background:#000; }
+.trailerslide .trvideo iframe{ width:100%; height:100%; border:0; display:block; background:#000; pointer-events:none; } /* v3.9.104 本人「自動再生になったけどこれうざいな」: 動画に触れてもYouTubeの操作表示を出さない。タッチは画面側で受けて音出し・縦スクロールに使う */
 .trailerslide .trposter{ position:absolute; left:50%; top:0; transform:translateX(-50%);
   height:100%; aspect-ratio:2/3; object-fit:cover; }
 .trmeta{ flex:none; padding:4px 76px 0 14px; text-shadow:0 1px 8px rgba(0,0,0,.9); }
@@ -6936,6 +6936,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.104', d:'2026年12月24日', notes:[
+    '予告タブでYouTubeの操作表示（タイトル・再生ボタン・シークバーなど）が出ないようにした。動画に触れても表示は出ず、縦スクロールと音出しは今まで通り。詳細の予告編は今まで通り操作できる'] },
   { v:'3.9.103', d:'2026年12月24日', notes:[
     '検索で作品が見つかっているのに、その下に空の箱が出ていたのを消した。カタログ側で当たらなかった時の表示で、検索全体の結果とは別だった。その文字自体も全部消した',
     '検索の時は、その下の「登録した映画」「観た映画」の欄を出さないようにした'] },
@@ -8336,7 +8338,11 @@ function trailerIframeHTML(m){
      ログイン（?noapp=1）が成立し広告が消えたので、最初の1本も無音
      自動再生に戻す。本体セッションと storage-access はそのまま保つ。
      音は再生開始後・最初のタッチで出す（iOSの音あり自動再生制限）。 */
-  const start='?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0';
+  /* v3.9.104 本人「自動再生になったけどこれうざいな」: controls=0 で
+     YouTubeの操作表示（タイトル・一時停止・シークバー・共有等）を
+     出さない。注釈も消す（iv_load_policy=3）。広告対策の本体
+     セッションと storage-access はそのままなので広告は戻らない想定 */
+  const start='?autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0&controls=0&disablekb=1&iv_load_policy=3&fs=0';
   return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
     +start+origin+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
 }
@@ -8875,7 +8881,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.103';
+const APP_VERSION='3.9.104';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
