@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.110">
+<meta name="app-version" content="3.9.111">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1939,39 +1939,98 @@ function lbLibDate(v){ if(LB && LB.libId){ onLibDate(LB.libId, v); renderAll(); 
 function lbLibMemo(v){ if(LB && LB.libId){ onLibMemo(LB.libId, v); } }
 function lbLibToggle(){ if(LB && LB.libId){ const id=LB.libId; closeLightbox(); onLibToggle(id); } }
 function lbLibDelete(){ if(LB && LB.libId){ const id=LB.libId; onLibDelete(id); if(!filmById(id)) closeLightbox(); } }
+function synopsisTranslation(d, lang){
+  const list=(d&&d.translations&&d.translations.translations)||[];
+  const t=list.find(x=>x.iso_639_1===lang && x.data && (x.data.overview||x.data.tagline));
+  return t ? t.data : null;
+}
+function synopsisSentences(ov){
+  const text=String(ov||'').replace(/\s+/g,' ').trim();
+  if(!text) return [];
+  const parts=text.match(/[^。！？.!?]+[。！？.!?]?/g)||[text];
+  return parts.map(x=>x.trim()).filter(Boolean);
+}
 function detailSynopsisHTML(ctx,d){
-  /* 本人2026-12-23「あらすじはめちゃくちゃ興味をそそる感じで書いて欲しい。
-     ネタバレせずに魅力をちゃんと伝える。TMDbそのままではなく。捏造はしない、
-     実データの範囲で」: キャッチコピー（tagline）＋物語の入口の文だけ残し、
-     後半の展開・ネタバレ文は切る。締めは監督・ジャンルの実データから。 */
-  const ov=String((d&&d.overview)||ctx.overview||ctx.hook||'').trim();
-  const tag=String((d&&d.tagline)||'').trim();
+  /* 本人2026-12-23「あらすじはめちゃくちゃ興味をそそる感じで。
+     ネタバレせず魅力を伝える。捏造はしない、実データの範囲で」
+     本人2026-12-24「まだあらすじとかない映画たくさんある。
+     その先は見て確かめてほしいみたいな定型文いらない」
+     「それぞれの作品に愛を込めてあらすじ作ってね」:
+     日本語あらすじが無い作品を空欄にしない。手書きフック
+     （カタログ73作）→日本語版→日本語Wikipedia冒頭→英語版の順に
+     その作品自身の文章を使い、どれも無ければ監督・出演・ジャンル・
+     成分ワードという実データからその作品だけの紹介を組む。
+     定型の締めは付けない。 */
+  const jaTr=synopsisTranslation(d,'ja'), enTr=synopsisTranslation(d,'en');
+  const jaOv=String((d&&d.overview)||(jaTr&&jaTr.overview)||'').trim();
+  const ctxOv=String(ctx.overview||'').trim();
+  const hook=String(ctx.hook||'').trim();
+  const wiki=String((d&&d._wikiOverview)||'').trim();
+  const enOv=String((enTr&&enTr.overview)||(d&&d._overviewEn)||'').trim();
+  const ov = hook || jaOv || (hasJaScript(ctxOv)?ctxOv:'') || wiki || ctxOv || enOv; /* 手書きフックが一番その作品への愛がある */
+  const tag=String((d&&d.tagline)||(jaTr&&jaTr.tagline)||(enTr&&enTr.tagline)||'').trim();
   let h='';
   if(tag && ov.indexOf(tag)<0) h+='<div class="dtagline">'+esc(tag)+'</div>';
   if(ov){
-    const sentences=ov.split('。').map(x=>x.trim()).filter(Boolean);
-    const spoiler=/(真犯人|犯人は|正体は|正体が|結末|最後に|ついに明か|殺したのは|死んでしまう|死ぬことになる)/;
+    const sentences=synopsisSentences(ov);
+    const spoiler=/(真犯人|犯人は|正体は|正体が|結末|最後に|ついに明か|殺したのは|死んでしまう|死ぬことになる|killer is|turns out|in the end|dies at)/i;
     const kept=[];
     for(const sen of sentences){
       if(kept.length && spoiler.test(sen)) break;
       kept.push(sen);
-      if(kept.length>=3 || kept.join('。').length>=180) break;
+      if(kept.length>=3 || kept.join('').length>=220) break;
     }
-    let body=kept.join('。');
-    if(body && !/[。！？…]$/.test(body)) body+='。';
-    const truncated=kept.length<sentences.length;
-    const dirs=d&&d.credits?((d.credits.crew||[]).filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean)):[];
-    const genres=((d&&d.genres)||[]).map(g=>g.name).filter(Boolean);
-    if(truncated && (dirs.length||genres.length)){
-      const who=dirs.length?dirs[0]+'が描く':'';
-      const what=genres.length?genres.slice(0,2).join('・'):'物語';
-      body+=' '+who+what+'。その先は、観て確かめてほしい。';
-    } else if(truncated){
-      body+=' その先は、観て確かめてほしい。';
-    }
+    let body=kept.join(hasJaScript(ov)?'':' ');
+    if(body && !/[。！？….!?]$/.test(body)) body+=hasJaScript(ov)?'。':'.';
     h+='<div>'+esc(body)+'</div>';
+    return h;
   }
+  if(!d) return h;
+  /* あらすじ文がどこにも無い作品: 実データだけで、その作品の顔を書く */
+  const dirs=((d.credits&&d.credits.crew)||[]).filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean);
+  const cast=((d.credits&&d.credits.cast)||[]).slice(0,2).map(c=>c.name).filter(Boolean);
+  const genres=((d.genres)||ctx.genres||[]).map(g=>typeof g==='string'?g:g.name).filter(Boolean).slice(0,2);
+  const kwMap={obsession:'執着',loneliness:'孤独',nurse:'看護師','terminal illness':'不治の病','self-destruction':'自己破壊',revenge:'復讐',murder:'殺人',love:'愛',death:'死',family:'家族',war:'戦争',religion:'信仰',madness:'狂気',dreams:'夢',memory:'記憶',identity:'自己',violence:'暴力',survival:'生き延びること',friendship:'友情',betrayal:'裏切り',guilt:'罪悪感',fear:'恐怖',isolation:'孤立',transformation:'変容',childhood:'子ども時代',motherhood:'母性',sexuality:'性',addiction:'依存',grief:'喪失',time:'時間',power:'権力',freedom:'自由',justice:'正義',monster:'怪物',ghost:'幽霊',vampire:'吸血鬼',zombie:'ゾンビ',alien:'異星人',robot:'ロボット',dystopia:'ディストピア','post-apocalyptic':'終末後の世界'};
+  const kws=(((d.keywords&&(d.keywords.keywords||d.keywords.results))||[]).map(k=>kwMap[String(k.name||k).toLowerCase()]).filter(Boolean)).slice(0,3);
+  const bits=[];
+  if(dirs.length) bits.push(dirs[0]+'監督');
+  if(cast.length) bits.push(cast.join('と')+'が出演する');
+  if(genres.length) bits.push(genres.join('・'));
+  let body=bits.join('、');
+  if(body) body+='。';
+  if(kws.length) body+=(body?'':'')+'この作品の芯にあるのは、'+kws.join('と')+'。';
+  if(body) h+='<div>'+esc(body)+'</div>';
   return h;
+}
+async function fillWikiSynopsis(ctx,d){
+  /* TMDbに日本語あらすじが無い作品は、日本語Wikipediaの冒頭で補う。
+     題名＋年で引き、冒頭に年か監督名が出る記事だけ採用（取り違え防止）。 */
+  if(!d || d._wikiTried) return;
+  d._wikiTried=1;
+  const title=String(ctx.title||d.title||d.name||'').trim();
+  if(!title || !hasJaScript(title)) return;
+  const year=ctx.year||parseInt(String(d.release_date||d.first_air_date||'').slice(0,4),10)||'';
+  try{
+    const q=title+(year?' '+year:'')+' 映画';
+    const url='https://ja.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
+      +encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&explaintext=1&exintro=1&format=json&origin=*';
+    const res=await fetch(url);
+    if(!res.ok) return;
+    const j=await res.json();
+    const pages=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>(a.index||99)-(b.index||99));
+    const dirs=((d.credits&&d.credits.crew)||[]).filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean);
+    for(const pg of pages){
+      const ex=String(pg.extract||'').replace(/\n+/g,' ').trim();
+      if(ex.length<40) continue;
+      const titleHit=String(pg.title||'').indexOf(title.replace(/[／/].*$/,''))>=0;
+      const yearHit=!year || ex.indexOf(String(year))>=0;
+      const dirHit=dirs.some(n=>ex.indexOf(n)>=0);
+      if(titleHit && (yearHit||dirHit)){ d._wikiOverview=ex; break; }
+    }
+  }catch(e){}
+  if(LB!==ctx || !d._wikiOverview) return;
+  const ov=$('doverview');
+  if(ov){ const html=detailSynopsisHTML(ctx,d); if(html){ ov.style.display=''; ov.querySelector('.doverview').innerHTML=html; } }
 }
 /* サントラ（v3.9.27 本人「サントラ聞けるタブもFilmarksにあったよね。
    詳細にサントラ欄を付ける。サントラはApple Musicで。押したらそのまま
@@ -2253,7 +2312,7 @@ async function detailFetch(ctx){
   if(!d){
     try{
       const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
-      d=await tmdbFetch((isTv?'/tv/':'/movie/')+id+'?language=ja-JP&append_to_response=credits,videos,keywords,similar,recommendations'+(isTv?'':',release_dates'));
+      d=await tmdbFetch((isTv?'/tv/':'/movie/')+id+'?language=ja-JP&append_to_response=credits,videos,keywords,similar,recommendations,translations'+(isTv?'':',release_dates'));
       DCache[(ctx.mediaType||'movie')+':'+id]=d;
     }catch(e){ return; }
   }
@@ -2297,9 +2356,14 @@ async function detailFetch(ctx){
   const m1=$('dmeta1'); if(m1) m1.textContent=detailMeta1(ctx,d);
   const pp=$('dpeople'); if(pp) pp.innerHTML=detailPeopleHTML(ctx,d,false,ctx.trailerDetailOnly);
   const vv=$('dvote'); if(vv) vv.innerHTML=detailVoteHTML(ctx,d);
-  if(d.overview || d.tagline){
+  { /* v3.9.111 あらすじが無い作品を減らす: 日本語が無ければ
+       手書きフック／英語版／実データ紹介まで使って欄を出す */
     const ov=$('doverview');
-    if(ov){ ov.style.display=''; ov.querySelector('.doverview').innerHTML=detailSynopsisHTML(ctx,d); }
+    const synHtml=detailSynopsisHTML(ctx,d);
+    if(ov && synHtml){ ov.style.display=''; ov.querySelector('.doverview').innerHTML=synHtml; }
+    const jaTr=synopsisTranslation(d,'ja');
+    if(!d.overview && !(jaTr&&jaTr.overview) && !ctx.hook && !hasJaScript(ctx.overview||''))
+      fillWikiSynopsis(ctx,d);
   }
   if(ctx.trailerDetailOnly) return; /* 紹介文だけ。他欄は表示しない */
   const kws=((d.keywords && d.keywords.keywords)||[]).map(k=>k.name).filter(Boolean);
@@ -7001,6 +7065,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.111', d:'2026年12月24日', notes:[
+    'あらすじが無い映画を減らした。日本語のあらすじが無い作品は、手書きの紹介文、日本語Wikipediaの冒頭、英語版のあらすじの順にその作品自身の文章で補い、どれも無ければ監督・出演・ジャンル・成分ワードからその作品だけの紹介を組む',
+    'あらすじの最後に付いていた定型文を消した'] },
   { v:'3.9.110', d:'2026年12月24日', notes:[
     '人物を役割で分けるのをやめて「キャスト」1つにまとめた。検索の種類は映画・ドラマ・アニメ・キャストになり、人物ページには出演作・監督作・脚本・原作が全部出る'] },
   { v:'3.9.109', d:'2026年12月24日', notes:[
@@ -8963,7 +9030,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.110';
+const APP_VERSION='3.9.111';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
