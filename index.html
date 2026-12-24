@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.121">
+<meta name="app-version" content="3.9.122">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -913,13 +913,21 @@ html:has(body.win95[data-wtheme="1"]){ background:#641824; }
    地はカーテン、下タブ背景は細い白黒ギザギザ」:
    地（最大面積）＝赤いカーテンの縦ひだ。地の文字は生成り（地と
    文字色はセット、恒常ルール）。生成りの面の上は黒文字のまま */
+/* v3.9.122 本人「今カーテンの表現がただの棒を並べてそれっぽくした
+   だけだからもっと滑らかに繋げてカーテンぽくして」: 硬い色の棒の
+   繰り返しをやめ、谷→稜の滑らかな明暗のひだ（76px周期）＋広い
+   周期の柔らかい影＋上下の光の落ちで布らしくする */
 body.win95[data-wtheme="1"]{
   background-color:#641824;
-  background-image:repeating-linear-gradient(90deg,#3D0A12 0 9px,#641824 9px 17px,#8E2434 17px 21px,#7A1E2B 21px 27px,#4A0E18 27px 36px);
+  background-image:linear-gradient(180deg,rgba(255,214,190,.08),rgba(0,0,0,0) 26%,rgba(0,0,0,.20) 100%),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 42px,rgba(255,196,175,.06) 84px,rgba(0,0,0,0) 126px,rgba(0,0,0,.18) 168px),
+    repeating-linear-gradient(90deg,#2A050C 0,#420B15 9px,#5C1420 19px,#7A1E2B 29px,#9A2A3B 37px,#A62B3C 42px,#8E2434 48px,#641824 58px,#420B15 67px,#2A050C 76px);
   color:#F5EDD8;
 }
 body.win95[data-wtheme="1"] .view.on, body.win95[data-wtheme="1"] .view.swiping{
-  background:repeating-linear-gradient(90deg,#3D0A12 0 9px,#641824 9px 17px,#8E2434 17px 21px,#7A1E2B 21px 27px,#4A0E18 27px 36px);
+  background:linear-gradient(180deg,rgba(255,214,190,.08),rgba(0,0,0,0) 26%,rgba(0,0,0,.20) 100%),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 42px,rgba(255,196,175,.06) 84px,rgba(0,0,0,0) 126px,rgba(0,0,0,.18) 168px),
+    repeating-linear-gradient(90deg,#2A050C 0,#420B15 9px,#5C1420 19px,#7A1E2B 29px,#9A2A3B 37px,#A62B3C 42px,#8E2434 48px,#641824 58px,#420B15 67px,#2A050C 76px);
 }
 body.win95[data-wtheme="1"] #v-trailer.on{ background:#000; }
 body.win95[data-wtheme="1"] .searchfake{ color:#5A4A3A; }
@@ -934,27 +942,18 @@ body.win95[data-wtheme="1"]::before,
 body.win95[data-wtheme="1"]::after{
   content:""; position:fixed; top:0; bottom:0; width:6px; z-index:29;
   pointer-events:none;
-  background:repeating-linear-gradient(90deg,#3D0A12 0 2px,#7A1E2B 2px 4px,#A62B3C 4px 5px,#5C1420 5px 8px);
+  background:linear-gradient(90deg,#2A050C,#641824 35%,#9A2A3B 55%,#5C1420 80%,#2A050C);
   box-shadow:0 0 10px rgba(20,16,12,.45);
 }
 body.win95[data-wtheme="1"]::before{ left:0; }
 body.win95[data-wtheme="1"]::after{ right:0; }
 body.win95[data-wtheme="1"] header{
-  background:repeating-linear-gradient(90deg,#3D0A12 0 9px,#641824 9px 17px,#8E2434 17px 21px,#7A1E2B 21px 27px,#4A0E18 27px 36px);
-  padding-bottom:12px; border-bottom:2px solid #14100C;
+  background:linear-gradient(180deg,rgba(255,214,190,.08),rgba(0,0,0,0) 26%,rgba(0,0,0,.20) 100%),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 42px,rgba(255,196,175,.06) 84px,rgba(0,0,0,0) 126px,rgba(0,0,0,.18) 168px),
+    repeating-linear-gradient(90deg,#2A050C 0,#420B15 9px,#5C1420 19px,#7A1E2B 29px,#9A2A3B 37px,#A62B3C 42px,#8E2434 48px,#641824 58px,#420B15 67px,#2A050C 76px);
+  padding-bottom:4px; border-bottom:2px solid #14100C;
 }
-body.win95[data-wtheme="1"] header::after{
-  content:""; position:absolute; left:0; right:0; bottom:0; height:10px;
-  background-color:#F5EDD8;
-  background-image:
-    linear-gradient(135deg,#14100C 25%,transparent 25%),
-    linear-gradient(225deg,#14100C 25%,transparent 25%),
-    linear-gradient(315deg,#14100C 25%,transparent 25%),
-    linear-gradient(45deg,#14100C 25%,transparent 25%);
-  background-position:-10px 0,-10px 0,0 0,0 0;
-  background-size:20px 20px;
-  border-top:1px solid #14100C;
-}
+/* v3.9.122 本人「上の白黒のギザギザの山もいらん」: ヘッダー下の帯は消す */
 body.win95[data-wtheme="1"] #nav{
   /* v3.9.118 下タブの背景は白黒ギザギザ。v3.9.121 本人「ギザギザ
      そんな細かくないよ」: 14px→44pxに大きく（本物の床の大きさ寄り） */
@@ -7299,6 +7298,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.122', d:'2026年12月24日', notes:[
+    'カーテンの表現を滑らかにした。棒を並べたような硬い縞をやめて、ひだの明暗が滑らかに繋がる布らしくした',
+    'ヘッダーの下にあった白黒ギザギザの帯を消した'] },
   { v:'3.9.121', d:'2026年12月24日', notes:[
     '下のタブの背景の白黒ギザギザを大きくした。細かすぎたので、本物の床くらいの大きさにした'] },
   { v:'3.9.120', d:'2026年12月24日', notes:[
@@ -9319,7 +9321,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.121';
+const APP_VERSION='3.9.122';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
