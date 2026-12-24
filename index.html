@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.119">
+<meta name="app-version" content="3.9.120">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3209,7 +3209,11 @@ function sphereHTML(){
    吸着してせり出す。ゆっくり動かして離したら慣性は付かずその場で確定。
    v3.9.51 本人「慣性はもっと長くていい。ビリヤードみたいなイメージで
    最初強めでだんだん遅くなる感じ」: 初速を少し強め、摩擦を弱めて
-   長く転がし、端の跳ね返りでも速度をあまり落とさない。 */
+   長く転がし、端の跳ね返りでも速度をあまり落とさない。
+   v3.9.120 本人「壁さ、まだまだいける。もっと序盤はもっと勢いよく
+   カンカン跳ね返ってほしい」: 序盤（約1.6秒）は初速をさらに強め、
+   端ではほぼ速度を落とさず跳ね返し（めり込み分も折り返す）、摩擦も
+   弱くする。その後は段階的に摩擦を強めて、だんだん落ち着いて止まる。 */
 function sphereVelFromSamples(samples, now){
   /* 直近100msの指の動きから速度(px/秒)を出す。古い動きは数えない */
   if(!samples || samples.length<2) return {x:0,y:0};
@@ -3219,36 +3223,42 @@ function sphereVelFromSamples(samples, now){
   const dt=(b.t-a.t)/1000;
   if(dt<0.016) return {x:0,y:0};
   let vx=(b.x-a.x)/dt, vy=(b.y-a.y)/dt;
-  const sp=Math.hypot(vx,vy), MAX=3000;
+  const sp=Math.hypot(vx,vy), MAX=4200;
   if(sp>MAX){ vx*=MAX/sp; vy*=MAX/sp; }
   return {x:vx,y:vy};
 }
 function sphereInertiaStart(vx,vy){
   const sp=Math.hypot(vx,vy);
-  if(sp<90){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; return false; }
-  /* ビリヤードの撞いた直後みたいに、指の速度より少し強めに走り出す */
-  const boost=Math.min(1.2, 3000/sp);
-  SPH.vel.x=vx*boost; SPH.vel.y=vy*boost; SPH.vel.active=true;
+  if(sp<90){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; SPH.vel.age=0; return false; }
+  /* 序盤は勢いよく。指の速度よりかなり強めに走り出す */
+  const boost=Math.min(1.5, 4500/sp);
+  SPH.vel.x=vx*boost; SPH.vel.y=vy*boost; SPH.vel.active=true; SPH.vel.age=0;
   SPH.lens.dive=false; SPH.lens.divePhase=null;
   SPH.snap.tx=0; SPH.snap.ty=0;
   return true;
 }
 function sphereInertiaCancel(){
-  if(SPH.vel){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; }
+  if(SPH.vel){ SPH.vel.active=false; SPH.vel.x=0; SPH.vel.y=0; SPH.vel.age=0; }
 }
 function sphereInertiaStep(dt,w,h){
-  /* 慣性で転がす。摩擦は時定数1.7秒の指数減衰（最初は強く走り、
-     だんだん遅くなるビリヤードの転がり）。端では跳ね返るが速度は
-     あまり落とさない。落ち切ったら止めて最寄りポスターへ吸着。 */
+  /* 慣性で転がす。序盤（約1.6秒）はカンカン跳ね返る: 端では速度を
+     ほぼ落とさず、めり込み分も折り返して進む。摩擦も序盤は弱く、
+     その後だんだん強めて落ち着かせる。止まったら最寄りへ吸着。 */
   const V=SPH.vel, L=SPH.lens;
   if(!V || !V.active) return false;
+  V.age=(V.age||0)+dt;
+  const early=V.age<1.6;
+  const rest=early?0.97:(V.age<3.2?0.86:0.72); /* 跳ね返りの残り具合 */
+  const tau=early?4.2:(V.age<3.2?2.0:1.3);     /* 摩擦の時定数 */
   L.tx+=V.x*dt; L.ty+=V.y*dt;
   const minX=30, maxX=Math.max(30,w-30), minY=80, maxY=Math.max(80,h-80);
-  if(L.tx<minX){ L.tx=minX; V.x=Math.abs(V.x)*0.75; }
-  if(L.tx>maxX){ L.tx=maxX; V.x=-Math.abs(V.x)*0.75; }
-  if(L.ty<minY){ L.ty=minY; V.y=Math.abs(V.y)*0.75; }
-  if(L.ty>maxY){ L.ty=maxY; V.y=-Math.abs(V.y)*0.75; }
-  const decay=Math.exp(-dt/1.7);
+  if(L.tx<minX){ L.tx=2*minX-L.tx; V.x=Math.abs(V.x)*rest; }
+  if(L.tx>maxX){ L.tx=2*maxX-L.tx; V.x=-Math.abs(V.x)*rest; }
+  if(L.ty<minY){ L.ty=2*minY-L.ty; V.y=Math.abs(V.y)*rest; }
+  if(L.ty>maxY){ L.ty=2*maxY-L.ty; V.y=-Math.abs(V.y)*rest; }
+  L.tx=Math.min(maxX,Math.max(minX,L.tx));
+  L.ty=Math.min(maxY,Math.max(minY,L.ty));
+  const decay=Math.exp(-dt/tau);
   V.x*=decay; V.y*=decay;
   if(Math.hypot(V.x,V.y)<20){
     V.active=false; V.x=0; V.y=0;
@@ -3266,7 +3276,7 @@ const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yea
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
   layout:null, atlasCanvas:null, atlasReset:true, atlasDirtyQ:[],
   hiIdx:-1, hiLoading:-1, lastDrawMs:0, drawTimer:0,
-  vel:{ x:0, y:0, active:false } };
+  vel:{ x:0, y:0, active:false, age:0 } };
 /* 壁ジャンル切替（本人2026-12-23「壁の内容をジャンルで切り替えられる
    ように」「TMDb映画ジャンル19種全部＋B級別枠」「B級にZ級入れちゃ
    ダメ。低予算でも作品として成立してるカルト寄りだけ」「Z級はZ級で
@@ -7288,6 +7298,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.120', d:'2026年12月24日', notes:[
+    '壁の跳ね返りを強めた。弾いた直後の序盤は勢いよくカンカン跳ね返って、その後だんだん落ち着いて止まる'] },
   { v:'3.9.119', d:'2026年12月24日', notes:[
     '下のタブの上にあったギザギザの帯を消した。タブの背景の細いギザギザはそのまま'] },
   { v:'3.9.118', d:'2026年12月24日', notes:[
@@ -9304,7 +9316,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.119';
+const APP_VERSION='3.9.120';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
