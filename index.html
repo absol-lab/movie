@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.115">
+<meta name="app-version" content="3.9.116">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7275,6 +7275,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.116', d:'2026年12月24日', notes:[
+    '予告の真ん中に出る一時停止の印を消した。止まったらその場ですぐ再生し直すので、印が出たまま止まらない',
+    '予告の音が、画面を触らなくても出るようにした。予告タブを開く操作自体で音を許可し、再生が始まったら自動で音を出す'] },
   { v:'3.9.115', d:'2026年12月24日', notes:[
     '配色を作り直してツインピークスの柄を入れた。地は生成り、文字は黒で、赤いカーテンの縦のひだは上下と左右の帯だけ。白黒のギザギザ（シェブロン）がヘッダーの下と下部タブの上と見出しの下に入り、地にも薄く入る。文字が読めなかったボタンも白地に黒文字にした',
     'キャストの下の数字を直した。今までは出演本数と監督本数で、小さいカードでは文字が消えて左の方が多い意味不明な数字になっていた。観た本数と、関わった全部の本数にした'] },
@@ -8487,7 +8490,7 @@ function openTvDetail(i){
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:false, soundOn:false, unmuteAt:0 }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理 */
+  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理 */
 function trailerPickKey(vids){
   const list=(vids||[]).filter(v=>v.site==='YouTube' && v.key);
   const tr=list.filter(v=>v.type==='Trailer').sort((a,b)=>(b.official?1:0)-(a.official?1:0))[0]
@@ -8656,7 +8659,7 @@ function trailerSyncCurrent(){
       try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
       if(!slot.querySelector('iframe')){
         slot.innerHTML=trailerIframeHTML(m);
-        TR.playing=false; TR.soundOn=false; TR.unmuteAt=0;
+        TR.playing=false; TR.soundOn=false; TR.unmuteAt=0; TR.state=-1; trailerWatchdog();
         const fr=slot.querySelector('iframe');
         if(fr){
           /* v3.9.99 本人映像（11:53）: v3.9.98でも各スライドが再生
@@ -8728,19 +8731,34 @@ window.addEventListener('message',function(e){
   try{
     const d=typeof e.data==='string'?JSON.parse(e.data):e.data;
     const st=d && d.info && d.info.playerState;
+    if(typeof st==='number') TR.state=st;
     if(st===1){
       TR.activated=true; TR.playing=true;
-      if(TR.wantSound) trailerUnmute();
+      /* v3.9.116 本人「画面触るまで音が出ない」: 予告画面を触るまで
+         待たない。予告タブを開く操作（アプリ内のタッチ）で音を許可
+         済みにし、再生が始まったら自動で音を出す */
+      if(TR.wantSound && !TR.soundBlocked
+         && (TR.appTouched || (navigator.userActivation && navigator.userActivation.hasBeenActive)))
+        trailerUnmute();
     } else if(st===0){
       /* v3.9.107: 終了画面(おすすめ等)を出さず頭から繰り返す */
       trailerCmd('seekTo',[0,true]); trailerCmd('playVideo');
     } else if(st===2){
-      const wasPlaying=TR.playing; TR.playing=false;
+      /* v3.9.116 本人「けど真ん中のやつ」: 真ん中の一時停止アイコンは
+         止まった状態でYouTubeが描く。予告フィードには止める操作が
+         無い（iframeはタッチを受けない）ので、止まったら理由を問わず
+         その場ですぐ再生し直し、アイコンが出たまま止まらないように
+         する。旧版は音出し直後以外は再開せず止まったままだった */
+      TR.playing=false;
       if(TR.soundOn && Date.now()-TR.unmuteAt<2500){
-        /* 音を出したせいで止まった: 無音に戻して再生を続ける */
-        TR.soundOn=false; TR.wantSound=false;
-        trailerCmd('mute'); trailerCmd('playVideo');
-      } else if(wasPlaying){ TR.soundOn=false; }
+        /* 音を出したせいで止まった: 無音に戻して再生を続ける。
+           次にアプリ内を触ったら音出しを再試行する */
+        TR.soundOn=false; TR.soundBlocked=true;
+        trailerCmd('mute');
+      }
+      trailerCmd('playVideo');
+      setTimeout(()=>{ if(currentView==='trailer' && !TR.playing) trailerCmd('playVideo'); },250);
+      setTimeout(()=>{ if(currentView==='trailer' && !TR.playing) trailerCmd('playVideo'); },800);
     }
   }catch(err){}
 });
@@ -8748,13 +8766,30 @@ window.addEventListener('message',function(e){
    再生中ならその場で音出し、まだなら再生開始後に音出し。
    まだ再生が始まっていない時は無音のまま再生を促す。 */
 document.addEventListener('pointerdown',function(){
+  /* v3.9.116: アプリ内のどこを触っても音を許可する（予告タブを開く
+     タップ自体が許可になるので、予告画面を触らなくても音が出る） */
+  TR.appTouched=true; TR.wantSound=true; TR.soundBlocked=false;
   if(typeof currentView==='undefined' || currentView!=='trailer') return;
-  TR.wantSound=true;
   if(TR.playing) trailerUnmute();
   else { const slot=$('trvideo-'+TR.idx); const fr=slot&&slot.querySelector('iframe'); if(fr&&fr._trKick) fr._trKick(); }
 },{passive:true});
+/* v3.9.116: 一時停止のまま取り残されない見張り。止まっている
+   （playerState=2）間だけ再生し直す。バッファ中・広告判定中は触らない */
+function trailerWatchdog(){
+  if(TR.watchdog) return;
+  TR.watchdog=setInterval(()=>{
+    if(typeof currentView==='undefined' || currentView!=='trailer' || document.hidden) return;
+    const slot=$('trvideo-'+TR.idx);
+    if(!slot || !slot.querySelector('iframe')) return;
+    if(!TR.playing && TR.state===2){
+      if(TR.soundBlocked || !TR.soundOn) trailerCmd('mute');
+      trailerCmd('playVideo');
+    }
+  },700);
+}
 function trailerStop(){
-  TR.playing=false; TR.soundOn=false;
+  TR.playing=false; TR.soundOn=false; TR.state=-1;
+  if(TR.watchdog){ clearInterval(TR.watchdog); TR.watchdog=null; }
   TR.items.forEach((m,i)=>{
     const slot=$('trvideo-'+i);
     if(slot && slot.querySelector('iframe'))
@@ -9249,7 +9284,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.115';
+const APP_VERSION='3.9.116';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
