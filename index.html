@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.101">
+<meta name="app-version" content="3.9.102">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3093,7 +3093,7 @@ function sphereInertiaStep(dt,w,h){
   return true;
 }
 const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yearOpen:null, wantCache:{}, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
-  provider:null, providerItems:{}, providerIds:{}, providerFetching:false, providerGen:0,
+  providers:[], providerItems:{}, providerIds:{}, providerFetchingIds:{},
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
   snap:{ x:0, y:0, tx:0, ty:0 }, centerCand:-1, centerSince:0,
@@ -3254,15 +3254,25 @@ function sphereWantItems(){
     return it;
   });
 }
+function wallProviderSelected(id){ return (SPH.providers||[]).some(pr=>pr.id===id); }
 function sphereSourceFor(key){
   /* v3.9.89 壁サブスク絞り込み: 選んだサブスクで観られる映画だけが母集団。
+     v3.9.102 本人「こことここさ、サブスク複数選択できるようにして」:
+     複数選んだら、どれかで観られる映画の和集合（重複は1つに）。
      観たいジャンルは観たいリストとの共通部分。 */
-  if(SPH.provider){
-    const items=SPH.providerItems[SPH.provider.id]||[];
+  if(SPH.providers && SPH.providers.length){
     if(key==='want'){
-      const ids=SPH.providerIds[SPH.provider.id];
-      return sphereWantItems().filter(it=>it.tmdbId && ids && ids.has(it.tmdbId));
+      const ids=new Set();
+      SPH.providers.forEach(pr=>{ const set=SPH.providerIds[pr.id]; if(set) set.forEach(id=>ids.add(id)); });
+      return sphereWantItems().filter(it=>it.tmdbId && ids.has(it.tmdbId));
     }
+    const seen=new Set(), items=[];
+    SPH.providers.forEach(pr=>{
+      (SPH.providerItems[pr.id]||[]).forEach(it=>{
+        const k=it.tmdbId?('t'+it.tmdbId):('k'+(it.key||it.title));
+        if(seen.has(k)) return; seen.add(k); items.push(it);
+      });
+    });
     return items;
   }
   return key==='want' ? sphereWantItems() : (SPH.allItems||[]);
@@ -3286,11 +3296,12 @@ function sphereYearCounts(list){
 }
 function sphereApplyGenre(){
   /* サブスク読み込み中は前の壁を出したまま待つ（真っ黒にしない） */
-  if(SPH.provider && SPH.providerFetching && !(SPH.providerItems[SPH.provider.id]||[]).length && SPH.items.length) return;
+  if(SPH.providers && SPH.providers.length && SPH.providers.some(pr=>SPH.providerFetchingIds[pr.id])
+     && !SPH.providers.some(pr=>(SPH.providerItems[pr.id]||[]).length) && SPH.items.length) return;
   const key=SPH.genre||'all';
   const src=sphereSourceFor(key);
   const filtered=src.filter(it=>sphereItemInGenre(it,key) && sphereItemInYear(it,SPH.year));
-  SPH.items=filtered.length ? filtered : (src.length ? src.slice() : (SPH.provider ? [] : (SPH.allItems||[]).slice()));
+  SPH.items=filtered.length ? filtered : (src.length ? src.slice() : ((SPH.providers&&SPH.providers.length) ? [] : (SPH.allItems||[]).slice()));
   SPH.items.forEach((it,i)=>{ it._idx=i; });
   sphereBuildPoints();
   sphereConfirmPosters(SPH.items);
@@ -3323,7 +3334,7 @@ function wallSvcRowHTML(){
   }
   return '<div class="svcrow wallsvcrow">'+searchProviders
     .filter(pr=>providerInSvcTab(pr.id,'flatrate')).map(pr=>{
-    const on=SPH.provider && SPH.provider.id===pr.id;
+    const on=wallProviderSelected(pr.id);
     return '<button type="button" class="svcbtn'+(on?' on':'')+'" aria-label="'
     +escA(pr.name)+(on?'の絞り込みを解除':'で観られる映画だけ表示')+'"'
     +' onclick="openWallProvider('+pr.id+')">'
@@ -3335,21 +3346,21 @@ function openWallProvider(id){
   const pr=(typeof searchProviders!=='undefined'?searchProviders:[]).find(x=>x.id===id);
   if(!pr) return;
   sphereInertiaCancel();
-  if(SPH.provider && SPH.provider.id===id){
-    SPH.provider=null; SPH.providerGen++; SPH.providerFetching=false;
+  /* v3.9.102 複数選択: 押すたびにそのサブスクだけ入り／外れる */
+  if(wallProviderSelected(id)){
+    SPH.providers=SPH.providers.filter(x=>x.id!==id);
   }else{
-    SPH.provider={ id:pr.id, name:pr.name };
+    SPH.providers=(SPH.providers||[]).concat([{ id:pr.id, name:pr.name }]);
     if(!SPH.providerItems[id]) sphereFetchProvider(pr);
   }
-  if(typeof UI!=='undefined'){ UI.wallProvider=SPH.provider; saveUI(); }
+  if(typeof UI!=='undefined'){ UI.wallProviders=SPH.providers; UI.wallProvider=SPH.providers[0]||null; saveUI(); }
   sphereApplyGenre();
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
   sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
 }
 async function sphereFetchProvider(pr){
-  if(!getTmdbToken()) return;
-  const gen=++SPH.providerGen;
-  SPH.providerFetching=true; sphereGenreBar();
+  if(!getTmdbToken() || SPH.providerFetchingIds[pr.id]) return;
+  SPH.providerFetchingIds[pr.id]=true; sphereGenreBar();
   try{
     /* そのサブスク（見放題・JP）で観られる映画を人気順に取る */
     const pages=[]; for(let pg=1;pg<=15;pg++) pages.push(pg);
@@ -3357,7 +3368,6 @@ async function sphereFetchProvider(pr){
       '/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=50'
       +'&with_watch_providers='+pr.id+'&watch_region=JP'
       +'&with_watch_monetization_types=flatrate&page='+pg)));
-    if(gen!==SPH.providerGen) return;
     const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
     const byId=new Map();
     (SPH.allItems||[]).forEach(it=>{ if(it.tmdbId) byId.set(it.tmdbId,it); });
@@ -3385,15 +3395,13 @@ async function sphereFetchProvider(pr){
     SPH.providerItems[pr.id]=items;
     SPH.providerIds[pr.id]=ids;
   }catch(e){
-    if(gen!==SPH.providerGen) return;
-    if(SPH.provider && SPH.provider.id===pr.id){
-      SPH.provider=null;
-      if(typeof UI!=='undefined'){ UI.wallProvider=null; saveUI(); }
+    if(wallProviderSelected(pr.id)){
+      SPH.providers=SPH.providers.filter(x=>x.id!==pr.id);
+      if(typeof UI!=='undefined'){ UI.wallProviders=SPH.providers; UI.wallProvider=SPH.providers[0]||null; saveUI(); }
       toast(pr.name+'の映画を読み込めなかった');
     }
   }
-  if(gen!==SPH.providerGen) return;
-  SPH.providerFetching=false;
+  delete SPH.providerFetchingIds[pr.id];
   sphereApplyGenre();
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
   sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
@@ -3712,8 +3720,11 @@ function sphereBuild(){
   SPH.allItems=sphereCatalogItems();
   SPH.genre=(typeof UI!=='undefined' && SPH_GENRES.some(g=>g[0]===UI.wallGenre)) ? UI.wallGenre : 'all';
   SPH.year=(typeof UI!=='undefined' && SPH_YEAR_ALL.some(y=>y[0]===UI.wallYear)) ? UI.wallYear : 'all';
-  SPH.provider=(typeof UI!=='undefined' && UI.wallProvider && UI.wallProvider.id>0) ? UI.wallProvider : null;
-  if(SPH.provider && !SPH.providerItems[SPH.provider.id]) sphereFetchProvider(SPH.provider);
+  /* v3.9.102 複数選択の保存。旧版の単一選択（wallProvider）も引き継ぐ */
+  SPH.providers=(typeof UI!=='undefined' && Array.isArray(UI.wallProviders))
+    ? UI.wallProviders.filter(pr=>pr && pr.id>0)
+    : ((typeof UI!=='undefined' && UI.wallProvider && UI.wallProvider.id>0) ? [UI.wallProvider] : []);
+  SPH.providers.forEach(pr=>{ if(!SPH.providerItems[pr.id]) sphereFetchProvider(pr); });
   SPH.builtRev=dataRev;
   SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false; SPH.yearOpen=null;
   sphereApplyGenre();
@@ -4970,7 +4981,8 @@ let tmdbMode='initial', tmdbInitialSplit=0, tmdbInitialLoading=false;
 /* v3.9.47 Filmarks形: 検索は home（トップ）/ input（検索欄を押した入力画面）/
    browse（カテゴリ・配信サービスから入った一覧）の3状態。 */
 let searchMode='browse'; /* トップはこの画面（本人2026-12-23「この画面がトップでいい」） */
-let searchProvider=null; /* {id,name,logo,mon:'flatrate'|'rentbuy'} */
+let searchProvider=null; /* v3.9.102 複数選択: [{id,name,logo,mon}]（空ならnull） */
+function searchProviderNames(){ return (searchProvider||[]).map(pr=>pr.name).join('・'); }
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
 const LS_SEARCH_PROVIDERS='movie.searchproviders.v4'; /* v4: 並び順＋TVer（旧キャッシュ破棄） */
@@ -5259,10 +5271,11 @@ function searchDiscoverParams(kind){
   }
   if(searchFilter.country!=='all') p.push('with_origin_country='+searchFilter.country);
   /* v3.9.47 配信サービスアイコン検索: そのサブスクで観られる作品だけ */
-  if(searchProvider){
-    p.push('with_watch_providers='+searchProvider.id);
+  if(searchProvider && searchProvider.length){
+    /* v3.9.102 複数選択は「どれかで観られる」和集合（| 区切り） */
+    p.push('with_watch_providers='+searchProvider.map(pr=>pr.id).join('%7C'));
     p.push('watch_region=JP');
-    p.push('with_watch_monetization_types='+(searchProvider.mon==='flatrate'?'flatrate':'rent%7Cbuy'));
+    p.push('with_watch_monetization_types='+(searchSvcTab==='flatrate'?'flatrate':'rent%7Cbuy'));
   }
   return p.join('&');
 }
@@ -5288,7 +5301,7 @@ async function runTmdbDiscover(page, append){
     tmdbTotalPages=Math.max.apply(null, ok.map(j=>j.total_pages||0).concat([0]));
     tmdbTotalResults=Math.max.apply(null, ok.map(j=>j.total_results||0).concat([0]));
     tmdbMsg=tmdbResults.length
-      ? (searchProvider ? searchProvider.name+'で観られる作品 ' : '')+tmdbResults.length+'件を表示中'
+      ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+tmdbResults.length+'件を表示中'
       : '見つかりませんでした';
   }catch(e){
     if(seq!==tmdbSeq) return;
@@ -5395,7 +5408,7 @@ function tmdbResultsHTML(){
     return h;
   }
   if(searchProvider && tmdbMode==='discover' && tmdbResults.length)
-    h+='<div class="secttl">'+esc(searchProvider.name)+'（'+(searchProvider.mon==='flatrate'?'見放題':'レンタル・購入')+'）</div>';
+    h+='<div class="secttl">'+esc(searchProviderNames())+'（'+(searchSvcTab==='flatrate'?'見放題':'レンタル・購入')+'）</div>';
   if(tmdbResults.length) h+=gridHTML(tmdbResults.map((m,i)=>tmdbRowHTML(m,i)).join(''));
   /* v3.9.39 本人「もっと見るボタンいらない。なしでずっと下まで表示する。
      最初から全部表示すると重くなるから、スクロールしたところを表示する」:
@@ -6921,6 +6934,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.102', d:'2026年12月24日', notes:[
+    '壁と検索の両方で、サブスクを複数選べるようにした。アイコンを押すたびにそのサブスクだけが入り／外れて、選んだどれかで観られる作品が出る。全部外すと元の一覧に戻る'] },
   { v:'3.9.101', d:'2026年12月24日', notes:[
     '日本映画は邦題を大きく、英題を小さく出すようにした。「茶の味」のように英題（The Taste of Tea）が大きく邦題が小さくなっていたのは、検索結果の日英マージで日本語題が英題に上書きされていたのが原因。外国映画は今まで通り邦題が大きく原題が小さい',
     'ひらがな検索の精度を上げた。「ちゃのあじ」のように漢字の題名をひらがなで打っても、ローマ字読み（cha no aji）に変換して引き直すので「茶の味」が出る'] },
@@ -7665,40 +7680,47 @@ function cancelSearchInput(){
 function setSearchSvcTab(t){
   if(t!=='flatrate' && t!=='rentbuy') return;
   searchSvcTab=t;
-  if(searchProvider && !providerInSvcTab(searchProvider.id,t)){
+  if(searchProvider && searchProvider.length){
     /* v3.9.90 タブを切り替えたら、プライム（9⇔10）・Apple TV（350⇔2）は
        対応する側へ選択を引き継ぐ。対応が無いサービス（Netflix等を
-       レンタル・購入へ）は選択を外して通常の一覧へ戻す。 */
-    const counterpartId=PROVIDER_COUNTERPART[searchProvider.id];
-    const counterpart=counterpartId
-      ? searchProviders.find(x=>x.id===counterpartId) : null;
-    if(counterpart){
-      searchProvider={ id:counterpart.id, name:counterpart.name,
-        logo:counterpart.logo, mon:t };
-      renderSearch();
-      if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
-    } else {
-      searchProvider=null;
-      renderSearch();
-      applySearchFilterState();
-    }
-  } else if(searchProvider){
-    searchProvider.mon=t;
+       レンタル・購入へ）は選択を外す。v3.9.102 複数選択でも同じで、
+       残った分だけで絞り込む。全部外れたら通常の一覧へ戻す。 */
+    const next=[], seen={};
+    searchProvider.forEach(sel=>{
+      let pr=null;
+      if(providerInSvcTab(sel.id,t)) pr=searchProviders.find(x=>x.id===sel.id);
+      else{
+        const cid=PROVIDER_COUNTERPART[sel.id];
+        if(cid) pr=searchProviders.find(x=>x.id===cid);
+      }
+      if(pr && !seen[pr.id]){ seen[pr.id]=1;
+        next.push({ id:pr.id, name:pr.name, logo:pr.logo, mon:t }); }
+    });
+    searchProvider=next.length ? next : null;
     renderSearch();
-    if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
+    if(searchProvider){
+      if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
+    } else applySearchFilterState();
   } else renderSearchHead();
 }
 function openSearchProvider(id){
   const pr=searchProviders.find(x=>x.id===id); if(!pr) return;
   if(!providerInSvcTab(pr.id,searchSvcTab)) return; /* v3.9.90 タブ外のアイコンは開かない */
   if(pr.id===-1){ toast('TVerは配信データが無いので、ここでは絞り込めない'); return; } /* v3.9.93 本人「tverだけアプリに飛ばされる」: 外部へ飛ばさない */
-  searchProvider={ id:pr.id, name:pr.name, logo:pr.logo, mon:searchSvcTab };
+  /* v3.9.102 複数選択: 押すたびにそのサブスクだけ入り／外れる。
+     全部外れたら通常の一覧（今公開中・公開予定／新作）へ戻る。 */
+  const cur=(searchProvider||[]).slice();
+  const at=cur.findIndex(x=>x.id===pr.id);
+  if(at>=0) cur.splice(at,1);
+  else cur.push({ id:pr.id, name:pr.name, logo:pr.logo, mon:searchSvcTab });
+  searchProvider=cur.length ? cur : null;
   if(['movie','drama','anime'].indexOf(searchKind)<0) searchKind='movie';
   searchMode='browse'; searchFilterOpen=null;
   tmdbQuery=''; catalogQuery=''; tvQuery='';
   renderSearch();
-  try{ window.scrollTo(0,0); }catch(e){}
-  if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
+  if(searchProvider){
+    if(searchKind==='drama'||searchKind==='anime') runTvDiscover(); else runTmdbDiscover();
+  } else applySearchFilterState();
 }
 function clearSearchProvider(){
   searchProvider=null;
@@ -7777,7 +7799,7 @@ function searchSvcRowHTML(){
   } else if(searchProviders.length){
     h+='<div class="svcrow">'+searchProviders
       .filter(pr=>providerInSvcTab(pr.id,searchSvcTab)).map(pr=>
-      '<button type="button" class="svcbtn'+(searchProvider&&searchProvider.id===pr.id?' on':'')
+      '<button type="button" class="svcbtn'+(searchProvider&&searchProvider.some(x=>x.id===pr.id)?' on':'')
       +'" aria-label="'+escA(pr.name)+'で検索" onclick="openSearchProvider('+pr.id+')">'
       +'<img src="'+(pr.logo.indexOf('http')===0?escA(pr.logo):'https://image.tmdb.org/t/p/w92'+escA(pr.logo))+'" alt="" loading="lazy">'
       +'</button>').join('')+'</div>';
@@ -7816,9 +7838,9 @@ function renderSearchHead(){
   if(searchMode==='browse') h+=searchSvcRowHTML(); /* ジャンルの箱の下にサブスク横一列 */
   if(searchProvider && (searchKind==='movie'||searchKind==='drama'||searchKind==='anime')){
     h+='<div class="provchiprow">'
-      +(searchProvider.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(searchProvider.logo)+'" alt="">':'')
-      +'<span class="pcn">'+esc(searchProvider.name)+'</span>'
-      +'<span class="pcm">'+(searchProvider.mon==='flatrate'?'見放題':'レンタル・購入')+'</span>'
+      +searchProvider.map(pr=>pr.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pr.logo)+'" alt="">':'').join('')
+      +'<span class="pcn">'+esc(searchProviderNames())+'</span>'
+      +'<span class="pcm">'+(searchSvcTab==='flatrate'?'見放題':'レンタル・購入')+'</span>'
       +'<button type="button" class="tagchip" onclick="clearSearchProvider()">外す</button></div>';
   }
   /* 履歴は入力画面で題名が空の時だけ（入れ物の中身だけ切り替え、
@@ -7989,7 +8011,7 @@ async function runTvDiscover(){
       if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
     });});
     tvResults=out.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
-    tvMsg=tvResults.length ? (searchProvider ? searchProvider.name+'で観られる作品 ' : '')+tvResults.length+'件を表示中' : '見つかりませんでした';
+    tvMsg=tvResults.length ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+tvResults.length+'件を表示中' : '見つかりませんでした';
   }catch(e){
     if(seq!==tvSeq) return;
     tvResults=[]; tvMsg=(e && e.message) ? e.message : String(e);
@@ -8848,7 +8870,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.101';
+const APP_VERSION='3.9.102';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
