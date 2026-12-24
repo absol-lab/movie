@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.113">
+<meta name="app-version" content="3.9.114">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6991,6 +6991,110 @@ function personLocalCardHTML(p){
     onclick:"openDirector(this.getAttribute('data-dir'),true)\" data-dir=\""+escA(p.name),
     band:band });
 }
+
+/* v3.9.114 本人「ここにも調べるための色々な機能つけたいな」「国とか性別とか」:
+   キャスト一覧に性別・国・役割の絞り込みと並び替えを付ける。
+   性別・出身地はTMDb人物詳細（gender / place_of_birth）を
+   端末に覚えて使い回す。分からない人は不明として正直に出す。 */
+let castGender='all', castCountry='all', castRole='all', castListSort='count', castAge='all';
+const LS_PERSONMETA='movie.personmeta.v1';
+let personMetaCache=null, personMetaFetching=false;
+function loadPersonMeta(){
+  if(personMetaCache) return personMetaCache;
+  try{ personMetaCache=JSON.parse(storeGet(LS_PERSONMETA)||'{}')||{}; }catch(e){ personMetaCache={}; }
+  return personMetaCache;
+}
+const COUNTRY_JA={'Japan':'日本','USA':'アメリカ','United States':'アメリカ','United States of America':'アメリカ','UK':'イギリス','United Kingdom':'イギリス','England':'イギリス','Scotland':'イギリス','France':'フランス','South Korea':'韓国','Korea':'韓国','China':'中国','Germany':'ドイツ','Italy':'イタリア','Spain':'スペイン','Canada':'カナダ','Australia':'オーストラリア','India':'インド','Hong Kong':'香港','Taiwan':'台湾','Russia':'ロシア','Sweden':'スウェーデン','Denmark':'デンマーク','Norway':'ノルウェー','Finland':'フィンランド','Netherlands':'オランダ','Belgium':'ベルギー','Switzerland':'スイス','Austria':'オーストリア','Poland':'ポーランド','Czech Republic':'チェコ','Hungary':'ハンガリー','Greece':'ギリシャ','Turkey':'トルコ','Iran':'イラン','Mexico':'メキシコ','Brazil':'ブラジル','Argentina':'アルゼンチン','New Zealand':'ニュージーランド','Ireland':'アイルランド','Iceland':'アイスランド','Thailand':'タイ','Philippines':'フィリピン','Indonesia':'インドネシア','Vietnam':'ベトナム'};
+function personCountry(place){
+  const raw=String(place||'').trim(); if(!raw) return '';
+  const last=raw.split(',').pop().trim();
+  return COUNTRY_JA[last]||last;
+}
+function personMetaOf(p){
+  if(!p) return null;
+  if(p.gender!=null || p.place_of_birth) return { gender:p.gender||0, country:personCountry(p.place_of_birth) };
+  if(p.id) return loadPersonMeta()[p.id]||null;
+  return null;
+}
+async function ensurePersonMeta(people){
+  if(personMetaFetching || !getTmdbToken()) return;
+  const cache=loadPersonMeta();
+  const missing=people.filter(p=>p.id && !cache[p.id]).slice(0,24);
+  if(!missing.length) return;
+  personMetaFetching=true;
+  try{
+    await Promise.all(missing.map(async p=>{
+      try{
+        const d=await tmdbFetch('/person/'+p.id+'?language=ja-JP');
+        cache[p.id]={ gender:d.gender||0, country:personCountry(d.place_of_birth),
+          place:d.place_of_birth||'', birthday:d.birthday||'', deathday:d.deathday||'' };
+      }catch(e){ cache[p.id]={ gender:0, country:'' }; }
+    }));
+    try{ storeSet(LS_PERSONMETA, JSON.stringify(cache)); }catch(e){}
+  }finally{ personMetaFetching=false; }
+  if(!personDetail && !castDetail && !dirDetail) renderCast();
+}
+function setCastFilter(kind,v){
+  if(kind==='gender') castGender=v;
+  else if(kind==='country') castCountry=v;
+  else if(kind==='role') castRole=v;
+  else if(kind==='sort') castListSort=v;
+  else if(kind==='age') castAge=v;
+  renderCast();
+}
+function personAgeBand(p){
+  const m=personMetaOf(p);
+  const bd=(m&&m.birthday)||p.birthday||'';
+  if(!bd) return 'unknown';
+  const end=(m&&m.deathday)||p.deathday||'';
+  const b=new Date(bd+'T00:00:00'), e=end?new Date(end+'T00:00:00'):new Date();
+  if(isNaN(b)||isNaN(e)) return 'unknown';
+  let age=e.getFullYear()-b.getFullYear();
+  if(e.getMonth()<b.getMonth()||(e.getMonth()===b.getMonth()&&e.getDate()<b.getDate())) age--;
+  if(age<0||age>130) return 'unknown';
+  if(age<20) return '10s';
+  if(age>=60) return '60s';
+  return Math.floor(age/10)*10+'s';
+}
+function castFilterHTML(stats){
+  const countries={};
+  stats.forEach(p=>{ const m=personMetaOf(p); if(m&&m.country) countries[m.country]=(countries[m.country]||0)+1; });
+  const countryList=Object.keys(countries).sort((a,b)=>countries[b]-countries[a]||a.localeCompare(b,'ja'));
+  const chip=(kind,v,label,cur)=>'<button type="button" class="tagchip'+(cur===v?' on':'')+'" onclick="setCastFilter(\''+kind+'\',\''+v+'\')">'+label+'</button>';
+  let h='<div class="chiprow" aria-label="キャストの絞り込み">'
+    +chip('gender','all','性別すべて',castGender)+chip('gender','1','女性',castGender)
+    +chip('gender','2','男性',castGender)+chip('gender','0','不明',castGender)
+    +chip('role','all','役割すべて',castRole)+chip('role','cast','出演',castRole)+chip('role','director','監督',castRole)
+    +'</div>';
+  h+='<div class="chiprow"><select class="selin" aria-label="国で絞り込む" onchange="setCastFilter(\'country\',this.value)">'
+    +'<option value="all"'+(castCountry==='all'?' selected':'')+'>国すべて</option>'
+    +countryList.map(c=>'<option value="'+escA(c)+'"'+(castCountry===c?' selected':'')+'>'+esc(c)+'（'+countries[c]+'）</option>').join('')
+    +'</select>'
+    +chip('age','all','年齢すべて',castAge)+chip('age','10s','10代以下',castAge)
+    +chip('age','20s','20代',castAge)+chip('age','30s','30代',castAge)
+    +chip('age','40s','40代',castAge)+chip('age','50s','50代',castAge)
+    +chip('age','60s','60代以上',castAge)+chip('age','unknown','年齢不明',castAge)
+    +'</div><div class="chiprow">'
+    +chip('sort','count','本数順',castListSort)+chip('sort','name','名前順',castListSort)+chip('sort','pop','人気順',castListSort)
+    +'</div>';
+  return h;
+}
+function applyCastFilters(list){
+  let out=list.filter(p=>{
+    if(castRole==='cast' && !p.castFilms.length) return false;
+    if(castRole==='director' && !p.dir) return false;
+    if(castAge!=='all' && personAgeBand(p)!==castAge) return false;
+    if(castGender!=='all' || castCountry!=='all'){
+      const m=personMetaOf(p);
+      if(castGender!=='all' && String(m?m.gender:0)!==castGender) return false;
+      if(castCountry!=='all' && (!m || m.country!==castCountry)) return false;
+    }
+    return true;
+  });
+  if(castListSort==='name') out=out.slice().sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  else if(castListSort==='pop') out=out.slice().sort((a,b)=>(b.pop||0)-(a.pop||0));
+  return out;
+}
 function renderCast(){
   syncSearchHead();
   const wrap=$('castwrap'); if(!wrap) return;
@@ -7035,9 +7139,11 @@ function renderCast(){
       + '<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
   } else {
     const q=personSearch.cast.q.trim();
-    const list=filterByQuery(stats, q, p=>p.name);
+    const list=applyCastFilters(filterByQuery(stats, q, p=>p.name));
     h+='<div class="secttl">キャスト <span style="color:var(--sub);font-size:.78em">— '+list.length+'人</span></div>';
+    h+=castFilterHTML(stats);
     h+=modeBarHTML();
+    ensurePersonMeta(stats);
     if(castLoading) h+='<div class="note">読み込み中…</div>';
     if(castError) h+='<div class="note">'+esc(castError)+'</div>';
     if(list.length) h+=gridHTML(list.map(personLocalCardHTML).join(''));
@@ -7088,6 +7194,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.114', d:'2026年12月24日', notes:[
+    'キャスト一覧に調べるための機能を付けた。性別・国・年齢・役割（出演／監督）で絞り込めて、本数順・名前順・人気順にも並べ替えられる'] },
   { v:'3.9.113', d:'2026年12月24日', notes:[
     'キャストのページにも映画・ドラマ・アニメのボタンを付けた。並び替えの列の右端で、ドラマやアニメの出演作も出るようになった'] },
   { v:'3.9.112', d:'2026年12月24日', notes:[
@@ -9057,7 +9165,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.113';
+const APP_VERSION='3.9.114';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
