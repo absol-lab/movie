@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.108">
+<meta name="app-version" content="3.9.109">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6502,6 +6502,24 @@ async function hideKeywordExtras(kind, personId, works){
     renderPersonBody(kind);
   }
 }
+/* v3.9.109 本人「原作の場合も表示して欲しい」: TMDbの原作系役職。
+   脚本（Screenplay/Writer/Story）は原作ではないので入れない。 */
+const PERSON_SOURCE_JOBS=['Novel','Book','Comic Book','Graphic Novel','Short Story','Author'];
+function personWorksFromCredits(kind, j){
+  const main = kind==='directors'
+    ? (j.crew||[]).filter(m=>m && m.job==='Director')
+    : (j.cast||[]);
+  const source=(j.crew||[]).filter(m=>m && PERSON_SOURCE_JOBS.indexOf(m.job)>=0);
+  const byId={}; const out=[];
+  const add=(m,role)=>{
+    if(!m || !m.id) return;
+    if(!byId[m.id]){ byId[m.id]=Object.assign({}, m, { _personRoles:[] }); out.push(byId[m.id]); }
+    if(byId[m.id]._personRoles.indexOf(role)<0) byId[m.id]._personRoles.push(role);
+  };
+  main.forEach(m=>add(m,'main'));
+  source.forEach(m=>add(m,'source'));
+  return out;
+}
 async function openPersonDetail(kind, id, name, profile, fromList){
   if(fromList) rememberPersonListScroll(kind); /* v3.9.91 一覧の見ていた所を覚える */
   personSortOpen=false; personWheelSel=null;
@@ -6517,9 +6535,7 @@ async function openPersonDetail(kind, id, name, profile, fromList){
   try{ window.scrollTo(0,0); }catch(e){}
   try{
     const j=await tmdbFetch('/person/'+id+'/movie_credits?language=ja-JP');
-    const raw = kind==='directors'
-      ? (j.crew||[]).filter(m=>m && m.job==='Director')
-      : (j.cast||[]);
+    const raw = personWorksFromCredits(kind, j); /* v3.9.109 原作も表示 */
     const seen={};
     /* v3.9.41 本人「監督作品こういうのさ公開日順にして」:
        人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
@@ -6635,8 +6651,18 @@ function personDetailHTML(kind){
         +PERSON_WORKS_SORTS.map(x=>'<div class="rpwitem'+(sel===x[0]?' on':'')+'" data-k="'+x[0]+'" onclick="tapPersonWheel(\''+x[0]+'\')">'+x[1]+'</div>').join('')
         +'</div></div></div></div>';
     }
-    h+='<div class="secttl">'+(kind==='directors'?'監督作':'出演作')+' <span style="color:var(--sub);font-size:.78em">— '+personDetail.works.length+'本</span></div>';
-    h+=gridHTML(personWorksSorted().map(x=>personWorkCardHTML(x.m,x.i)).join(''));
+    /* v3.9.109 原作は別欄。両方に当たる作品は両欄に出る */
+    const sorted=personWorksSorted();
+    const mainWorks=sorted.filter(x=>!x.m._personRoles || x.m._personRoles.indexOf('main')>=0);
+    const sourceWorks=sorted.filter(x=>x.m._personRoles && x.m._personRoles.indexOf('source')>=0);
+    if(mainWorks.length){
+      h+='<div class="secttl">'+(kind==='directors'?'監督作':'出演作')+' <span style="color:var(--sub);font-size:.78em">— '+mainWorks.length+'本</span></div>';
+      h+=gridHTML(mainWorks.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
+    }
+    if(sourceWorks.length){
+      h+='<div class="secttl">原作 <span style="color:var(--sub);font-size:.78em">— '+sourceWorks.length+'本</span></div>';
+      h+=gridHTML(sourceWorks.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
+    }
   }
   /* v3.9.103: 空の箱は出さない */
   return h;
@@ -6981,6 +7007,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.109', d:'2026年12月24日', notes:[
+    '人物ページで、監督作・出演作だけでなく原作の場合も表示するようにした。スティーヴン・キングのように監督作は1本でも、原作の映画が下の「原作」欄に全部出る'] },
   { v:'3.9.108', d:'2026年12月24日', notes:[
     '記録画面で、映画・ドラマ・アニメの切り替えを右下のボタンから取り出して、サイズ切替の列の一番右に3つのボタンで置いた。選んだものをもう一度押すとすべてに戻る。右下は並び替えだけになった'] },
   { v:'3.9.107', d:'2026年12月24日', notes:[
@@ -8939,7 +8967,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.108';
+const APP_VERSION='3.9.109';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
