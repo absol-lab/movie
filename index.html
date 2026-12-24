@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.91">
+<meta name="app-version" content="3.9.92">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -552,6 +552,30 @@ figure.work .ph{ position:relative; }
 .pflag.soon .pfy{ display:block; font-size:10px; font-weight:700; line-height:1.15; }
 .pflag.soon .pfd{ display:block; font-size:16px; font-weight:800; line-height:1.1; letter-spacing:.01em; }
 .pflag.soon .pfs{ display:block; font-size:10px; font-weight:700; line-height:1.15; }
+/* v3.9.92 本人「上映中の旗サイズによって変えないと」: 旗はカード幅に
+   合わせる。基準は3列(compact)の現行寸法。5列(micro)では文字・余白・
+   左位置・切り込みを全部縮め、1〜2列では少し大きくする。似ている
+   作品の92pxカードは4列(mini)と同じ扱い。詳細ポスター136pxは基準のまま。 */
+.grid.wide .pflag{ left:12px; font-size:14px; }
+.grid.wide .pflag.now{ padding:9px 7px 16px; clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),50% 100%,0 calc(100% - 10px)); }
+.grid.wide .pflag.soon{ padding:4px 9px 13px; min-width:60px; clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),50% 100%,0 calc(100% - 10px)); }
+.grid.wide .pflag.soon .pfy, .grid.wide .pflag.soon .pfs{ font-size:11.5px; }
+.grid.wide .pflag.soon .pfd{ font-size:20px; }
+.grid.def .pflag{ left:10px; font-size:13px; }
+.grid.def .pflag.now{ padding:8px 6px 15px; clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),50% 100%,0 calc(100% - 9px)); }
+.grid.def .pflag.soon{ padding:4px 8px 12px; min-width:54px; clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),50% 100%,0 calc(100% - 9px)); }
+.grid.def .pflag.soon .pfy, .grid.def .pflag.soon .pfs{ font-size:11px; }
+.grid.def .pflag.soon .pfd{ font-size:18px; }
+.grid.mini .pflag, .dsimrow .pflag{ left:6px; font-size:9.5px; letter-spacing:.18em; }
+.grid.mini .pflag.now, .dsimrow .pflag.now{ padding:6px 4px 11px; clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),50% 100%,0 calc(100% - 6px)); }
+.grid.mini .pflag.soon, .dsimrow .pflag.soon{ padding:3px 5px 9px; min-width:38px; clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),50% 100%,0 calc(100% - 6px)); }
+.grid.mini .pflag.soon .pfy, .grid.mini .pflag.soon .pfs, .dsimrow .pflag.soon .pfy, .dsimrow .pflag.soon .pfs{ font-size:8.5px; }
+.grid.mini .pflag.soon .pfd, .dsimrow .pflag.soon .pfd{ font-size:13.5px; }
+.grid.micro .pflag{ left:4px; font-size:8px; letter-spacing:.14em; }
+.grid.micro .pflag.now{ padding:5px 3px 9px; clip-path:polygon(0 0,100% 0,100% calc(100% - 5px),50% 100%,0 calc(100% - 5px)); }
+.grid.micro .pflag.soon{ padding:2px 4px 7px; min-width:30px; clip-path:polygon(0 0,100% 0,100% calc(100% - 5px),50% 100%,0 calc(100% - 5px)); }
+.grid.micro .pflag.soon .pfy, .grid.micro .pflag.soon .pfs{ font-size:7.5px; }
+.grid.micro .pflag.soon .pfd{ font-size:11px; }
 .dposter{ position:relative; }
 /* ---------- 詳細シート（Filmarks構造、v3.9.0 締め直し） ----------
    本人判定 2026-12-23「ダボすぎ」: em寸法＋win95の行間1.7継承で間延びし、
@@ -6748,6 +6772,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.92', d:'2026年12月24日', notes:[
+    '上映中・上映予定の旗をカードの大きさに合わせるようにした。小さいカード（4列・5列）では旗も小さくなり、大きいカード（1列・2列）では少し大きくなる。3列は今まで通り'] },
   { v:'3.9.91', d:'2026年12月24日', notes:[
     '人物詳細からキャスト一覧に戻った時、一覧で見ていた所に戻るようにした。戻るボタンでも左スワイプでも同じ。監督一覧も同じ形にした'] },
   { v:'3.9.90', d:'2026年12月24日', notes:[
@@ -8616,7 +8642,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.91';
+const APP_VERSION='3.9.92';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
