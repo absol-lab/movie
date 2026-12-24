@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.85">
+<meta name="app-version" content="3.9.86">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -604,7 +604,6 @@ button.dprow{ cursor:pointer; }
 .dtrailer iframe{ width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; display:block; background:#000; }
 .dtrailerrow{ display:flex; gap:8px; }
 .dtrailerrow .dtrailerbtn{ flex:1; min-width:0; justify-content:center; }
-#lightbox .dtraileropen{ margin-top:8px; justify-content:center; }
 /* 自分の記録: 評価・鑑賞日を2列、メモ全幅、削除は右下の小ボタン。
    本人2026-12-23「鑑賞日の幅がデカすぎて星とぶつかってる。コンパクトに、
    全体的にもっと」: 鑑賞日は日付が入る幅だけ（152px）に固定し星の列と
@@ -805,12 +804,11 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trcast .trcastch{ display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;
   overflow:hidden; font-size:10px; opacity:.7; line-height:1.3; }
 .trrail{ position:absolute; right:10px; bottom:16px; z-index:3; display:flex; flex-direction:column; gap:14px; }
-.trrail button, .trrail a{ width:52px; min-height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
+.trrail button{ width:52px; min-height:52px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
   background:rgba(20,20,20,.62); color:#fff; font:inherit; font-size:10.5px; font-weight:700;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; cursor:pointer;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.trrail button svg, .trrail a svg{ width:21px; height:21px; }
-.trrail a{ text-decoration:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; } /* v3.9.81 本人「アプリ内でyoutubeアプリ開けるようにしてみて」「そうしたらそっからログインできるかも」: 予告の右レールにYouTubeアプリで開く導線。縦スクロール・埋め込み再生はそのまま */
+.trrail button svg{ width:21px; height:21px; }
 .trrail button.on{ background:#D99A16; color:#190A05; border-color:#D99A16; }
 .trailerempty{ padding:28px 18px; color:var(--tx); }
 /* v3.9.59 本人「予告の詳細もこういうポップアップがいい」（並び替え
@@ -2030,9 +2028,8 @@ function renderDetail(){
     +'</div><div class="drightcol"><div class="dpeople" id="dpeople">'+detailPeopleHTML(ctx,null,false)+'</div>'
     +detailToggleHTML(ctx)
     +'</div></div>';
-  /* 予告編は1枠: まず検索リンク、公式トレーラーが見つかれば同じ枠が再生ボタンに変わる */
-  h+='<div class="dtrailer" id="dtrailer">'+'<a class="dtrailerbtn" href="https://www.youtube.com/results?search_query='
-    +encodeURIComponent((ctx.title||'')+' 予告編')+'" target="_blank" rel="noopener">予告編を検索</a></div>';
+  /* 予告編は1枠: 公式トレーラーが見つかれば再生ボタンが入る（v3.9.86 本人「youtubeアプリで開くボタンいらない」: 外部へ開く検索リンクも消した） */
+  h+='<div class="dtrailer" id="dtrailer"></div>';
   if(ctx.reasons && ctx.reasons.length)
     h+='<div class="axchips">'+ctx.reasons.map(r=>'<span class="axchip">'+esc(r)+'</span>').join('')+'</div>';
   if(ctx.axisDetail) h+='<div class="daxis">'+axisBarsHTML(ctx.axisDetail)+'</div>';
@@ -2178,8 +2175,7 @@ async function detailFetch(ctx){
   if(tr){
     ctx._trailerKey=tr.key;
     const el=$('dtrailer');
-    if(el) el.innerHTML='<div class="dtrailerrow"><button class="dtrailerbtn" onclick="detailPlayTrailer(\''+escA(tr.key)+'\')">▶ 予告編を再生</button>'
-      +'<a class="dtrailerbtn" href="https://www.youtube.com/watch?v='+encodeURIComponent(tr.key)+'" target="_blank" rel="noopener">YouTubeアプリで開く</a></div>';
+    if(el) el.innerHTML='<div class="dtrailerrow"><button class="dtrailerbtn" onclick="detailPlayTrailer(\''+escA(tr.key)+'\')">▶ 予告編を再生</button></div>'; /* v3.9.86 YouTubeアプリで開くボタンは削除（本人指示） */
   }
 }
 /* v3.9.21〜v3.9.24 YouTubeサインイン（本人「弾くのところにyoutubeの
@@ -2296,8 +2292,7 @@ function detailPlayTrailer(key){
      制限し、ホーム画面アプリの保存領域もSafari/YouTubeアプリと別なので、
      アプリ内再生でPremiumが効く保証はできない。確実にPremiumで見る道として
      YouTubeアプリで開くリンク（watch URLはiOSでアプリが開く）を併置する。 */
-  el.innerHTML='<iframe id="dtrailerframe" src="https://www.youtube.com/embed/'+encodeURIComponent(key)+'?autoplay=1&enablejsapi=1&playsinline=1&rel=0" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
-    +'<a class="dtrailerbtn dtraileropen" href="https://www.youtube.com/watch?v='+encodeURIComponent(key)+'" target="_blank" rel="noopener">YouTubeアプリで開く（Premium）</a>';
+  el.innerHTML='<iframe id="dtrailerframe" src="https://www.youtube.com/embed/'+encodeURIComponent(key)+'?autoplay=1&enablejsapi=1&playsinline=1&rel=0" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'; /* v3.9.86 再生中のYouTubeアプリで開くボタンも削除 */
   const fr=$('dtrailerframe');
   if(fr) fr.addEventListener('load',()=>{
     try{
@@ -6517,6 +6512,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.86', d:'2026年12月24日', notes:[
+    '「YouTubeアプリで開く」ボタンを全部消した（詳細の再生前・再生中、予告タブの右側のYouTubeボタン、予告編を検索のリンク）。予告はアプリの中で見る形だけにした'] },
   { v:'3.9.85', d:'2026年12月24日', notes:[
     'ヘッダーをDamplowと統一した。PopcornのタイトルとMOVIE ATLASの副題を出し、緑の丸はタイトルのすぐ後ろ、バージョンは右側のボタンの左に置いた。ボタンの大きさと間隔もDamplowに合わせた。帯の黄色はPopcornの色のまま',
     '記録タブのカード一覧で、帯の星を押したらその場で星評価の下シートが出るようにした。詳細を開かなくても星を付け替えられる',
@@ -7685,7 +7682,6 @@ function trailerSlideHTML(m,i){
     +'<button type="button" class="'+(want?'on':'')+'" onclick="trailerToggle('+i+',\'want\')">'+FM_CLIP+'<span>観たい</span></button>'
     +'<button type="button" class="'+(watched?'on':'')+'" onclick="trailerToggle('+i+',\'watched\')">'+FM_EYE+'<span>観た</span></button>'
     +'<button type="button" onclick="trailerOpenDetail('+i+')"><span style="font-size:17px;line-height:1">›</span><span>詳細</span></button>'
-    +(m._trailerKey?'<a href="https://www.youtube.com/watch?v='+encodeURIComponent(m._trailerKey)+'" target="_blank" rel="noopener" onclick="trailerStop()" aria-label="YouTubeアプリで開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/></svg><span>YouTube</span></a>':'')
     +'</div></section>';
 }
 function trailerCastHTML(m){
@@ -8345,7 +8341,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.85';
+const APP_VERSION='3.9.86';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
