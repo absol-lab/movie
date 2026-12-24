@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.100">
+<meta name="app-version" content="3.9.101">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2081,7 +2081,7 @@ function openExtraDetail(i){
     year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 async function fillDetailExtras(ctx,d){
   /* 元の映画の特典・メイキング: 原題で検索し「原題: ○○」形と
@@ -2125,6 +2125,19 @@ async function fillDetailExtras(ctx,d){
   })).join('');
   wireCardMarqueesIn(row); scanPosters();
 }
+/* v3.9.101 本人「これはなんで邦題が小さいの？」（茶の味）:
+   日本映画は邦題を大きく英題を小さく。検索の日英マージで
+   title=英題・titleOrig=邦題になって届いても、ここで入れ替える。
+   外国映画は従来通り title（邦題）が大きく titleOrig が小さい。 */
+function hasKanaScript(t){ return /[\u3040-\u30ff]/.test(String(t||'')); }
+function hasJaScript(t){ return /[\u3040-\u30ff\u3400-\u9fff]/.test(String(t||'')); }
+function detailTitlePair(title, orig, originLang){
+  title=String(title||'').trim(); orig=String(orig||'').trim();
+  const origIsJa = hasKanaScript(orig) || (originLang==='ja' && hasJaScript(orig));
+  if(orig && orig!==title && origIsJa && !hasJaScript(title))
+    return { big:orig, small:title };
+  return { big:title||orig, small:(orig && orig!==title) ? orig : '' };
+}
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
   /* v3.9.54 本人「詳細押したら紹介文とキャストだけ出るようにして」:
@@ -2141,8 +2154,9 @@ function renderDetail(){
     return;
   }
   const poster=ctx.adult ? null : confirmedPosterUrl(ctx.tmdbId, ctx.mediaType||'movie', ctx.poster ? enlargeUrl(ctx.poster) : null, 'w500'); /* P級は出さない。未確定はプレートのまま確定した1枚だけ */
-  let h='<div class="dttl">'+esc(ctx.title||'')+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
-  if(ctx.titleOrig && ctx.titleOrig!==ctx.title) h+='<div class="dorig">'+esc(ctx.titleOrig)+'</div>';
+  const tp=detailTitlePair(ctx.title, ctx.titleOrig, ctx.originLang);
+  let h='<div class="dttl" id="dttl">'+esc(tp.big)+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
+  if(tp.small) h+='<div class="dorig" id="dorig">'+esc(tp.small)+'</div>';
   h+='<div class="dmeta1" id="dmeta1">'+esc(ctx.meta || detailMeta1(ctx,null))+'</div>';
   h+='<div class="dtop"><div class="dpostercol"><button type="button" class="dposter" onclick="openPosterZoom(this)" aria-label="ポスターを拡大">'
     +(poster?'<img src="'+escA(poster)+'" alt="" onerror="this.remove()">':'<div class="pfb2">'+esc(ctx.title||'')+'</div>')+(ctx.tmdbId?'<span id="dflag">'+flagHTML(ctx.tmdbId)+'</span>':'')
@@ -2255,6 +2269,23 @@ async function detailFetch(ctx){
       } else if(past && Math.round((today-new Date(past+'T00:00:00'))/86400000)<=62){
         el.innerHTML='<span class="pflag now">上映中</span>';
       } else el.innerHTML='';
+    }
+  }catch(e){}
+  /* v3.9.101: 詳細取得後は日本語題（d.title）基準で題名を正す。
+     日本映画で英題が大きく出ていた場合もここで邦題が大きくなる。 */
+  try{
+    const dt=$('dttl');
+    if(dt && (d.title||d.name)){
+      const pair=detailTitlePair(d.title||d.name, d.original_title||d.original_name||ctx.titleOrig, d.original_language||ctx.originLang);
+      if(pair.big){
+        dt.innerHTML=esc(pair.big)+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'');
+        let dor=$('dorig');
+        if(pair.small){
+          if(!dor){ dor=document.createElement('div'); dor.className='dorig'; dor.id='dorig'; dt.after(dor); }
+          dor.textContent=pair.small;
+        } else if(dor) dor.remove();
+        ctx.title=pair.big; if(pair.small) ctx.titleOrig=pair.small;
+      }
     }
   }catch(e){}
   const m1=$('dmeta1'); if(m1) m1.textContent=detailMeta1(ctx,d);
@@ -2434,7 +2465,7 @@ function openSimilarDetail(i){
     titleOrig:m.original_title||m.original_name||'', year:(m.release_date||m.first_air_date)?parseInt((m.release_date||m.first_air_date).slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 function openCatalogDetail(key){
   const c=CATALOG_BY_KEY[key]; if(!c) return;
@@ -2458,7 +2489,7 @@ function openTmdbDetail(i){
     titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 function openPersonWorkDetail(i){
   if(!personDetail) return;
@@ -2467,7 +2498,7 @@ function openPersonWorkDetail(i){
     titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 function openCastWorkDetail(i){
   const m=castWorks[i]; if(!m) return;
@@ -2475,7 +2506,7 @@ function openCastWorkDetail(i){
     titleOrig:m.original_title||'', year:m.release_date?parseInt(m.release_date.slice(0,4),10):null,
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 function posterWithMeta(posterUrl, title, meta, width, tmdbId){
   const html=posterHTML(confirmedPosterUrl(tmdbId,'movie',posterUrl,'w342'), title, width);
@@ -5577,6 +5608,73 @@ function queryYearOf(q){
   const m=String(q||'').match(/(?:^|\s)((?:19|20)\d{2})(?:\s|$)/);
   return m ? parseInt(m[1],10) : null;
 }
+/* v3.9.101 本人「『ちゃのあじ』と検索して茶の味が出てこない。精度低い」:
+   TMDb検索は漢字題の読み（ひらがな）を索引していない（実API確認:
+   ちゃのあじ=本命なし、チャノアジ=0件、cha no aji=茶の味が先頭）。
+   かなだけの検索はローマ字読みに変換して引き直す。助詞（の・と等）で
+   分かち書きした形が当たる（cha no aji / kaze no tani no naushika /
+   sen to chihiro no kamikakushi を実APIで確認）。繋げた形も併せて引く。 */
+const KANA_ROMAJI={ 'あ':'a','い':'i','う':'u','え':'e','お':'o',
+'か':'ka','き':'ki','く':'ku','け':'ke','こ':'ko','さ':'sa','し':'shi','す':'su','せ':'se','そ':'so',
+'た':'ta','ち':'chi','つ':'tsu','て':'te','と':'to','な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no',
+'は':'ha','ひ':'hi','ふ':'fu','へ':'he','ほ':'ho','ま':'ma','み':'mi','む':'mu','め':'me','も':'mo',
+'や':'ya','ゆ':'yu','よ':'yo','ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro','わ':'wa','を':'wo','ん':'n',
+'が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go','ざ':'za','じ':'ji','ず':'zu','ぜ':'ze','ぞ':'zo',
+'だ':'da','ぢ':'ji','づ':'zu','で':'de','ど':'do','ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo',
+'ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po','ゔ':'vu',
+'きゃ':'kya','きゅ':'kyu','きょ':'kyo','しゃ':'sha','しゅ':'shu','しょ':'sho','ちゃ':'cha','ちゅ':'chu','ちょ':'cho',
+'にゃ':'nya','にゅ':'nyu','にょ':'nyo','ひゃ':'hya','ひゅ':'hyu','ひょ':'hyo','みゃ':'mya','みゅ':'myu','みょ':'myo',
+'りゃ':'rya','りゅ':'ryu','りょ':'ryo','ぎゃ':'gya','ぎゅ':'gyu','ぎょ':'gyo','じゃ':'ja','じゅ':'ju','じょ':'jo',
+'びゃ':'bya','びゅ':'byu','びょ':'byo','ぴゃ':'pya','ぴゅ':'pyu','ぴょ':'pyo',
+'ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo','てぃ':'ti','でぃ':'di','しぇ':'she','じぇ':'je','ちぇ':'che',
+'うぃ':'wi','うぇ':'we','うぉ':'wo','ゔぁ':'va','ゔぃ':'vi','ゔぇ':'ve','ゔぉ':'vo' };
+function kanaMorae(q){
+  const hira=String(q||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+  const out=[]; let i=0;
+  while(i<hira.length){
+    const two=hira.substr(i,2);
+    if(KANA_ROMAJI[two]){ out.push({kana:two, romaji:KANA_ROMAJI[two]}); i+=2; continue; }
+    const one=hira[i];
+    if(one==='っ'){ out.push({kana:one, romaji:'', sokuon:true}); i++; continue; }
+    if(one==='ー'){ out.push({kana:one, romaji:'', choon:true}); i++; continue; }
+    if(KANA_ROMAJI[one]){ out.push({kana:one, romaji:KANA_ROMAJI[one]}); i++; continue; }
+    if(/[\s　・･]/.test(one)){ out.push({kana:one, romaji:'', space:true}); i++; continue; }
+    return null; /* かな以外が混ざる検索は変換しない */
+  }
+  return out;
+}
+function kanaRomajiVariants(q){
+  const morae=kanaMorae(q);
+  if(!morae || morae.length<2) return [];
+  /* っは次の子音を重ね、ーは直前の母音を重ねる */
+  const roma=morae.map((m,i)=>{
+    if(m.sokuon){ const nx=morae[i+1]; return nx && nx.romaji ? nx.romaji[0] : ''; }
+    if(m.choon){ for(let j=i-1;j>=0;j--){ const r=morae[j].romaji; if(r) return r[r.length-1]; } return ''; }
+    return m.romaji;
+  });
+  const joined=roma.join('');
+  const out=[];
+  const push=v=>{ v=(v||'').trim(); if(v && out.indexOf(v)<0) out.push(v); };
+  /* 助詞で分かち書き（先頭・末尾の助詞では切らない） */
+  const particles=['の','と','を']; /* に・は・が等は語中（たに等）で誤って切れるため除く */
+  const words=[]; let cur='';
+  morae.forEach((m,i)=>{
+    if(m.space){ if(cur){ words.push(cur); cur=''; } return; }
+    if(particles.indexOf(m.kana)>=0 && cur && i<morae.length-1){
+      words.push(cur); words.push(roma[i]); cur=''; return;
+    }
+    cur+=roma[i];
+  });
+  if(cur) words.push(cur);
+  if(words.length>1) push(words.join(' '));
+  push(joined);
+  /* 長音の折りたたみ（とうきょう→tokyo）も引く */
+  const folded=joined.replace(/ou/g,'o').replace(/ei/g,'e').replace(/uu/g,'u');
+  if(folded!==joined) push(folded);
+  const foldedWords=words.join(' ').replace(/ou/g,'o').replace(/ei/g,'e').replace(/uu/g,'u');
+  if(words.length>1 && foldedWords!==words.join(' ')) push(foldedWords);
+  return out;
+}
 function queryVariants(q){
   const out=[];
   const push=v=>{ v=(v||'').trim(); if(v && out.indexOf(v)<0) out.push(v); };
@@ -5590,7 +5688,9 @@ function queryVariants(q){
     const kana=toks.map(t=>romajiToKana(t));
     if(kana.every(Boolean)) push(kana.join(''));
   }
-  return out.slice(0,4);
+  /* v3.9.101 かな検索はローマ字読みでも引く（ちゃのあじ→cha no aji） */
+  kanaRomajiVariants(q).forEach(push);
+  return out.slice(0,7);
 }
 function looseQuery(q){
   return String(q||'').replace(/[\s　・･\-‐ー―–—_＝＆=&、。,.!?！？「」『』()（）]/g,'')
@@ -5615,7 +5715,8 @@ function rescueVariants(q){
   }
   push(looseQuery(q));
   push(kanaSwap(base));
-  return out.slice(0,10);
+  kanaRomajiVariants(q).forEach(push); /* v3.9.101 */
+  return out.slice(0,12);
 }
 async function fetchRescueResults(endpoint, q){
   const vars=rescueVariants(q);
@@ -5639,7 +5740,8 @@ async function fetchRescueResults(endpoint, q){
         if(!cur.profile_path && m.profile_path) cur.profile_path=m.profile_path;
         const ct=cur.title||cur.name, mt=m.title||m.name;
         if((!ct || ct===(cur.original_title||cur.original_name)) && mt
-          && mt!==(m.original_title||m.original_name)){
+          && mt!==(m.original_title||m.original_name)
+          && !(hasJaScript(ct) && !hasJaScript(mt))){ /* v3.9.101 日本語題を英題で上書きしない */
           if(m.title) cur.title=m.title;
           if(m.name) cur.name=m.name;
         }
@@ -5689,25 +5791,29 @@ async function tmdbFetch(path){
    （完全＞前方＞部分、濁点・ローマ字読み込み）→年指定一致→人気順。 */
 async function fetchTmdbSearchPage(q, page){
   const paths=[];
+  const romajiVars=kanaRomajiVariants(q);
   queryVariants(q).forEach(v=>{
     const enc=encodeURIComponent(v);
-    paths.push('/search/movie?language=ja-JP&include_adult=false&page='+page+'&query='+enc);
-    paths.push('/search/movie?language=en-US&include_adult=false&page='+page+'&query='+enc);
+    const tag=romajiVars.indexOf(v)>=0 ? 1 : 0; /* v3.9.101 ローマ字読みで当たった印 */
+    paths.push({path:'/search/movie?language=ja-JP&include_adult=false&page='+page+'&query='+enc, tag:tag});
+    paths.push({path:'/search/movie?language=en-US&include_adult=false&page='+page+'&query='+enc, tag:tag});
   });
-  const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
-  const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p.path)));
+  const ok=settled.map((r,i)=>r.status==='fulfilled' ? Object.assign({}, r.value, {_tag:paths[i].tag}) : null).filter(Boolean);
   if(!ok.length) throw settled[0].reason;
   const byId={}, order=[];
   ok.forEach(j=>{
     (j.results||[]).forEach(m=>{
       if(!m || !m.id) return;
+      if(j._tag) m._kanaRomaji=1;
       if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
       else {
         const cur=byId[m.id];
+        if(m._kanaRomaji) cur._kanaRomaji=1;
         if(!cur.poster_path && m.poster_path) cur.poster_path=m.poster_path;
         if(!cur.overview && m.overview) cur.overview=m.overview;
         if(!cur.release_date && m.release_date) cur.release_date=m.release_date;
-        if((!cur.title || cur.title===cur.original_title) && m.title && m.title!==m.original_title) cur.title=m.title;
+        if((!cur.title || cur.title===cur.original_title) && m.title && m.title!==m.original_title && !(hasJaScript(cur.title) && !hasJaScript(m.title))) cur.title=m.title; /* v3.9.101 日本語題を英題で上書きしない（茶の味） */
         if((m.popularity||0)>(cur.popularity||0)) cur.popularity=m.popularity;
         if((m.vote_count||0)>(cur.vote_count||0)) cur.vote_count=m.vote_count;
       }
@@ -5726,6 +5832,11 @@ function sortTmdbResults(q){
   tmdbResults.sort((a,b)=>{
     let sa=nameScoreForms([a.title,a.original_title],toks,qNorm);
     let sb=nameScoreForms([b.title,b.original_title],toks,qNorm);
+    /* v3.9.101 かな読み（ローマ字）で当たった作品は、漢字題のため
+       文字一致では測れない。部分一致（60）未満・前方一致未満の
+       階層として持ち上げる（完全一致の作品は上に残る） */
+    if(a._kanaRomaji) sa=Math.max(sa, 4500000);
+    if(b._kanaRomaji) sb=Math.max(sb, 4500000);
     if(yr){
       if(a.release_date && parseInt(a.release_date.slice(0,4),10)===yr) sa+=5000000;
       if(b.release_date && parseInt(b.release_date.slice(0,4),10)===yr) sb+=5000000;
@@ -6810,6 +6921,9 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.101', d:'2026年12月24日', notes:[
+    '日本映画は邦題を大きく、英題を小さく出すようにした。「茶の味」のように英題（The Taste of Tea）が大きく邦題が小さくなっていたのは、検索結果の日英マージで日本語題が英題に上書きされていたのが原因。外国映画は今まで通り邦題が大きく原題が小さい',
+    'ひらがな検索の精度を上げた。「ちゃのあじ」のように漢字の題名をひらがなで打っても、ローマ字読み（cha no aji）に変換して引き直すので「茶の味」が出る'] },
   { v:'3.9.100', d:'2026年12月24日', notes:[
     '舞台裏・メイキングなどの特典映像を一覧に出さず、元の作品の詳細の「関連（特典・メイキング）」にまとめる形を徹底した。Dark ShadowsやEd Woodのように元の作品名に副題が付いた特典も一覧から外れる',
     '詳細で「関連（特典・メイキング）」を「似ている作品」より上に移した'] },
@@ -7818,7 +7932,7 @@ async function runTvSearch(q){
       if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
       else { const cur=byId[m.id];
         if(!cur.poster_path&&m.poster_path) cur.poster_path=m.poster_path;
-        if((!cur.name||cur.name===cur.original_name)&&m.name&&m.name!==m.original_name) cur.name=m.name;
+        if((!cur.name||cur.name===cur.original_name)&&m.name&&m.name!==m.original_name&&!(hasJaScript(cur.name)&&!hasJaScript(m.name))) cur.name=m.name;
       }
     });});
     const wantAnime=searchKind==='anime';
@@ -7969,7 +8083,7 @@ function openTvDetail(i){
     title:m.name||m.original_name||'', titleOrig:m.original_name||'',
     year:m.first_air_date?parseInt(m.first_air_date.slice(0,4),10):null,
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 
 
@@ -8283,7 +8397,7 @@ function trailerOpenDetail(i){
     year:m.release_date?parseInt(m.release_date.slice(0,4),10):null, releaseDate:m.release_date||'',
     genres:(m.genre_ids||[]).map(g=>TMDB_GENRES[g]).filter(Boolean),
     poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null,
-    overview:m.overview||'', vote:m.vote_average });
+    overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 
 /* ================= navigation (pill nav + slide views) ================= */
@@ -8734,7 +8848,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.100';
+const APP_VERSION='3.9.101';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
