@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.125">
+<meta name="app-version" content="3.9.126">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -931,17 +931,30 @@ html:has(body.win95[data-wtheme="1"]){ background:#641824; }
    だけだからもっと滑らかに繋げてカーテンぽくして」: 硬い色の棒の
    繰り返しをやめ、谷→稜の滑らかな明暗のひだ（76px周期）＋広い
    周期の柔らかい影＋上下の光の落ちで布らしくする */
+/* v3.9.126 本人「あんまりカーテンぽくない。カーテンをもっと
+   本物らしくする」: 本物のカーテンは同じ幅のひだが規則正しく
+   並ばない。ひだの幅・深さ・艶の位置がばらばらで、谷は狭く暗く、
+   稜はベルベットの艶で細く光り、布はまっすぐ落ちずわずかに
+   うねる。互いに割り切れない周期（53/89/137/211px）の明暗を
+   重ねて周期感を消し、わずかに傾けた層でうねり、細い縦の
+   繊維の筋と上からの光・下の溜まり影で布の厚みを出す */
 body.win95[data-wtheme="1"]{
-  background-color:#641824;
-  background-image:linear-gradient(180deg,rgba(255,214,190,.08),rgba(0,0,0,0) 26%,rgba(0,0,0,.20) 100%),
-    repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 42px,rgba(255,196,175,.06) 84px,rgba(0,0,0,0) 126px,rgba(0,0,0,.18) 168px),
-    repeating-linear-gradient(90deg,#2A050C 0,#420B15 9px,#5C1420 19px,#7A1E2B 29px,#9A2A3B 37px,#A62B3C 42px,#8E2434 48px,#641824 58px,#420B15 67px,#2A050C 76px);
+  --curtain:
+    linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,0) 90px,rgba(255,205,180,.05) 34%,rgba(0,0,0,0) 62%,rgba(0,0,0,.42) 100%),
+    radial-gradient(120% 55% at 50% -8%,rgba(255,190,160,.13),rgba(0,0,0,0) 60%),
+    repeating-linear-gradient(90deg,rgba(255,220,200,.028) 0 1px,rgba(0,0,0,.05) 1px 2px,rgba(0,0,0,0) 2px 5px),
+    repeating-linear-gradient(89.3deg,rgba(0,0,0,.30) 0,rgba(0,0,0,0) 17px,rgba(255,180,160,.07) 31px,rgba(0,0,0,0) 44px,rgba(0,0,0,.22) 53px),
+    repeating-linear-gradient(90.7deg,rgba(0,0,0,0) 0,rgba(0,0,0,.34) 23px,rgba(0,0,0,0) 41px,rgba(255,175,155,.09) 58px,rgba(0,0,0,0) 74px,rgba(0,0,0,.18) 89px),
+    repeating-linear-gradient(90deg,rgba(255,170,150,.10) 0,rgba(0,0,0,0) 29px,rgba(0,0,0,.38) 63px,rgba(0,0,0,0) 96px,rgba(255,185,165,.06) 118px,rgba(0,0,0,.26) 137px),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.42) 0,rgba(0,0,0,0) 47px,rgba(255,190,170,.08) 92px,rgba(0,0,0,0) 141px,rgba(0,0,0,.34) 181px,rgba(0,0,0,0) 211px),
+    repeating-linear-gradient(90deg,#1E0308 0,#380812 5px,#6E1A28 12px,#A62B3C 18px,#B84555 21px,#7A1E2B 27px,#420B15 38px,#1E0308 46px,#4A0E18 58px,#7A1E2B 76px,#9A2A3B 92px,#A83A4A 97px,#6E1A28 108px,#380812 124px,#24040B 132px,#571220 142px,#8E2434 154px,#9A2A3B 159px,#4A0E18 166px,#1E0308 173px);
+  background-color:#4A0E18;
+  background-image:var(--curtain);
   color:#F5EDD8;
 }
 body.win95[data-wtheme="1"] .view.on, body.win95[data-wtheme="1"] .view.swiping{
-  background:linear-gradient(180deg,rgba(255,214,190,.08),rgba(0,0,0,0) 26%,rgba(0,0,0,.20) 100%),
-    repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 42px,rgba(255,196,175,.06) 84px,rgba(0,0,0,0) 126px,rgba(0,0,0,.18) 168px),
-    repeating-linear-gradient(90deg,#2A050C 0,#420B15 9px,#5C1420 19px,#7A1E2B 29px,#9A2A3B 37px,#A62B3C 42px,#8E2434 48px,#641824 58px,#420B15 67px,#2A050C 76px);
+  background-color:#4A0E18;
+  background-image:var(--curtain);
 }
 body.win95[data-wtheme="1"] #v-trailer.on{ background:#000; }
 body.win95[data-wtheme="1"] .searchfake{ color:#5A4A3A; }
@@ -965,15 +978,14 @@ body.win95[data-wtheme="1"]::before,
 body.win95[data-wtheme="1"]::after{
   content:""; position:fixed; top:0; bottom:0; width:6px; z-index:29;
   pointer-events:none;
-  background:linear-gradient(90deg,#2A050C,#641824 35%,#9A2A3B 55%,#5C1420 80%,#2A050C);
+  background:linear-gradient(90deg,#160206,#380812 22%,#7A1E2B 48%,#B03A4A 58%,#571220 78%,#1E0308);
   box-shadow:0 0 10px rgba(20,16,12,.45);
 }
 body.win95[data-wtheme="1"]::before{ left:0; }
 body.win95[data-wtheme="1"]::after{ right:0; }
 body.win95[data-wtheme="1"] header{
-  background:linear-gradient(180deg,rgba(255,214,190,.08),rgba(0,0,0,0) 26%,rgba(0,0,0,.20) 100%),
-    repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(0,0,0,0) 42px,rgba(255,196,175,.06) 84px,rgba(0,0,0,0) 126px,rgba(0,0,0,.18) 168px),
-    repeating-linear-gradient(90deg,#2A050C 0,#420B15 9px,#5C1420 19px,#7A1E2B 29px,#9A2A3B 37px,#A62B3C 42px,#8E2434 48px,#641824 58px,#420B15 67px,#2A050C 76px);
+  background-color:#4A0E18;
+  background-image:var(--curtain);
   padding-bottom:4px; border-bottom:2px solid #14100C;
 }
 /* v3.9.122 本人「上の白黒のギザギザの山もいらん」: ヘッダー下の帯は消す */
@@ -7321,6 +7333,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.126', d:'2026年12月24日', notes:[
+    'カーテンをもっと本物らしくした。同じ幅のひだが規則正しく並ぶ形をやめて、ひだの幅と深さがばらばらで、ベルベットの艶と影が重なる布にした'] },
   { v:'3.9.125', d:'2026年12月24日', notes:[
     '予告の上の余白に、検索トップと同じ映画・ドラマ・アニメ・キャストの列からジャンル・年・国の箱、見放題／レンタル・購入とサブスクのアイコンまで付けた。選抜（今公開中・公開予定・人気・高評価）も付けた。選ぶとその条件の予告だけが流れる。キャストはキャスト検索へ行く',
     '予告の先頭が毎回同じ映画だったのを変えた。候補を毎回混ぜて、前回の先頭は次は先頭にしない'] },
@@ -9679,7 +9693,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.125';
+const APP_VERSION='3.9.126';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
