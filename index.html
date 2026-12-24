@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.120">
+<meta name="app-version" content="3.9.121">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -956,15 +956,16 @@ body.win95[data-wtheme="1"] header::after{
   border-top:1px solid #14100C;
 }
 body.win95[data-wtheme="1"] #nav{
-  /* v3.9.118 下タブの背景は細い白黒ギザギザ */
+  /* v3.9.118 下タブの背景は白黒ギザギザ。v3.9.121 本人「ギザギザ
+     そんな細かくないよ」: 14px→44pxに大きく（本物の床の大きさ寄り） */
   background-color:#F5EDD8;
   background-image:
     linear-gradient(135deg,#14100C 25%,transparent 25%),
     linear-gradient(225deg,#14100C 25%,transparent 25%),
     linear-gradient(315deg,#14100C 25%,transparent 25%),
     linear-gradient(45deg,#14100C 25%,transparent 25%);
-  background-position:-7px 0,-7px 0,0 0,0 0;
-  background-size:14px 14px;
+  background-position:-22px 0,-22px 0,0 0,0 0;
+  background-size:44px 44px;
   padding-top:7px; border-top:2px solid #14100C;
 }
 /* v3.9.119 本人「それはいらない」: 下タブ上のギザギザの山の帯は消す（タブ背景の細いギザギザは残す） */
@@ -7298,6 +7299,8 @@ function playTap(){ if(window.HVButtonSound) window.HVButtonSound(); }
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.121', d:'2026年12月24日', notes:[
+    '下のタブの背景の白黒ギザギザを大きくした。細かすぎたので、本物の床くらいの大きさにした'] },
   { v:'3.9.120', d:'2026年12月24日', notes:[
     '壁の跳ね返りを強めた。弾いた直後の序盤は勢いよくカンカン跳ね返って、その後だんだん落ち着いて止まる'] },
   { v:'3.9.119', d:'2026年12月24日', notes:[
@@ -9316,7 +9319,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.120';
+const APP_VERSION='3.9.121';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
