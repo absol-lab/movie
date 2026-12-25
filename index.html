@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.155">
+<meta name="app-version" content="3.9.156">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2420,6 +2420,7 @@ async function fillSoundtrack(ctx){
    詳細に関連（特典・メイキング）として出す。 */
 function isExtraWork(m, baseTitles){
   if(!m) return false;
+  if(isEventWork(m)) return true; /* v3.9.156 興行・会見・授賞式は映画ではない */
   const title=String(m.title||m.name||'')+' '+String(m.original_title||m.original_name||'');
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
   const isDoc=gids.indexOf(99)>=0;
@@ -2451,6 +2452,47 @@ function isExtraWork(m, baseTitles){
   if(isDoc && Array.isArray(m.keywords)
      && m.keywords.some(k=>/behind the scenes|making of|featurette|dvd extras|bonus feature/i.test(String((k&&k.name)||k||''))))
     return true;
+  return false;
+}
+/* v3.9.156 本人スクショ付き「この辺って映画なん？」:
+   ドウェイン・ジョンソンの人物ページ映画欄に WWE の興行
+   （WrestleMania XL Sunday／Bad Blood 2024／Best of Raw 2024
+   Special／Kickoff／Press Conference／Hall of Fame）が並んでいた。
+   実API確認: これらは TMDb の movie として登録され、ジャンルは
+   アクション(28)・ドラマ(18)・無しで、ドキュメンタリー判定
+   (99) をすり抜ける。キーワード professional wrestling は
+   『レスラー』等の本物の映画にも付き得るため使わず、題名の
+   形だけで判定する。団体名で始まるもの／興行名＋年・回数／
+   会見・キックオフ・前後番組／授賞式・開閉会式が対象。
+   Scooby-Doo! WrestleMania Mystery のような本物の映画を
+   落とさないよう、興行名単独では判定しない。 */
+function isEventWork(m){
+  if(!m) return false;
+  const titles=[m.title||m.name||'', m.original_title||m.original_name||'']
+    .map(t=>String(t).trim()).filter(Boolean);
+  for(const t of titles){
+    /* 団体名で始まる興行・番組（WWE WrestleMania XL Sunday 等）。
+       NOAH／STARDOM は同名の本物の映画があるため入れない */
+    if(/^(WWE|WCW|ECW|AEW|NXT|NJPW|AJPW|IMPACT Wrestling|Ring of Honor|New Japan Pro[- ]Wrestling)\b/i.test(t)) return true;
+    if(/^(新日本プロレス|全日本プロレス|プロレスリング・ノア|東京女子プロレス|大日本プロレス)/.test(t)) return true;
+    /* 格闘技の興行（UFC 300／UFC Fight Night／Bellator 300 等） */
+    if(/^UFC\s+(\d|Fight Night|on\b)/i.test(t)) return true;
+    if(/^(Bellator|PFL)\s+(\d|MMA\b)/i.test(t)) return true;
+    /* 興行名＋年・回数（Royal Rumble 2024／WrestleMania XL 等）。
+       興行名だけでは判定しない（WrestleMania Mystery は映画） */
+    if(/\b(WrestleMania|Royal Rumble|SummerSlam|Survivor Series|Money in the Bank|Elimination Chamber|Hell in a Cell|Crown Jewel|Clash at the Castle|King of the Ring|Queen of the Ring|Greatest Royal Rumble|Super ShowDown|Stomping Grounds)\s+(\d{4}|XL|XXX|XX|X|\d{1,2})\b/i.test(t)) return true;
+    if(/\b(WrestleMania|Royal Rumble|SummerSlam|Survivor Series)\s+(Sunday|Saturday|Kickoff|Press|Post[- ]Show|Pre[- ]Show)\b/i.test(t)) return true;
+    /* 会見・キックオフ・前後番組・計量（映画の題名にはならない形） */
+    if(/\b(post[- ]show|pre[- ]show)\b.*\b(press conference|show)\b/i.test(t)) return true;
+    if(/\bkickoff\s+(show|event|press)\b/i.test(t)) return true;
+    if(/^countdown to\b/i.test(t)) return true;
+    if(/\bweigh[- ]in\b/i.test(t) && /\b(UFC|Bellator|PFL|WWE|boxing|fight)\b/i.test(t)) return true;
+    if(/\bhall of fame\s+(ceremony|induction|\d{4})\b/i.test(t)) return true;
+    /* 授賞式・開閉会式・歌謡祭（The 96th Academy Awards 等） */
+    if(/\b(academy awards|golden globe awards|grammy awards|emmy awards|tony awards|bafta film awards|eurovision song contest)\b/i.test(t)) return true;
+    if(/\b(olympic|paralympic)\b.*\b(opening|closing) ceremony\b/i.test(t)) return true;
+    if(/\bsuper bowl\s+(l{1,3}|i{1,3}|v|x|\d{1,3})\b/i.test(t)) return true;
+  }
   return false;
 }
 /* v3.9.143 本人「こういうドキュメンタリーとかメイキングはカードの
@@ -7780,7 +7822,7 @@ function personDetailHTML(kind){
       if(sorted.length) h+=gridHTML(sorted.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
     if(docWorks.length && (personMedia==='all' || personMedia==='doc')){
-      h+='<div class="secttl">関連（ドキュメンタリー・メイキング） <span style="color:var(--sub);font-size:.78em">— '+docWorks.length+'本</span></div>';
+      h+='<div class="secttl">関連（ドキュメンタリー・メイキング・興行） <span style="color:var(--sub);font-size:.78em">— '+docWorks.length+'本</span></div>';
       h+=gridHTML(docWorks.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
   }
@@ -8381,6 +8423,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.156', d:'2026年12月26日', notes:[
+    '映画ではないものが映画の欄に混ざっていたのを直した。WWEの興行や記者会見、授賞式みたいなイベント映像は、人物ページでは映画ではなく「関連」へ分け、壁や似ている作品にも出ないようにした。プロレスを題材にした本物の映画は今まで通り映画に出る'] },
   { v:'3.9.155', d:'2026年12月26日', notes:[
     '映画のカードからキャストを見た時、戻るボタンが「キャスト一覧」になっていたのを直した。映画から来たら「‹ 映画」でその映画に戻り、キャストのタブで見ていた時は今まで通り「‹ キャスト一覧」で一覧の見ていた所に戻る。予告や記録のFanから来た時も、来た所へ戻る'] },
   { v:'3.9.154', d:'2026年12月26日', notes:[
@@ -11032,7 +11076,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.155';
+const APP_VERSION='3.9.156';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
