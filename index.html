@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.153">
+<meta name="app-version" content="3.9.154">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -728,6 +728,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .ostgo{ flex:none; font-size:11.5px; font-weight:800; color:#B57E0A; }
 .dtagline{ font-weight:800; font-size:14.5px; line-height:1.5; margin-bottom:6px; }
 .dkw{ display:flex; flex-wrap:wrap; gap:6px; }
+.dkw .axchip{ cursor:pointer; font:inherit; font-size:.78em; padding:7px 12px; min-height:34px; } /* v3.9.154 タグは押せる */
 .searchkinds{ display:flex; gap:5px; margin:6px 0 2px; overflow-x:auto; scrollbar-width:none; } /* v3.9.36 本人「映画とかのボタンデカくね？」: 切替36pxでもまだ大きいので全体の寸法感（履歴帯12.5px・ヘッダー28px）に合わせて30px級へ */
 .searchkinds::-webkit-scrollbar{ display:none; }
 .searchkinds .modebar{ flex:none; } .searchkinds .modebar button{ padding:5px 9px; white-space:nowrap; letter-spacing:0; }
@@ -2003,7 +2004,7 @@ function closeLightbox(force){
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋キャスト（出演・脚本・監督を1欄）／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
-   成分ワード（keywords）／似ている作品。無い項目は出さない（捏造禁止）。
+   タグ（keywords）／似ている作品。無い項目は出さない（捏造禁止）。
    トークン無し・カタログ作品は手持ち情報だけで成立する。 */
 let LB=null;
 let LB_STACK=[]; /* v3.9.138 似ている作品から飛んだら1つ前に戻れる履歴 */
@@ -2871,7 +2872,7 @@ function renderDetail(){
   h+='<div class="dsect" id="dostwrap" style="display:none"><div class="dsecttl">サントラ</div><div id="dost"></div></div>';
   const ovHtml=detailSynopsisHTML(ctx,null);
   h+='<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
-  h+='<div class="dsect" id="dkeywords" style="display:none"><div class="dsecttl">成分ワード</div><div class="dkw" id="dkw"></div></div>';
+  h+='<div class="dsect" id="dkeywords" style="display:none"><div class="dsecttl">タグ</div><div class="dkw" id="dkw"></div></div>';
   /* v3.9.100 本人「似ている作品とか関連の位置逆にして」: 関連が上 */
   h+='<div class="dsect" id="dextras" style="display:none"><div class="dsecttl">関連（特典・メイキング）</div><div class="dsimrow" id="dextrarow"></div></div>';
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
@@ -3005,10 +3006,16 @@ async function detailFetch(ctx){
     if(!hasJaOv) fillWikiSynopsis(ctx,d);
   }
   if(ctx.trailerDetailOnly) return; /* 紹介文だけ。他欄は表示しない */
-  const kws=((d.keywords && d.keywords.keywords)||[]).map(k=>k.name).filter(Boolean);
-  if(kws.length){
+  /* v3.9.154 本人「成分ワードってやつをタグに」「タグ押せるように」
+     「いまタグ適当だと思うからタグっぽいやつだけ残して。日本語でいいよ」
+     「タグにどんでん返し追加」: TMDbキーワードのうちタグらしいものだけ
+     日本語ラベルで出し、押すと同じタグの映画一覧へ。TVはkeywords.results */
+  const kwRaw=((d.keywords && (d.keywords.keywords||d.keywords.results))||[]);
+  const tagChips=curatedTagsOf(kwRaw, ctx.tmdbId);
+  if(tagChips.length){
     $('dkeywords').style.display='';
-    $('dkw').innerHTML=kws.slice(0,24).map(k=>'<span class="axchip">'+esc(k)+'</span>').join('');
+    $('dkw').innerHTML=tagChips.slice(0,24).map(t=>
+      '<button type="button" class="axchip" onclick="openTagSearch(\''+t.ids.join(',')+'\',\''+escA(t.label)+'\')">'+esc(t.label)+'</button>').join('');
   }
   const sim=rankSimilarWorks(d, (d.recommendations&&d.recommendations.results)||[], (d.similar&&d.similar.results)||[]);
   if(sim.length){
@@ -5861,7 +5868,7 @@ function searchFilterLabel(key){
   return f?f[1]:'すべて';
 }
 function searchFilterBarHTML(){
-  if(searchKind==='directors' || searchKind==='cast') return '';
+  if(searchKind==='directors' || searchKind==='cast' || searchKind==='tag') return '';
   const btn=(key,label)=>'<button type="button" class="tagchip'
     +(searchFilter[key]!=='all'?' on':'')+'" onclick="openSearchFilter(\''+key+'\')">'
     +label+'：'+esc(searchFilterLabel(key))+' ▾</button>';
@@ -8303,6 +8310,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.154', d:'2026年12月26日', notes:[
+    '「成分ワード」を「タグ」にして、タグを押せるようにした。押すと同じタグの映画が並ぶ。タグは日本語で、タグらしいものだけ残した。「どんでん返し」も追加',
+    '検索に「タグ」を追加した。検索欄は「作品名・人物名・タグ」になり、タグ名で探して同じタグの映画を表示できる'] },
   { v:'3.9.153', d:'2026年12月26日', notes:[
     'ポスターが表示されるまでを速くした。確定ポスターの取得を並列化し、カード・詳細は表示サイズに合った大きさで取るようにした。バリアントの先読みが表示中のポスターと競合しないよう遅らせた'] },
   { v:'3.9.152', d:'2026年12月25日', notes:[
@@ -9089,8 +9099,184 @@ function importDataFile(input){
    ドラマ・アニメは TMDb /search/tv。アニメは genre 16、ドラマはそれ以外。
    登録は mediaType を持ち、既存データは映画として互換。 */
 const SEARCH_KINDS=[['movie','映画'],['drama','ドラマ'],['anime','アニメ'],
-  ['cast','キャスト']]; /* v3.9.110 人物はキャスト1つ */
+  ['cast','キャスト'],['tag','タグ']]; /* v3.9.110 人物はキャスト1つ。v3.9.154 タグ追加 */
 let searchKind='movie';
+/* v3.9.154 タグ: TMDbキーワードのうちタグらしいものだけ日本語で。
+   場所・職業・関係性の細目（philadelphia, single mother等）は出さない。
+   どんでん返しはキーワード任せにしない（plot twist単独は緩く、
+   twist endingとの積は2本だけ）。中盤・最後で全部ひっくり返る
+   衝撃的なものだけを厳選リストで持ち、違うものは絶対に入れない
+   （本人2026-12-26「本当に中盤や最後で全てひっくり返る衝撃的なやつ」
+   「どんでん返しじゃないやつは絶対にいれないで」）。 */
+const TAG_DEFS=[
+ ['復讐',['revenge']],['タイムトラベル',['time travel']],['タイムループ',['time loop']],
+ ['夢',['dream']],['記憶喪失',['amnesia']],['連続殺人',['serial killer']],
+ ['幽霊',['ghost']],['吸血鬼',['vampire']],['ゾンビ',['zombie']],['悪魔',['demon']],
+ ['魔女',['witch']],['悪魔祓い',['exorcism']],['憑依',['possession']],
+ ['幽霊屋敷',['haunted house']],['怪物',['monster']],['宇宙人',['alien']],
+ ['ロボット',['robot']],['AI',['artificial intelligence']],['仮想現実',['virtual reality']],
+ ['ディストピア',['dystopia']],['終末後',['post-apocalyptic']],['終末',['apocalypse']],
+ ['パンデミック',['pandemic']],['監禁',['imprisonment','captivity']],['誘拐',['kidnapping']],
+ ['カルト',['cult']],['陰謀',['conspiracy']],['実験',['experiment']],['クローン',['clone']],
+ ['変身',['transformation','metamorphosis']],['正体',['identity']],['秘密',['secret']],
+ ['裏切り',['betrayal']],['執着',['obsession']],['孤独',['loneliness']],['喪失',['grief']],
+ ['自殺',['suicide']],['人食い',['cannibalism']],['拷問',['torture']],['ゴア',['gore']],
+ ['強盗',['heist']],['マフィア',['mafia']],['探偵',['detective']],['犯人探し',['whodunit','murder mystery']],
+ ['ノワール',['film noir','neo-noir']],['ブラックコメディ',['black comedy','dark comedy']],
+ ['風刺',['satire']],['青春',['coming of age']],['ロードムービー',['road trip']],
+ ['実話',['based on true story']],['小説原作',['based on novel']],['漫画原作',['based on manga']],
+ ['ファウンド・フッテージ',['found footage']],['モキュメンタリー',['mockumentary']],
+ ['オムニバス',['anthology']],['童話',['fairy tale']],['神話',['mythology']],
+ ['信仰',['faith','religion']],['生存',['survival']],['無人島',['deserted island']],
+ ['宇宙',['outer space','space']],['並行世界',['parallel world','alternate reality']],
+ ['身体ホラー',['body horror']],['フォークホラー',['folk horror']],
+ ['サバイバルホラー',['survival horror']],['心理スリラー',['psychological thriller']],
+ ['超常現象',['paranormal phenomena','supernatural']],['来世',['afterlife']],
+ ['呪い',['curse']],['儀式',['ritual']],['共同体',['community']],
+ ['密室',['one location','locked room']],['ワンシチュエーション',['one location']],
+ ['長回し',['long take','one shot']],['白黒',['black and white']],
+ ['アニメーション',['animation']],['人形',['puppet']],['サーカス',['circus']],
+ ['学校',['school']],['病院',['hospital']],['刑務所',['prison']],
+ ['戦争',['war']],['革命',['revolution']],['独裁',['dictatorship']],
+ ['階級',['social class','class struggle']],['貧困',['poverty']],
+ ['家族',['family']],['母と娘',['mother daughter relationship']],
+ ['父と息子',['father son relationship']],['兄弟',['brothers']],
+ ['恋愛',['romance']],['不倫',['infidelity','adultery']],
+ ['結婚',['marriage']],['離婚',['divorce']],
+];
+const TAG_BY_KW={};
+TAG_DEFS.forEach(d=>d[1].forEach(k=>{ if(!TAG_BY_KW[k]) TAG_BY_KW[k]=d[0]; }));
+/* 厳選どんでん返し: 中盤・最後で前提が全部ひっくり返るものだけ */
+const TWIST_IDS=[745,629,670,550,11324,1124,77,210577,496243,11075,2832,1592,426,539,827,46738,63311,206487,26466,419430,458723,22970,755,290098,513434,54186,345731,1933,2291,635,524251];
+function curatedTagsOf(kwRaw, tmdbId){
+  const byLabel={};
+  (kwRaw||[]).forEach(k=>{
+    if(!k || !k.name) return;
+    const label=TAG_BY_KW[String(k.name).toLowerCase()];
+    if(!label) return;
+    if(!byLabel[label]) byLabel[label]={ label:label, ids:[] };
+    if(k.id && byLabel[label].ids.indexOf(k.id)<0) byLabel[label].ids.push(k.id);
+  });
+  const out=Object.keys(byLabel).map(l=>byLabel[l]).filter(t=>t.ids.length);
+  if(tmdbId && TWIST_IDS.indexOf(Number(tmdbId))>=0)
+    out.unshift({ label:'どんでん返し', ids:['twist'] });
+  return out;
+}
+let tagQuery='', tagList=[], tagSel=null, tagMovies=[], tagMsg='', tagSeq=0, tagTimer=null;
+const tagIdCache={};
+async function resolveTagIds(label){
+  if(label==='どんでん返し') return ['twist'];
+  const def=TAG_DEFS.find(d=>d[0]===label);
+  if(!def) return [];
+  const ids=[];
+  for(const name of def[1]){
+    if(tagIdCache[name]){ ids.push(tagIdCache[name]); continue; }
+    try{
+      const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(name));
+      const hit=((j&&j.results)||[]).find(k=>String(k.name).toLowerCase()===name);
+      if(hit){ tagIdCache[name]=hit.id; ids.push(hit.id); }
+    }catch(e){}
+  }
+  return ids;
+}
+function openTagSearch(idsCsv, label){
+  closeLightbox(true);
+  searchKind='tag'; searchMode='browse'; searchProvider=null; searchFilterOpen=null;
+  personDetail=null; castDetail=null; dirDetail=null;
+  tagQuery=label||''; tagList=[];
+  showView('search');
+  selectTag(String(idsCsv||'').split(',').filter(Boolean), label||'');
+}
+async function selectTagByLabel(label){
+  tagMsg='検索中…'; renderTagBody();
+  const ids=await resolveTagIds(label);
+  selectTag(ids, label);
+}
+async function selectTag(ids, label){
+  tagSel={ ids:ids, label:label };
+  const seq=++tagSeq;
+  tagMsg='検索中…'; tagMovies=[]; renderTagBody();
+  if(!getTmdbToken()){ tagMsg=''; renderTagBody(); return; }
+  try{
+    let movies=[];
+    if(ids.indexOf('twist')>=0){
+      const settled=await Promise.allSettled(TWIST_IDS.map(id=>
+        tmdbFetch('/movie/'+id+'?language=ja-JP')));
+      movies=settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
+        .filter(m=>m && m.id)
+        .sort((a,b)=>(b.vote_average||0)-(a.vote_average||0));
+    } else if(ids.length){
+      const pages=[1,2];
+      const settled=await Promise.allSettled(pages.map(pg=>tmdbFetch(
+        '/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=20'
+        +'&with_keywords='+ids.join('%7C')+'&page='+pg)));
+      const seen={};
+      settled.forEach(r=>{ if(r.status==='fulfilled')
+        ((r.value&&r.value.results)||[]).forEach(m=>{
+          if(m && m.id && !seen[m.id]){ seen[m.id]=1; movies.push(m); } }); });
+      movies.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+    }
+    if(seq!==tagSeq) return;
+    tagMovies=movies; tmdbResults=movies; tagMsg='';
+  }catch(e){
+    if(seq!==tagSeq) return;
+    tagMovies=[]; tagMsg=(e&&e.message)?e.message:String(e);
+  }
+  renderTagBody();
+}
+function onTagQueryInput(v){
+  tagQuery=v;
+  if(tagTimer) clearTimeout(tagTimer);
+  if(!v.trim()){ tagSeq++; tagList=[]; tagSel=null; tagMovies=[]; tagMsg=''; renderTagBody(); return; }
+  tagTimer=setTimeout(()=>{ tagTimer=null; runTagSearch(v.trim()); }, 350);
+}
+async function runTagSearch(q){
+  const seq=++tagSeq;
+  tagSel=null; tagMovies=[];
+  const qn=q.replace(/\s+/g,'');
+  const local=TAG_DEFS.map(d=>d[0]).filter(l=>l.indexOf(qn)>=0 || qn.indexOf(l)>=0);
+  if('どんでん返し'.indexOf(qn)>=0 || qn.indexOf('どんでん')>=0) local.unshift('どんでん返し');
+  tagList=local.map(l=>({ label:l }));
+  tagMsg=''; renderTagBody();
+  if(!getTmdbToken()) return;
+  try{
+    const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(q));
+    if(seq!==tagSeq) return;
+    const seen={}; tagList.forEach(t=>{ seen[t.label]=1; });
+    ((j&&j.results)||[]).slice(0,20).forEach(k=>{
+      const label=TAG_BY_KW[String(k.name||'').toLowerCase()] || k.name;
+      if(label && !seen[label]){ seen[label]=1; tagList.push({ label:label, ids:[k.id] }); }
+    });
+    renderTagBody();
+  }catch(e){}
+}
+function renderTagBody(){
+  const wrap=$('inputwrap'); if(!wrap) return;
+  let h=modeBarHTML();
+  if(tagSel){
+    h+='<div class="secttl">'+esc(tagSel.label)+'</div>';
+    if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
+    if(tagMovies.length) h+=gridHTML(tagMovies.map((m,i)=>tmdbRowHTML(m,i)).join(''));
+  } else if(tagQuery.trim()){
+    if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
+    h+='<div class="chiprow">'+tagList.map((t,i)=>
+      '<button type="button" class="tagchip" onclick="tapTagList('+i+')">'+esc(t.label)+'</button>').join('')+'</div>';
+  } else {
+    h+='<div class="chiprow">'
+      +'<button type="button" class="tagchip" onclick="selectTagByLabel(\'どんでん返し\')">どんでん返し</button>'
+      +TAG_DEFS.slice(0,30).map(d=>
+        '<button type="button" class="tagchip" onclick="selectTagByLabel(\''+escA(d[0])+'\')">'+esc(d[0])+'</button>').join('')
+      +'</div>';
+  }
+  wrap.innerHTML=h;
+  const lw=$('librarywrap'); if(lw) lw.innerHTML='';
+  wireCardMarqueesIn(wrap); scanPosters();
+}
+function tapTagList(i){
+  const t=tagList[i]; if(!t) return;
+  if(t.ids && t.ids.length) selectTag(t.ids, t.label);
+  else selectTagByLabel(t.label);
+}
 let tvQuery='', tvResults=[], tvMsg='', tvSeq=0, tvTimer=null;
 let tvMode='initial', tvInitialKind=null, tvInitialLoading=false;
 const LS_TVNEW='movie.tvnew.v1';
@@ -9145,15 +9331,16 @@ function searchKindLabel(k){
 }
 function searchPlaceholder(){
   return { movie:'映画のタイトルで検索', drama:'ドラマのタイトルで検索',
-    anime:'アニメのタイトルで検索', cast:'キャスト名で検索' }[searchKind];
+    anime:'アニメのタイトルで検索', cast:'キャスト名で検索', tag:'タグで検索' }[searchKind];
 }
 function searchQueryOf(){
   if(searchKind==='movie') return tmdbQuery;
   if(searchKind==='drama'||searchKind==='anime') return tvQuery;
+  if(searchKind==='tag') return tagQuery;
   return personSearch.cast.q;
 }
 function clearSearchQueries(){
-  tmdbQuery=''; catalogQuery=''; tvQuery='';
+  tmdbQuery=''; catalogQuery=''; tvQuery=''; tagQuery=''; tagList=[]; tagSel=null; tagMovies=[]; tagMsg='';
   personSearch.directors.q=''; personSearch.cast.q='';
   tvResults=[]; tvMsg='';
   personSearch.directors.results=[]; personSearch.cast.results=[];
@@ -9271,7 +9458,7 @@ async function loadSearchProviders(){
 function searchFakeHTML(){
   return '<button type="button" class="searchfake" onclick="enterSearchInput()">'
     +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>'
-    +'<span>作品名・人物名</span></button>';
+    +'<span>作品名・人物名・タグ</span></button>';
 }
 function searchKindTabsHTML(){
   return '<div class="searchkinds kindtabs">'+SEARCH_KINDS.map(k=>
@@ -9321,7 +9508,7 @@ function renderSearchHead(){
   const q=searchQueryOf();
   let h='';
   if(searchMode==='input'){
-    h+='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="作品名・人物名" value="'
+    h+='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="作品名・人物名・タグ" value="'
       +escA(q||'')+'" oninput="onSearchQueryInput(this.value)"'
       +' oncompositionstart="searchComposing=true"'
       +' oncompositionend="searchComposing=false;renderSearchHeadKeepFocus(this.value)"'
@@ -9372,7 +9559,7 @@ function renderSearch(){
   renderSearchHead();
   syncSearchHead();
   const bodies={ movie:'searchbody-movie', drama:'searchbody-tv', anime:'searchbody-tv',
-    cast:'searchbody-cast' };
+    cast:'searchbody-cast', tag:'searchbody-movie' };
   const inDetail=!!(personDetail || castDetail || dirDetail);
   /* 入力画面で題名が空の間は履歴だけ（映画/ドラマ/アニメ）。
      監督/キャストは登録一覧も下に出す。 */
@@ -9393,12 +9580,14 @@ function renderSearch(){
     { const lw=$('librarywrap'); if(lw) lw.innerHTML=''; delete renderedRev.library; }
   }
   else if(searchKind==='drama'||searchKind==='anime') renderTvBody();
+  else if(searchKind==='tag') renderTagBody();
   else renderCast();
 }
 let searchHistTimer=null;
 function onSearchQueryInput(v){
   if(v.trim()) hideSearchHist();
   if(searchKind==='movie'){ onTmdbQueryInput(v); onCatalogQuery(v); }
+  else if(searchKind==='tag') onTagQueryInput(v);
   else if(searchKind==='drama'||searchKind==='anime') onTvQueryInput(v);
   else onPersonQueryInput(searchKind, v);
   if(searchHistTimer) clearTimeout(searchHistTimer);
@@ -9425,6 +9614,7 @@ function doSearchSubmit(){
   const inp=$('searchq'); const q=((inp&&inp.value)||'').trim();
   if(q) searchHistSave(q);
   if(searchKind==='movie'){ tmdbQuery=q; if(q) runTmdbSearch(q,1,false); }
+  else if(searchKind==='tag'){ tagQuery=q; if(q) runTagSearch(q); }
   else if(searchKind==='drama'||searchKind==='anime'){ tvQuery=q; if(q) runTvSearch(q); }
   else runPersonSearch(searchKind);
   renderSearchHeadKeepFocus(q);
@@ -9662,7 +9852,7 @@ function trailerFilterBarHTML(){
     +(TR.filter[key]!=='all'?' on':'')+'" onclick="openTrailerFilter(\''+key+'\')">'
     +label+'：'+esc(trailerFilterLabel(key))+' ▾</button>';
   let h='<div class="trhead" id="trfilterbar">'
-    +'<div class="searchkinds kindtabs">'+SEARCH_KINDS.map(k=>
+    +'<div class="searchkinds kindtabs">'+SEARCH_KINDS.filter(k=>k[0]!=='tag').map(k=>
       '<button type="button" class="tagchip'+(TR.kind===k[0]?' on':'')
       +'" onclick="setTrailerKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>'
     +'<div class="searchfilters">'
@@ -10767,7 +10957,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.153';
+const APP_VERSION='3.9.154';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
