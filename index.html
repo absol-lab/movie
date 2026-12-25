@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.149">
+<meta name="app-version" content="3.9.150">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6383,7 +6383,8 @@ const KANA_ROMAJI={ 'あ':'a','い':'i','う':'u','え':'e','お':'o',
 'りゃ':'rya','りゅ':'ryu','りょ':'ryo','ぎゃ':'gya','ぎゅ':'gyu','ぎょ':'gyo','じゃ':'ja','じゅ':'ju','じょ':'jo',
 'びゃ':'bya','びゅ':'byu','びょ':'byo','ぴゃ':'pya','ぴゅ':'pyu','ぴょ':'pyo',
 'ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo','てぃ':'ti','でぃ':'di','しぇ':'she','じぇ':'je','ちぇ':'che',
-'うぃ':'wi','うぇ':'we','うぉ':'wo','ゔぁ':'va','ゔぃ':'vi','ゔぇ':'ve','ゔぉ':'vo' };
+'うぃ':'wi','うぇ':'we','うぉ':'wo','ゔぁ':'va','ゔぃ':'vi','ゔぇ':'ve','ゔぉ':'vo',
+'とぅ':'tu','どぅ':'du','つぁ':'tsa','つぃ':'tsi','つぇ':'tse','つぉ':'tso','てゅ':'tyu','でゅ':'dyu' };
 function kanaMorae(q){
   const hira=String(q||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
   const out=[]; let i=0;
@@ -6431,6 +6432,52 @@ function kanaRomajiVariants(q){
   if(words.length>1 && foldedWords!==words.join(' ')) push(foldedWords);
   return out;
 }
+/* v3.9.150 本人「この映画を探したくて調べたら」「これ出てきた。
+   どういうことやねん」（ヘクセンで検索→関係ない2件だけ）:
+   『Häxan』(1922, movie/57283) はTMDbに日本語題が無く、原題は
+   Häxan（デンマーク題 Heksen）。ヘクセン／へくせん／hekusen は
+   実APIで本命なし（へくせんは無関係2件）で、haxan／heksen で
+   当たることを確認。カタカナは外国語の音を日本語の音に寄せた
+   形なので、ローマ字読みそのままでは原題の綴りに届かない。
+   良い一致が無い時の救済として、読みから原題綴りに近い形を
+   作る: 挿入母音を落とす（ク→k、ス→s: hekusen→heksen）、
+   ks→x（hexen）、母音の寄せ違いを戻す（e→a: haxan）、r→l 等。
+   組み合わせは効く順に並べて上限を切る。 */
+function kanaLatinVariants(q){
+  const morae=kanaMorae(q);
+  if(!morae || morae.length<3) return [];
+  const roma=morae.map((m,i)=>{
+    if(m.sokuon){ const nx=morae[i+1]; return nx && nx.romaji ? nx.romaji[0] : ''; }
+    if(m.choon){ for(let j=i-1;j>=0;j--){ const r=morae[j].romaji; if(r) return r[r.length-1]; } return ''; }
+    if(m.space) return ' ';
+    return m.romaji;
+  });
+  const base=roma.join('').replace(/\s+/g,' ').trim();
+  if(!base || base.length<4) return [];
+  /* 挿入母音: 子音+u/i+子音 の u/i と、末尾の su/tsu/ku 等の u を落とす */
+  const drop=s=>s.replace(/([bcdfghjklmnpqrstvwxz])[ui](?=[bcdfghjklmnpqrstvwxz])/g,'$1')
+                 .replace(/(ts|s|k|f|ch|sh|j)u(?=$| )/g,'$1');
+  const ksx=s=>s.replace(/ks/g,'x');
+  const vowelMaps=[['e','a'],['a','e'],['o','a'],['a','o'],['u','a'],['i','e'],['e','i'],['o','u']];
+  const swapVowel=(s,from,to)=>s.split(from).join(to);
+  const out=[];
+  const push=v=>{ v=(v||'').trim(); if(v && v!==base && out.indexOf(v)<0) out.push(v); };
+  const dropped=drop(base), droppedX=ksx(dropped);
+  push(dropped);
+  push(droppedX);
+  /* 母音の寄せ違いは、挿入母音を落として x 化した形に当てるのが
+     一番原題に近い（hekusen→hexen→haxan）ので先に並べる */
+  vowelMaps.forEach(vm=>push(swapVowel(droppedX,vm[0],vm[1])));
+  vowelMaps.forEach(vm=>push(swapVowel(dropped,vm[0],vm[1])));
+  push(ksx(base));
+  /* r/l・b/v の寄せ違い（メトロポリス→metropolis 型） */
+  push(dropped.replace(/r/g,'l'));
+  push(droppedX.replace(/r/g,'l'));
+  push(dropped.replace(/b/g,'v'));
+  vowelMaps.forEach(vm=>push(swapVowel(base,vm[0],vm[1])));
+  return out.slice(0,16);
+}
+
 function queryVariants(q){
   const out=[];
   const push=v=>{ v=(v||'').trim(); if(v && out.indexOf(v)<0) out.push(v); };
@@ -6465,14 +6512,15 @@ function rescueVariants(q){
   const base=String(q||'').trim().replace(/[\s　・･]/g,'');
   const out=[];
   const push=v=>{ if(v && v!==q && v.length>=2 && out.indexOf(v)<0) out.push(v); };
+  push(looseQuery(q));
+  push(kanaSwap(base));
+  kanaRomajiVariants(q).forEach(push); /* v3.9.101 */
+  kanaLatinVariants(q).forEach(push); /* v3.9.150 ヘクセン→heksen/haxan */
   if(base.length>=5){
     [6,5,4,3].forEach(n=>{ if(n<base.length) push(base.slice(-n)); });
     [7,6,5,4,3].forEach(n=>{ if(n<base.length) push(base.slice(0,n)); });
   }
-  push(looseQuery(q));
-  push(kanaSwap(base));
-  kanaRomajiVariants(q).forEach(push); /* v3.9.101 */
-  return out.slice(0,12);
+  return out.slice(0,24);
 }
 async function fetchRescueResults(endpoint, q){
   const vars=rescueVariants(q);
@@ -6480,17 +6528,32 @@ async function fetchRescueResults(endpoint, q){
   const isJp=/[ぁ-んァ-ヶ一-龥]/.test(q);
   const langs=isJp ? ['ja-JP'] : ['ja-JP','en-US'];
   const paths=[];
+  /* v3.9.150 読みから引いた分（ローマ字・原題綴り候補）は印を付け、
+     並びで無関係な一致より上に持ち上げる（sortTmdbResults） */
+  const romajiVars=kanaRomajiVariants(q), latinVars=kanaLatinVariants(q);
   vars.forEach(v=>{ langs.forEach(lang=>{
-    paths.push(endpoint+'?language='+lang+'&include_adult=false&page=1&query='+encodeURIComponent(v));
+    paths.push({path:endpoint+'?language='+lang+'&include_adult=false&page=1&query='+encodeURIComponent(v),
+      variant:v,
+      tag:romajiVars.indexOf(v)>=0 ? 1 : (latinVars.indexOf(v)>=0 ? 2 : 0)});
   });});
-  const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
+  const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p.path)));
   const byId={}, out=[];
-  settled.forEach(r=>{
+  settled.forEach((r,ri)=>{
     if(r.status!=='fulfilled') return;
     (r.value.results||[]).forEach(m=>{
       if(!m || !m.id) return;
+      /* 原題綴り候補は、題名にその綴りが含まれるものだけ持ち上げる。
+         haxan/hexen の検索結果には魔女関連の人気作が混ざり、全部
+         持ち上げると本命が埋もれる（実API確認: Häxanは11位） */
+      if(paths[ri] && paths[ri].tag===1) m._kanaRomaji=1;
+      else if(paths[ri] && paths[ri].tag===2){
+        const vn=normSearch(paths[ri].variant);
+        const titles=[m.title,m.original_title,m.name,m.original_name];
+        if(vn && titles.some(t=>t && normSearch(t).indexOf(vn)>=0)) m._kanaRomaji=1;
+      }
       if(!byId[m.id]){ byId[m.id]=m; out.push(m); }
       else {
+        if(m._kanaRomaji) byId[m.id]._kanaRomaji=1;
         const cur=byId[m.id];
         if(!cur.poster_path && m.poster_path) cur.poster_path=m.poster_path;
         if(!cur.profile_path && m.profile_path) cur.profile_path=m.profile_path;
@@ -6635,7 +6698,8 @@ async function runTmdbSearch(q, page, append){
       if(rescue.length){
         const byId={};
         tmdbResults.forEach(m=>{ byId[m.id]=m; });
-        rescue.forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tmdbResults.push(m); } });
+        rescue.forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tmdbResults.push(m); }
+          else if(m._kanaRomaji) byId[m.id]._kanaRomaji=1; });
         r.totalPages=1; r.totalResults=tmdbResults.length;
       }
     }
@@ -7320,7 +7384,9 @@ async function runPersonSearch(kind){
         const dept=null;
         const toks=queryToksOf(q), qNorm=normSearch(q);
         results.sort((a,b)=>{
-          const sa=nameScoreForms([a.name],toks,qNorm), sb=nameScoreForms([b.name],toks,qNorm);
+          let sa=nameScoreForms([a.name],toks,qNorm), sb=nameScoreForms([b.name],toks,qNorm);
+          if(a._kanaRomaji) sa=Math.max(sa,4500000); /* v3.9.150 */
+          if(b._kanaRomaji) sb=Math.max(sb,4500000);
           const da=a.known_for_department===dept?1:0, db=b.known_for_department===dept?1:0;
           if(db!==da) return db-da;
           if(sb!==sa) return sb-sa;
@@ -8157,6 +8223,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.150', d:'2026年12月25日', notes:[
+    '「ヘクセン」と検索しても『Häxan』（1922）が出ず、関係ない作品だけ出ていたのを直した。日本語題が無い外国映画は、カタカナの読みから原題の綴りに近い形（heksen／haxan等）でも引き直すようにした'] },
   { v:'3.9.149', d:'2026年12月25日', notes:[
     '壁の「観た」「観たいに追加」を押しても反応が分からなかったのを直した。中心の映画の状態がボタンに出るようになり、押した瞬間に赤く変わる。もう一度押すと外れ、もう一方を押すと切り替わる。押しても壁の中心は飛ばない',
     'バリアントポスターで、サイズや拡大・切り取りが違うだけの似たようなものが何枚も並んでいたのを、見た目で被る分を落として、画像として違うものだけ並ぶようにした。被った中では一番いい1枚（言語→解像度→評価）が残る'] },
@@ -9322,9 +9390,9 @@ async function runTvSearch(q){
         .filter(tvMatchesFilter)
         .forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tvResults.push(m); } });
       const toks=queryToksOf(q), qNorm=normSearch(q);
-      tvResults.sort((a,b)=>
-        nameScoreForms([b.name,b.original_name],toks,qNorm)
-        -nameScoreForms([a.name,a.original_name],toks,qNorm)
+      const tvScore=m=>Math.max(nameScoreForms([m.name,m.original_name],toks,qNorm),
+        m._kanaRomaji ? 4500000 : 0); /* v3.9.150 読みで引いた分 */
+      tvResults.sort((a,b)=> tvScore(b)-tvScore(a)
         || (b.popularity||0)-(a.popularity||0));
     }
     tvMsg=''; /* v3.9.103 */
@@ -10608,7 +10676,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.149';
+const APP_VERSION='3.9.150';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
