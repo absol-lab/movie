@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.163">
+<meta name="app-version" content="3.9.164">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2570,7 +2570,7 @@ function isExtraWork(m, baseTitles){
      (2) ドキュメンタリーで票がほぼ無いものはジャンル混じりでも特典
      (3) 同じ一覧にある元の作品名＋副題（Dark Shadows: ○○）の
          ドキュメンタリーは、その作品の特典 */
-  if(/making[ -]of|behind[ -]the[ -]scenes|メイキング|特典映像|ビハインド|撮影の裏側|舞台裏/i.test(title)) return true;
+  if(/making[ -]of|behind[ -]the[ -]scenes|メイキング|特典映像|ビハインド|撮影の裏側|舞台裏|特番/i.test(title)) return true;
   if(isDoc && /\bmaking\b|\bbehind\b|featurette/i.test(title)) return true;
   if(isDoc && (m.vote_count||0)<5) return true;
   if(isDoc && baseTitles && baseTitles.length){
@@ -2641,7 +2641,37 @@ function isEventWork(m){
     if(/:\s*the concert\b/i.test(t)) return true;
     if(/\b(benefit concert|charity concert|live aid|global citizen festival|one world: together at home)\b/i.test(t)) return true;
     if(/\b(fashion show|miss universe|miss world|telethon)\b/i.test(t) && !/\b(movie|film)\b/i.test(t)) return true;
+    /* v3.9.164 本人「マジでまだ結構あるから気をつけて」: 個別対応でなく
+       分類全体を締める。特番・発表会・授賞式・コンサート・興行の形を
+       まとめて映画欄から外す（関連タブへ）。本物の映画を落とさないよう
+       イベントの形が題名に明記されたものだけ */
+    if(/\b(stand[- ]?up comedy|comedy special|stand[- ]?up special)\b/i.test(t)) return true;
+    if(/\b(reunion special|christmas special|holiday special|anniversary special|tribute special|farewell special|backstage special)\b/i.test(t)) return true;
+    if(/\b(awards|award ceremony|opening ceremony|closing ceremony|induction ceremony)\b/i.test(t)) return true;
+    if(/\b(keynote|showcase|expo|convention|press conference|product launch|launch event)\b/i.test(t)) return true;
+    if(/\b(live at|live from|live in concert|in concert|concert film)\b/i.test(t) && /\b(live|concert)\b/i.test(t) && !/stop making sense/i.test(t)) return true;
+    if(/\b(music festival|film festival|festival of|coachella|glastonbury|lollapalooza|tomorrowland)\b/i.test(t)) return true;
+    if(/\b(benefit|charity gala|gala|fundraiser|tribute concert|memorial concert)\b/i.test(t)) return true;
+    if(/\b(mtv unplugged|saturday night live|behind the music|vh1|comedy central presents)\b/i.test(t)) return true;
+    if(/\b(world cup|olympics|paralympics|grand prix|championship final|title fight|boxing match)\b/i.test(t)) return true;
+    if(/(紅白歌合戦|歌謡祭|授賞式|発表会|ロースト|ライブ映像|コンサート|イベント映像|開会式|閉会式|表彰式)/.test(t)) return true;
+    /* 実データ点検（有名俳優8人・映画1373件）で残っていた形 */
+    if(/\b(WWE|WWF)\b/i.test(t) && (m.genre_ids||[]).indexOf(16)<0) return true; /* アニメ映画は本物の映画 */
+    if(/\bbest of (raw|wwe|wwf|snl|saturday night live)\b/i.test(t)) return true;
+    if(/\b(SNL\d*|snl50)\b/i.test(t)) return true;
+    if(/\b(halftime show|afterparty|tudum|relief effort|concert for .* relief|day special|special edition of)\b/i.test(t)) return true;
+    if(/\ba tribute to\b/i.test(t)) return true;
+    if(/\bfeaturettes?\b/i.test(t)) return true;
+    if(/\bfestival\b/i.test(t) && (m.vote_count||0)<100) return true;
+    if(/\bconcert\b/i.test(t) && (m.vote_count||0)<100) return true;
+    if(/\breunion\b/i.test(t) && ((m.genre_ids||[]).indexOf(99)>=0)) return true;
+    if(/^untitled\b/i.test(t) && (m.vote_count||0)<5) return true; /* 未定題の仮登録 */
+    if(/[:：]\s*live\b/i.test(t) && (m.vote_count||0)<100) return true; /* スタンドアップ等のライブ特番 */
   }
+  /* ジャンル無し・票ほぼ無しの仮登録や番組断片は映画欄に出さない */
+  const _g=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
+  if(m.media_type!=='tv' && !_g.length && (m.vote_count||0)<=2) return true;
+  if(_g.indexOf(10402)>=0 && (m.vote_count||0)<30 && /\b(live|concert|tour|festival|celebrate|tribute)\b/i.test(titles.join(' '))) return true;
   return false;
 }
 /* v3.9.161 本人「メイキングとかはその映画の関連に入るはずだから
@@ -3536,7 +3566,12 @@ function setPosterMode(m){
   UI.posterMode=m; saveUI();
   document.querySelectorAll('[data-postermode]').forEach(b=>b.classList.toggle('on', b.getAttribute('data-postermode')===m));
   Object.keys(renderedRev).forEach(k=>delete renderedRev[k]);
-  if(typeof renderView==='function' && typeof currentView!=='undefined') renderView(currentView);
+  /* v3.9.164 本人「切り替え押すと点滅する」: 画面全体を作り直さず、
+     見えているカードのポスターだけ、読み込めてからその場で差し替える */
+  document.querySelectorAll('figure.work[data-tmdb], .calposter[data-tmdb], button.poster[data-tmdb]').forEach(el=>{
+    el.removeAttribute('data-pdone');
+    if(typeof scanPosterEl==='function') scanPosterEl(el);
+  });
   /* 壁: 確定済みを解いて今のモードで確定し直す */
   try{
     if(typeof SPH!=='undefined' && SPH.items && SPH.items.length){
@@ -7513,19 +7548,17 @@ function sortPosters(posters, originLang){
      階層: 原語版 > 文字なしアート > 日本語版 > 英語版 > その他。
      原語が分からない時は日本語版を最優先（日本映画の英語版化を防ぐ）。 */
   const origin=(originLang||'').toLowerCase()||null;
+  /* v3.9.164 本人「いいやつと商業用切り替えても何も変わらない」:
+     いいやつは文字なしアート最優先。原語版最優先だと題名入りの
+     本ポスターが選ばれて商業用と同じ1枚になっていた。文字なしが
+     無い時は原語→日本語→英語（日本映画が英語版になる告白の件は回避） */
   const tier=p=>{
     const l=p.iso_639_1||null;
-    if(origin){
-      if(l===origin) return 0;
-      if(l===null) return 1;
-      if(l==='ja') return 2;
-      if(l==='en') return 3;
-      return 4;
-    }
-    if(l==='ja') return 0;
-    if(l===null) return 1;
-    if(l==='en') return 2;
-    return 3;
+    if(l===null) return 0;
+    if(origin && l===origin) return 1;
+    if(l==='ja') return 2;
+    if(l==='en') return 3;
+    return 4;
   };
   const score=p=>{
     const va=p.vote_average||0, vc=p.vote_count||0;
@@ -7573,7 +7606,7 @@ function fetchBestPoster(tmdbId, mediaType, originLang, prio){
   const key=(mediaType||'movie')+':'+tmdbId;
   const cached=posterCacheLoad()[key];
   if(cached && cached.manual) return Promise.resolve(cached.path);
-  if(cached && (Date.now()-cached.at)<30*24*3600*1000 && (posterMode()==='art' || cached.comPath)) return Promise.resolve(bestPosterPath(tmdbId, mediaType)); /* v3.9.159 商業用未取得の旧キャッシュは取り直して両方確定する */ /* v3.9.72 手動選択は自動再取得で上書きしない */
+  if(cached && cached.v===2 && (Date.now()-cached.at)<30*24*3600*1000 && cached.comPath) return Promise.resolve(bestPosterPath(tmdbId, mediaType)); /* v3.9.159 商業用未取得の旧キャッシュは取り直して両方確定する */ /* v3.9.72 手動選択は自動再取得で上書きしない */
   if(posterInflight[key]) return posterInflight[key];
   if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
   const pr=new Promise(resolve=>{
@@ -7625,7 +7658,7 @@ function pumpPosterQueue(){
         if(r && (r.art||r.com)){
           const prev=posterCacheLoad()[job.key];
           if(!(prev && prev.manual)){
-            posterCacheLoad()[job.key]={ path:r.art||r.com, comPath:r.com||r.art, at:Date.now() };
+            posterCacheLoad()[job.key]={ path:r.art||r.com, comPath:r.com||r.art, at:Date.now(), v:2 };
             schedulePosterCacheSave();
           }
         }
@@ -7660,18 +7693,30 @@ function scanPosterEl(el){
     if(!id) return;
     const apply=path=>{
       const box=el.querySelector('.ph .poster')||el;
-      if(box.querySelector('img')) return; /* 確定した1枚は差し替えない（点滅防止） */
       const src=path ? 'https://image.tmdb.org/t/p/w185'+path
                      : (el.getAttribute('data-fallback')||el.getAttribute('data-poster')||'');
       if(!src) return;
-      posterShown[media+':'+id+':'+posterMode()]=src; /* v3.9.105 描き直しでも同じ1枚を最初から出す */
-      const img=document.createElement('img');
-      img.alt=''; img.decoding='async'; /* 画面近くまで来た分はlazyで遅らせない */ img.onerror=()=>img.remove(); img.src=src;
-      box.appendChild(img);
+      posterShown[media+':'+id+':'+posterMode()]=src;
+      const cur=box.querySelector('img');
+      if(cur && cur.getAttribute('src')===src) return;
+      /* v3.9.164 切り替えで新しいポスターが読み込めてから差し替える。
+         空白・点滅を挟まない。旧版は img があると差し替え自体を
+         やめていて、商業用に切り替えても同じ絵のままだった */
+      const pre=new Image();
+      pre.onload=()=>{
+        const now=box.querySelector('img');
+        if(now){ if(now.getAttribute('src')!==src) now.src=src; }
+        else{
+          const img=document.createElement('img');
+          img.alt=''; img.decoding='async'; img.onerror=()=>img.remove(); img.src=src;
+          box.appendChild(img);
+        }
+      };
+      pre.src=src;
     };
     const cachedE=posterCacheLoad()[media+':'+id];
     const cached=bestPosterPath(id, media);
-    if(cached && (cachedE.manual || posterMode()==='art' || cachedE.comPath)){ apply(cached); return; }
+    if(cached && (cachedE.manual || (cachedE.v===2 && cachedE.comPath))){ apply(cached); return; }
     fetchBestPoster(id, media, el.getAttribute('data-origin')||null).then(apply);
 }
 function scanProviders(){
@@ -8343,30 +8388,40 @@ function castTargetFilms(){
 async function ensureCastData(){
   if(castLoading || !getTmdbToken()) return;
   const cache=castCacheLoad();
-  const missing=castTargetFilms().filter(t=>!cache['m'+t.tmdbId] && !castAttempted[t.tmdbId]);
-  missing.forEach(t=>{ castAttempted[t.tmdbId]=1; });
+  const now=Date.now();
+  /* v3.9.164 本人「キャスト取得に失敗しましたってでてる」: 失敗した分は
+     自動で再取得する。一度失敗したら二度と取りに行かず、失敗表示が
+     出っぱなしだったのが原因。失敗は時刻を覚えて少し置いてから再挑戦し、
+     画面に失敗メッセージは出さない */
+  const missing=castTargetFilms().filter(t=>!cache['m'+t.tmdbId]
+    && !(castAttempted[t.tmdbId] && now-castAttempted[t.tmdbId]<60000));
   if(!missing.length) return;
   castLoading=true; castError='';
   renderCast();
-  /* 1作品の失敗で残り全部を止めない（旧: 先頭の失敗で14人で止まった）。
-     4並列で全作品分を取得し、失敗した作品だけ次回再取得する。 */
   let failed=0;
   for(let i=0;i<missing.length;i+=4){
     await Promise.all(missing.slice(i,i+4).map(async t=>{
-      try{
-        const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
-        const cast=(j.cast||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99))).slice(0,15)
-          .map(c=>({ id:c.id, name:c.name||'', profile:c.profile_path||null, character:c.character||'',
-            order:(typeof c.order==='number')?c.order:99,
-            pop:(typeof c.popularity==='number')?c.popularity:0 }));
-        cache['m'+t.tmdbId]={ cast:cast, at:Date.now() };
-        castCacheSave(cache);
-      }catch(e){ failed++; }
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          const j=await tmdbFetch('/movie/'+t.tmdbId+'/credits?language=ja-JP');
+          const cast=(j.cast||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99))).slice(0,15)
+            .map(c=>({ id:c.id, name:c.name||'', profile:c.profile_path||null, character:c.character||'',
+              order:(typeof c.order==='number')?c.order:99,
+              pop:(typeof c.popularity==='number')?c.popularity:0 }));
+          cache['m'+t.tmdbId]={ cast:cast, at:Date.now() };
+          castCacheSave(cache);
+          delete castAttempted[t.tmdbId];
+          return;
+        }catch(e){
+          if(attempt<2) await new Promise(r=>setTimeout(r,600*(attempt+1)));
+        }
+      }
+      castAttempted[t.tmdbId]=Date.now(); failed++;
     }));
   }
-  if(failed) castError='一部の作品のキャスト取得に失敗しました（'+failed+'件）';
   castLoading=false;
   renderCast();
+  if(failed) setTimeout(()=>{ ensureCastData(); }, 65000); /* 失敗分は自動で再取得 */
 }
 function castStats(){
   const cache=castCacheLoad();
@@ -8842,6 +8897,10 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.164', d:'2026年12月26日', notes:[
+    '映画欄への非映画の混入を分類全体で締めた。特番・発表会・授賞式・コンサート・興行・ロースト・フェスティバル等のイベント映像は、個別対応でなく形でまとめて映画欄・検索・壁・似ている作品から外し、関連タブへ分ける',
+    'ポスターの「いいやつ／商業用」切り替えが効いていなかったのを直した。いいやつは文字なしアート最優先、商業用は題名入りの本ポスターで、実際に絵が変わる。切り替え時は画面全体を作り直さず、新しいポスターが読み込めてから差し替えるので点滅しない',
+    'キャスト一覧で「一部の作品のキャスト取得に失敗しました」と出っぱなしになっていたのを直した。失敗した分は自動で再取得し、失敗メッセージは画面に出さない'] },
   { v:'3.9.163', d:'2026年12月26日', notes:[
     '写真が結構常に点滅していたのを根本から直した。一覧を作り直すたび写真まで作り直されて再読込していたのが原因で、同じ写真は表示済みのものをそのまま引き継ぐ形にした。評価シートの暗幕も瞬時に出入りせず、薄くしながら出入りする。詳細や評価シートの表示中に同期や裏の描き直しで画面全体を作り直すことも止めた',
     'あらすじが「○○と○○が出演する、コメディ。」みたいな適当な自動生成文になっていたのをやめた。日本語あらすじ・日本語Wikipediaの実内容だけを出し、英語版の記事から日本語版を辿る取得も足した。実内容が取れない作品は「あらすじ未登録」と正直に出る',
@@ -11531,7 +11590,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.163';
+const APP_VERSION='3.9.164';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
