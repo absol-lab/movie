@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.154">
+<meta name="app-version" content="3.9.155">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2132,9 +2132,22 @@ function detailShowAllCast(){
   const el=$('dpeople'); if(el) el.innerHTML=detailPeopleHTML(LB, LB._d, true, LB.trailerDetailOnly);
 }
 function detailPerson(kind, id, name){
+  /* v3.9.155 本人「トップから映画カード見て、そこからキャスト見た時、
+     キャスト一覧に戻るがあるけど、映画のところ見てたのにキャスト一覧に
+     戻るの鬱陶しい」「キャストのタブで見てた時はいいけど」:
+     来た映画（詳細の状態・履歴・スクロール位置と、その下にあった
+     人物ページ）を覚えておき、戻る時はその映画へ戻す。 */
+  const card=document.querySelector('.lbcard');
+  const returnTo={ type:'film', ctx:LB, stack:LB_STACK.slice(),
+    scroll:card?card.scrollTop:0, view:currentView,
+    searchKind:searchKind, searchMode:searchMode,
+    pageScroll:window.scrollY||document.documentElement.scrollTop||0,
+    prevPerson:personDetail, prevCastDetail:castDetail,
+    prevDirDetail:dirDetail, prevDirReturn:dirReturn };
   closeLightbox(true);
+  castDetail=null; dirDetail=null; dirReturn=null;
   searchKind='cast'; showView('search'); /* v3.9.110 人物はキャスト1つに統合 */
-  openPersonDetail('cast', id, name||'');
+  openPersonDetail('cast', id, name||'', '', false, returnTo);
 }
 function detailVoteHTML(ctx, d){
   let h='';
@@ -3506,9 +3519,12 @@ function toggleFan(id){
 }
 function openFan(i){
   const f=FANLIST[i]; if(!f) return;
+  /* v3.9.155 記録のFanから来たら記録へ戻る（キャスト一覧へ飛ばさない） */
+  const returnTo={ type:'view', view:currentView, label:'記録',
+    pageScroll:window.scrollY||document.documentElement.scrollTop||0 };
   searchKind='cast'; showView('search'); /* v3.9.110 人物統合 */
-  if(f.tmdbId) openPersonDetail('cast', f.tmdbId, f.name, f.profile||'');
-  else openDirector(f.name);
+  if(f.tmdbId) openPersonDetail('cast', f.tmdbId, f.name, f.profile||'', false, returnTo);
+  else openDirector(f.name, false, returnTo);
 }
 function slimCardHTML(o){
   const overlay=(o.tmdbId?flagHTML(o.tmdbId):'')
@@ -7557,7 +7573,7 @@ function personWorksFromCredits(kind, j){
   });
   return out;
 }
-async function openPersonDetail(kind, id, name, profile, fromList){
+async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
   kind='cast'; /* v3.9.110 人物統合 */
   if(fromList) rememberPersonListScroll(kind); /* v3.9.91 一覧の見ていた所を覚える */
   personSortOpen=false; personWheelSel=null;
@@ -7568,7 +7584,8 @@ async function openPersonDetail(kind, id, name, profile, fromList){
      並び替え設定は端末に保存していない（メモリ内のみ）ため、
      旧設定が残る端末はなく、全端末で新しい順が既定になる。 */
   personWorksSort='date'; personWorksDir='desc'; personMedia='all';
-  personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true };
+  personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true,
+    returnTo:returnTo || { type:'cast-list' } }; /* v3.9.155 来た所を覚える */
   renderPersonBody(kind);
   try{ window.scrollTo(0,0); }catch(e){}
   try{
@@ -7597,9 +7614,58 @@ async function openPersonDetail(kind, id, name, profile, fromList){
   }
   renderPersonBody(kind);
 }
+/* v3.9.155 人物ページの戻り先は来た所。キャスト一覧から来た時だけ
+   「‹ キャスト一覧」で一覧の見ていた所へ戻り、映画・予告・記録から
+   来た時はそちらへ戻す（本人「キャストのタブで見てた時はいいけど」）。 */
+function personBackLabel(returnTo){
+  if(returnTo && returnTo.type==='film') return '‹ 映画';
+  if(returnTo && returnTo.type==='view') return '‹ '+(returnTo.label||'戻る');
+  return '‹ キャスト一覧';
+}
+function restorePersonReturn(returnTo){
+  if(returnTo && returnTo.type==='film' && returnTo.ctx){
+    personDetail=returnTo.prevPerson||null;
+    castDetail=returnTo.prevCastDetail||null;
+    dirDetail=returnTo.prevDirDetail||null;
+    dirReturn=returnTo.prevDirReturn||null;
+    searchKind=returnTo.searchKind||'movie';
+    searchMode=returnTo.searchMode||'browse';
+    showView(returnTo.view||'search');
+    if(returnTo.view && returnTo.view!=='search'
+       && viewHistory[viewHistory.length-1]==='search') viewHistory.pop();
+    LB=returnTo.ctx; LB_STACK=(returnTo.stack||[]).slice();
+    prefetchPosterVariants(LB); renderDetail();
+    const lb=$('lightbox');
+    if(lb){ lb.classList.toggle('trsheet', !!LB.trailerDetailOnly); lb.classList.add('open'); }
+    const c=document.querySelector('.lbcard'); if(c) c.scrollTop=returnTo.scroll||0;
+    if(typeof returnTo.pageScroll==='number'){
+      try{ window.scrollTo(0,returnTo.pageScroll); }catch(e){}
+    }
+    if(personDetail && personDetail.loading && !personDetail.works.length){
+      const prev=personDetail;
+      openPersonDetail('cast', prev.id, prev.name, prev.profile, false, prev.returnTo);
+    }
+    return true;
+  }
+  if(returnTo && returnTo.type==='view' && returnTo.view){
+    searchMode='browse';
+    showView(returnTo.view);
+    if(returnTo.view!=='search'
+       && viewHistory[viewHistory.length-1]==='search') viewHistory.pop();
+    if(typeof returnTo.pageScroll==='number'){
+      const y=returnTo.pageScroll;
+      try{ window.scrollTo(0,y); }catch(e){}
+      requestAnimationFrame(()=>{ try{ window.scrollTo(0,y); }catch(e){} });
+    }
+    return true;
+  }
+  return false;
+}
 function closePersonDetail(){
   const k=personDetail && personDetail.kind;
+  const returnTo=personDetail && personDetail.returnTo;
   personDetail=null; personSortOpen=false; personWheelSel=null;
+  if(restorePersonReturn(returnTo)) return;
   searchMode='browse';
   if(k){ searchKind='cast'; renderSearch(); restorePersonListScroll('cast'); }
 }
@@ -7676,7 +7742,7 @@ function personWorksSorted(){
   return list;
 }
 function personDetailHTML(kind){
-  const backLabel = '‹ キャスト一覧'; /* v3.9.110 人物統合 */
+  const backLabel = personBackLabel(personDetail.returnTo); /* v3.9.155 来た所へ戻る */
   let h='<div class="panelnav"><button class="backbtn" onclick="closePersonDetail()">'+backLabel+'</button><div class="panelttl">'+esc(personDetail.name)+'</div>'
     +fanBtnHTML({ name:personDetail.name, kind:'cast', tmdbId:personDetail.id, profile:personDetail.profile })+'</div>';
   if(personDetail.loading) h+='<div class="note">読み込み中…</div>';
@@ -7780,13 +7846,18 @@ function directorStats(){
   return Object.keys(map).map(k=>map[k])
     .sort((a,b)=> (b.watched.length-a.watched.length) || (b.total-a.total) || a.name.localeCompare(b.name,'ja'));
 }
-function openDirector(name, fromList){
+let dirReturn=null; /* v3.9.155 人物ページの戻り先（監督名だけの人物用） */
+function openDirector(name, fromList, returnTo){
   if(fromList) rememberPersonListScroll('cast');
+  dirReturn=returnTo || { type:'cast-list' };
   searchKind='cast';
   dirDetail=name; renderCast(); try{ window.scrollTo(0,0); }catch(e){}
 }
 function closeDirector(){
-  dirDetail=null; searchMode='browse'; searchKind='cast'; renderSearch();
+  const returnTo=dirReturn;
+  dirDetail=null; dirReturn=null;
+  if(restorePersonReturn(returnTo)) return;
+  searchMode='browse'; searchKind='cast'; renderSearch();
   restorePersonListScroll('cast');
 }
 function renderDirectors(){ searchKind='cast'; renderCast(); } /* v3.9.110 人物統合 */
@@ -8091,7 +8162,7 @@ function renderCast(){
     h+=personDetailHTML('cast');
   } else if(dirDetail){
     const d=directorStats().find(x=>x.name===dirDetail);
-    h+='<div class="panelnav"><button class="backbtn" onclick="closeDirector()">‹ キャスト一覧</button><div class="panelttl">'+esc(dirDetail)+'</div>'
+    h+='<div class="panelnav"><button class="backbtn" onclick="closeDirector()">'+personBackLabel(dirReturn)+'</button><div class="panelttl">'+esc(dirDetail)+'</div>'
       +fanBtnHTML({ name:dirDetail, kind:'cast', tmdbId:null, profile:d?d.poster:null })+'</div>';
     if(!d){ h+='<div class="empty">この人物の映画が見つかりません</div>'; }
     else {
@@ -8310,6 +8381,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.155', d:'2026年12月26日', notes:[
+    '映画のカードからキャストを見た時、戻るボタンが「キャスト一覧」になっていたのを直した。映画から来たら「‹ 映画」でその映画に戻り、キャストのタブで見ていた時は今まで通り「‹ キャスト一覧」で一覧の見ていた所に戻る。予告や記録のFanから来た時も、来た所へ戻る'] },
   { v:'3.9.154', d:'2026年12月26日', notes:[
     '「成分ワード」を「タグ」にして、タグを押せるようにした。押すと同じタグの映画が並ぶ。タグは日本語で、タグらしいものだけ残した。「どんでん返し」も追加',
     '検索に「タグ」を追加した。検索欄は「作品名・人物名・タグ」になり、タグ名で探して同じタグの映画を表示できる'] },
@@ -9182,7 +9255,7 @@ async function resolveTagIds(label){
 function openTagSearch(idsCsv, label){
   closeLightbox(true);
   searchKind='tag'; searchMode='browse'; searchProvider=null; searchFilterOpen=null;
-  personDetail=null; castDetail=null; dirDetail=null;
+  personDetail=null; castDetail=null; dirDetail=null; dirReturn=null;
   tagQuery=label||''; tagList=[];
   showView('search');
   selectTag(String(idsCsv||'').split(',').filter(Boolean), label||'');
@@ -10188,8 +10261,10 @@ async function trailerEnsureCast(i){
 }
 function trailerOpenCast(id,name,profile){
   trailerStop();
+  /* v3.9.155 予告から来たら予告へ戻る（キャスト一覧へ飛ばさない） */
+  const returnTo={ type:'view', view:'trailer', label:'予告', pageScroll:0 };
   searchKind='cast'; showView('search');
-  openPersonDetail('cast', id, name||'', profile||'');
+  openPersonDetail('cast', id, name||'', profile||'', false, returnTo);
 }
 async function loadTrailerFeed(){
   if(TR.loading) return;
@@ -10552,7 +10627,7 @@ function showView(name, fromTab){
   if(name==='search' && fromTab===true){
     searchMode='browse'; searchProvider=null; searchFilterOpen=null;
     searchKind='movie'; clearSearchQueries();
-    personDetail=null; castDetail=null; dirDetail=null; personSortOpen=false;
+    personDetail=null; castDetail=null; dirDetail=null; dirReturn=null; personSortOpen=false;
   }
   if(name!=='rec') sphereStop();
   if(name!=='trailer') trailerStop();
@@ -10957,7 +11032,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.154';
+const APP_VERSION='3.9.155';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
