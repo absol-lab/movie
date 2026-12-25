@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.156">
+<meta name="app-version" content="3.9.157">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -8423,6 +8423,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.157', d:'2026年12月26日', notes:[
+    '検索トップで映画が何も表示されなくなっていたのを直した。タグ追加で映画とタグが同じ表示場所を共有するようになった時、表示の切り替えが映画側まで隠してしまっていた。ドラマとアニメの共有でも同じ形だったので、まとめて直した'] },
   { v:'3.9.156', d:'2026年12月26日', notes:[
     '映画ではないものが映画の欄に混ざっていたのを直した。WWEの興行や記者会見、授賞式みたいなイベント映像は、人物ページでは映画ではなく「関連」へ分け、壁や似ている作品にも出ないようにした。プロレスを題材にした本物の映画は今まで通り映画に出る'] },
   { v:'3.9.155', d:'2026年12月26日', notes:[
@@ -9682,8 +9684,13 @@ function renderSearch(){
      監督/キャストは登録一覧も下に出す。 */
   const hideBody=!inDetail && searchMode==='input' && !String(searchQueryOf()||'').trim()
     && (searchKind==='movie'||searchKind==='drama'||searchKind==='anime');
-  Object.keys(bodies).forEach(k=>{
-    const el=$(bodies[k]); if(el) el.style.display = (k===searchKind && !hideBody)?'':'none';
+  /* v3.9.157 本人「何も表示されなくなった」: 映画とタグ、ドラマと
+     アニメは同じ入れ物を共有する。種類ごとに回すと、後ろの種類
+     （タグ／アニメ）が「自分じゃないから隠す」で共有の入れ物まで
+     消してしまい、映画トップが真っ赤な空白になっていた。
+     入れ物ごとに1回だけ、今の種類の入れ物かどうかで決める。 */
+  Array.from(new Set(Object.values(bodies))).forEach(id=>{
+    const el=$(id); if(el) el.style.display = (id===bodies[searchKind] && !hideBody)?'':'none';
   });
   /* 本体側の旧検索欄は隠す（上の検索欄が全部を駆動する） */
   ['searchbody-movie','searchbody-directors','searchbody-cast'].forEach(id=>{
@@ -11076,7 +11083,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.156';
+const APP_VERSION='3.9.157';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
