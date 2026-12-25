@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.162">
+<meta name="app-version" content="3.9.163">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -539,9 +539,11 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .recfloat .rfbtn{ background:none; border:none; font:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; min-width:38px; height:36px; padding:0 6px; border-radius:999px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recfloat .rfbtn svg{ width:20px; height:20px; display:block; }
 .recfloat .rfbtn.on{ background:#D99A16; color:#190A05; }
-.recpickwrap{ position:fixed; inset:0; z-index:40; background:rgba(10,6,2,.48); }
-.recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; }
-@keyframes recpickup{ from{ transform:translateY(46px); opacity:.4; } to{ transform:none; opacity:1; } }
+.recpickwrap{ position:fixed; inset:0; z-index:40; background:rgba(10,6,2,.48); animation:fadein .18s ease; transition:opacity .16s ease; } /* v3.9.163 暗幕が瞬時に出入りして点滅に見えるのをやめる */
+.recpickwrap.closing{ opacity:0; pointer-events:none; }
+.recpickwrap.closing .recpick{ transform:translateY(46px); }
+.recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; transition:transform .16s ease; }
+@keyframes recpickup{ from{ transform:translateY(46px); } to{ transform:none; } } /* v3.9.163 透明度で入らない（点滅防止） */
 .recpick .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
 .recpick h3{ margin:2px 0 4px; font-size:14px; } /* v3.9.25 本人「これもデカい」並び替え/表示設定シートをコンパクトに */
 .recpick .rpchips{ display:flex; flex-wrap:wrap; gap:6px; padding:4px 0 2px; }
@@ -1399,6 +1401,31 @@ function toast(msg, undoFn){
 function pad2(n){ return String(n).padStart(2,'0'); }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function escA(s){ return esc(s).replace(/"/g,'&quot;'); }
+/* v3.9.163 本人「点滅するのは結構常に」「特に写真が点滅してる」:
+   一覧を作り直すたび innerHTML で写真要素まで作り直され、同じURLでも
+   再読込・再デコードで一瞬消えて点滅していた。同じURLの写真は
+   表示済みの要素そのものを引き継ぎ、作り直さない。 */
+function setHTMLKeepImgs(el, html){
+  if(!el) return;
+  const keep={};
+  el.querySelectorAll('img[src]').forEach(img=>{
+    const src=img.getAttribute('src');
+    if(src && img.complete && img.naturalWidth>0){
+      (keep[src]=keep[src]||[]).push(img);
+    }
+  });
+  el.innerHTML=html;
+  if(!Object.keys(keep).length) return;
+  el.querySelectorAll('img[src]').forEach(img=>{
+    const list=keep[img.getAttribute('src')];
+    if(list && list.length){
+      const old=list.shift();
+      old.className=img.className;
+      if(img.getAttribute('style')) old.setAttribute('style', img.getAttribute('style')); else old.removeAttribute('style');
+      img.replaceWith(old);
+    }
+  });
+}
 let _idc = 0;
 function genId(){ _idc++; return 'f-'+Date.now().toString(36)+'-'+_idc.toString(36)+Math.floor(Math.random()*1e6).toString(36); }
 function storeSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
@@ -1660,6 +1687,11 @@ function saveLocal(){
   renderSaveTime();
 }
 function touch(){ DB.updatedAt=Date.now(); dataRev++; saveLocal(); scheduleSync(); }
+let touchTimer=null;
+function touchSoon(){ /* v3.9.163 なぞり評価のたび全保存・同期予約をしない */
+  if(touchTimer) clearTimeout(touchTimer);
+  touchTimer=setTimeout(()=>{ touchTimer=null; touch(); }, 350);
+}
 function filmById(id){ return DB.films.find(f=>f.id===id) || null; }
 function filmByCatalogKey(key){ return DB.films.find(f=>f.catalogKey===key) || null; }
 function posterFor(film){
@@ -2033,6 +2065,13 @@ function closeLightbox(force){
     return;
   }
   LB_STACK=[];
+  /* v3.9.163 詳細中に保留した描き直しは、閉じた瞬間に全体を作り直さず
+     帯だけ塗り替えて他画面は開いた時に描く（写真の点滅防止） */
+  if(typeof renderAllPending!=='undefined' && renderAllPending){
+    renderAllPending=false;
+    for(const k in renderedRev) delete renderedRev[k];
+    if(typeof paintBandsInPlace==='function') paintBandsInPlace();
+  }
   closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } detailStopTrailer(); LB=null; audioSessionSet('ambient'); if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent();
 }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
@@ -2175,7 +2214,7 @@ function lbToggleStatus(status){
     document.querySelectorAll('.dtoggle button').forEach((b,i)=>{
       b.classList.toggle('on', lib.status===(i===0?'watched':'want')); /* v3.9.141 左=観た・右=観たい（カードと同じ） */
     });
-    const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(ctx);
+    paintDetailStars(lib.rating); /* v3.9.163 評価欄を作り直さない */
     if(status==='watched' && lib.status==='watched') openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
     scheduleRenderAll();
     return;
@@ -2211,10 +2250,18 @@ function detailVoteHTML(ctx, d){
   if(vote){
     const five=vote/2, full=Math.round(five);
     h+='<span class="vstars">'+'★'.repeat(full)+'☆'.repeat(5-full)+'</span>'
-      +'<span class="vnum">'+fmt1(five)+'</span><span class="vsub">TMDb '+fmt1(vote)+' / 10</span>';
+      +'<span class="vnum">'+fmt1(five)+'</span><span class="vsub">世間の評価 '+fmt1(vote)+' / 10</span>';
   }
   if(typeof ctx.score==='number') h+='<span class="vmatch">マッチ度 '+ctx.score+'</span>';
   return h;
+}
+function paintDetailStars(rating){
+  /* v3.9.163 評価欄全体（鑑賞日・メモ・削除まで）を作り直すと
+     詳細がちらつく。星の塗りだけその場で替える */
+  document.querySelectorAll('#dactions .dstars button').forEach((b,i)=>{
+    b.classList.toggle('on', typeof rating==='number' && rating>=i+1);
+    b.classList.toggle('half', typeof rating==='number' && rating<i+1 && rating>=i+0.5);
+  });
 }
 function detailStarsHTML(rating){
   let h='<div class="dstars" role="radiogroup" aria-label="自分の評価" onpointerdown="lbStarDrag(event)" onpointermove="lbStarDrag(event)">';
@@ -2252,7 +2299,7 @@ function lbStarDrag(ev){
     b.classList.toggle('on', v>=i+1);
     b.classList.toggle('half', v<i+1 && v>=i+0.5);
   });
-  if(LB.libId){ onLibRating(LB.libId, v); paintBandsInPlace(); }
+  if(LB.libId){ onLibRating(LB.libId, v, true); paintBandsInPlace(); }
 }
 function lbStarTap(n, ev){
   if(Date.now()-_lbStarPtr<450) return;
@@ -2260,8 +2307,8 @@ function lbStarTap(n, ev){
   const v=starTapValue(n, ev); /* v3.9.73 0.5刻み（左半分で0.5） */
   const cur=(typeof LB._rating==='number')?LB._rating:null;
   LB._rating=(cur===v)?null:v; /* 同じ星をもう一度押したら消える */
-  if(LB.libId){ onLibRating(LB.libId, LB._rating); paintBandsInPlace(); } /* v3.9.162 全体描き直しで点滅させない */
-  const el=$('dactions'); if(el) el.innerHTML=detailActionsHTML(LB);
+  if(LB.libId){ onLibRating(LB.libId, LB._rating); paintBandsInPlace(); }
+  paintDetailStars(LB._rating); /* v3.9.163 評価欄を作り直さない */
 }
 function lbRatingVal(){ return (LB && typeof LB._rating==='number') ? LB._rating : null; }
 function lbAdd(status){
@@ -2361,21 +2408,9 @@ function detailSynopsisHTML(ctx,d){
     h+='<div>'+esc(body)+'</div>';
     return h;
   }
-  if(!d) return h;
-  /* あらすじ文がどこにも無い作品: 実データだけで、その作品の顔を書く */
-  const dirs=((d.credits&&d.credits.crew)||[]).filter(c=>c.job==='Director').map(c=>c.name).filter(Boolean);
-  const cast=((d.credits&&d.credits.cast)||[]).slice(0,2).map(c=>c.name).filter(Boolean);
-  const genres=((d.genres)||ctx.genres||[]).map(g=>typeof g==='string'?g:g.name).filter(Boolean).slice(0,2);
-  const kwMap={obsession:'執着',loneliness:'孤独',nurse:'看護師','terminal illness':'不治の病','self-destruction':'自己破壊',revenge:'復讐',murder:'殺人',love:'愛',death:'死',family:'家族',war:'戦争',religion:'信仰',madness:'狂気',dreams:'夢',memory:'記憶',identity:'自己',violence:'暴力',survival:'生き延びること',friendship:'友情',betrayal:'裏切り',guilt:'罪悪感',fear:'恐怖',isolation:'孤立',transformation:'変容',childhood:'子ども時代',motherhood:'母性',sexuality:'性',addiction:'依存',grief:'喪失',time:'時間',power:'権力',freedom:'自由',justice:'正義',monster:'怪物',ghost:'幽霊',vampire:'吸血鬼',zombie:'ゾンビ',alien:'異星人',robot:'ロボット',dystopia:'ディストピア','post-apocalyptic':'終末後の世界'};
-  const kws=(((d.keywords&&(d.keywords.keywords||d.keywords.results))||[]).map(k=>kwMap[String(k.name||k).toLowerCase()]).filter(Boolean)).slice(0,3);
-  const bits=[];
-  if(dirs.length) bits.push(dirs[0]+'監督');
-  if(cast.length) bits.push(cast.join('と')+'が出演する');
-  if(genres.length) bits.push(genres.join('・'));
-  let body=bits.join('、');
-  if(body) body+='。';
-  if(kws.length) body+=(body?'':'')+'この作品の芯にあるのは、'+kws.join('と')+'。';
-  if(body) h+='<div>'+esc(body)+'</div>';
+  /* v3.9.163 本人「あらすじ適当すぎるやつ結構ある」: 監督・出演・
+     ジャンルを並べただけの自動生成文は出さない。実内容のある
+     あらすじが無い時は空を返し、取得を試みた上で未登録と正直に出す */
   return h;
 }
 async function fillWikiSynopsis(ctx,d){
@@ -2417,9 +2452,37 @@ async function fillWikiSynopsis(ctx,d){
       if(d._wikiOverview) break;
     }
   }catch(e){}
-  if(LB!==ctx || !d._wikiOverview) return;
+  if(!d._wikiOverview && origTitle){
+    /* v3.9.163 日本語Wikipediaで直接見つからない時は、英語版の記事から
+       日本語版へのリンクを辿る（実内容のある日本語あらすじを増やす） */
+    try{
+      const q=origTitle+(year?' '+year:'')+' film';
+      const url='https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
+        +encodeURIComponent(q)+'&gsrlimit=3&prop=langlinks&lllang=ja&format=json&origin=*';
+      const res=await fetch(url);
+      if(res.ok){
+        const j=await res.json();
+        const pages=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>(a.index||99)-(b.index||99));
+        for(const pg of pages){
+          const jaT=pg.langlinks && pg.langlinks[0] && pg.langlinks[0]['*'];
+          if(!jaT) continue;
+          const u2='https://ja.wikipedia.org/w/api.php?action=query&titles='
+            +encodeURIComponent(jaT)+'&prop=extracts&explaintext=1&exintro=1&format=json&origin=*';
+          const r2=await fetch(u2);
+          if(!r2.ok) continue;
+          const j2=await r2.json();
+          const ex=String((Object.values((j2.query&&j2.query.pages)||{})[0]||{}).extract||'').replace(/\n+/g,' ').trim();
+          if(ex.length>=40 && hasJaScript(ex)){ d._wikiOverview=ex; break; }
+        }
+      }
+    }catch(e){}
+  }
+  if(LB!==ctx) return;
   const ov=$('doverview');
-  if(ov){ const html=detailSynopsisHTML(ctx,d); if(html){ ov.style.display=''; ov.querySelector('.doverview').innerHTML=html; } }
+  if(!ov) return;
+  const html=detailSynopsisHTML(ctx,d);
+  ov.style.display='';
+  ov.querySelector('.doverview').innerHTML=html || '<div>あらすじ未登録</div>'; /* v3.9.163 適当文で埋めず正直に出す */
 }
 /* サントラ（v3.9.27 本人「サントラ聞けるタブもFilmarksにあったよね。
    詳細にサントラ欄を付ける。サントラはApple Musicで。押したらそのまま
@@ -2567,6 +2630,17 @@ function isEventWork(m){
     if(/\b(academy awards|golden globe awards|grammy awards|emmy awards|tony awards|bafta film awards|eurovision song contest)\b/i.test(t)) return true;
     if(/\b(olympic|paralympic)\b.*\b(opening|closing) ceremony\b/i.test(t)) return true;
     if(/\bsuper bowl\s+(l{1,3}|i{1,3}|v|x|\d{1,3})\b/i.test(t)) return true;
+    /* v3.9.163 本人「この辺やつは映画なの？」: ロースト番組・ゲーム
+       発表イベント・チャリティコンサート等のイベント映像も映画欄に
+       入れない（関連タブへ。テレビ由来は非表示、映画の形で出た
+       イベントは関連、という線引きは従来通り）。コンサート映画
+       （Stop Making Sense等）は落とさないよう形を絞る */
+    if(/\bthe roast of\b/i.test(t)) return true;
+    if(/\b(comedy central roast|roast battle)\b/i.test(t)) return true;
+    if(/\b(summer game fest|the game awards|gamescom|e3\s+\d{4}|nintendo direct|state of play|games showcase|developer direct|apple event|wwdc)\b/i.test(t)) return true;
+    if(/:\s*the concert\b/i.test(t)) return true;
+    if(/\b(benefit concert|charity concert|live aid|global citizen festival|one world: together at home)\b/i.test(t)) return true;
+    if(/\b(fashion show|miss universe|miss world|telethon)\b/i.test(t) && !/\b(movie|film)\b/i.test(t)) return true;
   }
   return false;
 }
@@ -2969,7 +3043,7 @@ function renderCinema(){
     if(!saved.length && !c.loading) h+='<div class="cineempty">お気に入りの映画館がありません。</div>';
     else h+=cinemaResultsHTML();
   }
-  body.innerHTML=h;
+  setHTMLKeepImgs(body,h);
 }
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
@@ -3018,7 +3092,7 @@ function renderDetail(){
   /* v3.9.100 本人「似ている作品とか関連の位置逆にして」: 関連が上 */
   h+='<div class="dsect" id="dextras" style="display:none"><div class="dsecttl">関連（特典・メイキング）</div><div class="dsimrow" id="dextrarow"></div></div>';
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
-  $('lbbody').innerHTML=h;
+  setHTMLKeepImgs($('lbbody'),h);
   fillTheater(ctx);
   /* v3.9.161 配信・サントラ取得が詳細本体と回線を取り合わないよう
      表示後に回す（骨組みと本体情報を先に） */
@@ -3567,12 +3641,16 @@ function scheduleRenderAll(){
      直後に裏が描き直されると、画像の読み込み・表示と競合して遅い */
   const pz=$('posterzoom');
   if(pz && pz.classList && pz.classList.contains('open')){ renderAllPending=true; return; }
+  const lb=$('lightbox');
+  if(lb && lb.classList && lb.classList.contains('open')){ renderAllPending=true; return; } /* v3.9.163 詳細表示中に裏を作り直さない */
   if(renderAllTimer) clearTimeout(renderAllTimer);
   renderAllTimer=setTimeout(()=>{
     renderAllTimer=null;
     if(typeof RATE!=='undefined' && RATE){ renderAllPending=true; return; }
     const pz2=$('posterzoom');
     if(pz2 && pz2.classList && pz2.classList.contains('open')){ renderAllPending=true; return; }
+    const lb2=$('lightbox');
+    if(lb2 && lb2.classList && lb2.classList.contains('open')){ renderAllPending=true; return; }
     renderAll();
   }, 400);
 }
@@ -3627,9 +3705,10 @@ function bandRate(ev, id){
   } else return;
   const f=bandLibOf(m); if(f) openRateSheet(f);
 }
-let RATE=null;
+let RATE=null, rateCloseTimer=null;
 function openRateSheet(film){
   if(!film) return;
+  if(rateCloseTimer){ clearTimeout(rateCloseTimer); rateCloseTimer=null; }
   RATE={ filmId:film.id };
   renderRateSheet();
 }
@@ -3657,10 +3736,18 @@ function paintBandsInPlace(){
   });
 }
 function closeRateSheet(){
-  RATE=null; const el=$('ratesheet'); if(el) el.innerHTML='';
+  RATE=null;
   renderAllPending=false;
   for(const k in renderedRev) delete renderedRev[k]; /* 他画面は開いた時に描く */
   paintBandsInPlace();
+  /* v3.9.163 暗幕とシートを瞬時に消すと明るさが跳ねて点滅に見える。
+     薄くしながら下へ逃がしてから消す */
+  const el=$('ratesheet'); if(!el) return;
+  const wrap=el.querySelector('.recpickwrap');
+  if(!wrap){ el.innerHTML=''; return; }
+  wrap.classList.add('closing');
+  if(rateCloseTimer) clearTimeout(rateCloseTimer);
+  rateCloseTimer=setTimeout(()=>{ rateCloseTimer=null; if(!RATE) el.innerHTML=''; }, 170);
 }
 function renderRateSheet(){
   const el=$('ratesheet'); if(!el) return;
@@ -3700,14 +3787,14 @@ function rateDrag(ev){
   const f=filmById(RATE.filmId); if(!f) return;
   RATE._ptr=Date.now();
   if(f.rating===v) return;
-  f.rating=v; touch();
+  f.rating=v; touchSoon();
   document.querySelectorAll('#ratesheet .ratestars button').forEach((b,i)=>{
     b.classList.toggle('on', v>=i+1);
     b.classList.toggle('half', v<i+1 && v>=i+0.5);
   });
   const rv=document.querySelector('#ratesheet .rateval');
   if(rv) rv.textContent='★ '+fmt1(v);
-  if(typeof LB!=='undefined' && LB){ LB._rating=v; const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(LB); }
+  if(typeof LB!=='undefined' && LB){ LB._rating=v; paintDetailStars(v); }
   paintBandsInPlace();
 }
 function rateStarTap(n, ev){
@@ -3727,9 +3814,9 @@ function rateStarTap(n, ev){
   });
   const rv=document.querySelector('#ratesheet .rateval');
   if(rv) rv.textContent=(typeof f.rating==='number') ? '★ '+fmt1(f.rating) : '';
-  if(typeof LB!=='undefined' && LB){ /* 詳細が下にある時は評価欄だけ追従（横スクロールを戻さない） */
+  if(typeof LB!=='undefined' && LB){ /* 詳細が下にある時は星の塗りだけ追従 */
     LB._rating=f.rating;
-    const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(LB);
+    paintDetailStars(f.rating);
   }
 }
 /* Fan（お気に入りの監督・キャスト、v3.6.0）: movie.json の fans に保存・同期 */
@@ -3988,7 +4075,7 @@ function renderRec(){
   } else {
     h+=gridHTML(r.picks.slice(0,12).map((p,i)=>recCardHTML(p, i+1)).join(''));
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   wireCardMarqueesIn(wrap);
 }
 /* ================= 球体ビュー（おすすめ） =================
@@ -5721,7 +5808,7 @@ function renderRecFloat(){
     }
     h+='</div></div>';
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   if(recPick==='sort'){
     const w=$('rpwheel');
     if(w){
@@ -5780,7 +5867,7 @@ function renderRecordsHead(){
     h+= list.length ? (UI.recLayout==='list' ? '<div class="reclist">'+list.map(recListRowHTML).join('')+'</div>' : gridHTML(list.map(libCardHTML).join('')))
       : '<div class="empty">'+(base.length?'条件に合う作品がありません':(myTab==='watched'?'まだ観た映画がありません':'観たい映画がまだありません'))+'</div>';
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   scanProviders();
   wireCardMarqueesIn(wrap);
 }
@@ -5855,7 +5942,7 @@ function renderCalendar(){
   }
   h+='</div>';
   if(undated) h+='<div class="note" style="margin-top:10px">日付未設定の観た映画が'+undated+'本</div>';
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
 }
 function calMove(d){
   calM+=d;
@@ -5979,7 +6066,7 @@ function renderStats(){
   if(getTmdbToken()){
     watched.forEach(f=>{ const id=tmdbIdForFilm(f); if(id) h+='<span class="provline" data-tmdb="'+id+'" style="display:none"></span>'; });
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   scanProviders();
 }
 
@@ -6345,7 +6432,7 @@ function renderInput(){
      ボタンじゃないよね。いる？」: 見出しバーを消し、結果はそのまま並べる。 */
   const tok=getTmdbToken();
   if(!tok){
-    h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
+    h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">映画データ連携</button></div>';
   } else {
     h+=searchBarHTML('tmdbq','映画のタイトルで検索',tmdbQuery,'onTmdbQueryInput','doTmdbSearch');
     h+='<div id="tmdbresults">'+tmdbResultsHTML()+'</div>';
@@ -6360,7 +6447,7 @@ function renderInput(){
   h+='<div class="searchrow"><input class="textin" id="catq" type="search" placeholder="タイトル・監督で検索" value="'+escA(catalogQuery)+'" oninput="onCatalogQuery(this.value)"></div>';
   /* v3.9.37: カタログは題名を入れた時だけ出す（初期表示は公開中・公開予定） */
   h+='<div id="catlist" style="margin-top:10px">'+(tmdbQuery.trim()?catalogListHTML():'')+'</div>';
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   wireCardMarqueesIn(wrap);
   restoreNowUpPager();
 }
@@ -6450,7 +6537,7 @@ function tmdbResultsHTML(){
 let tmdbMoreObserver=null;
 function updateTmdbResults(){
   const el=$('tmdbresults'); if(!el) return;
-  el.innerHTML=tmdbResultsHTML();
+  setHTMLKeepImgs(el,tmdbResultsHTML());
   scanProviders();
   wireCardMarqueesIn(el);
   restoreNowUpPager();
@@ -6488,7 +6575,7 @@ function catalogCardHTML(f){
 function onCatalogQuery(v){
   catalogQuery=v;
   const el=$('catlist');
-  if(el){ el.innerHTML=v.trim()?catalogListHTML():''; wireCardMarqueesIn(el); }
+  if(el){ setHTMLKeepImgs(el, v.trim()?catalogListHTML():''); wireCardMarqueesIn(el); }
 }
 function onCatalogRegister(key, status){
   let rating=null;
@@ -6941,8 +7028,8 @@ function reconcileTmdbToken(){
 async function tmdbFetch(path){
   const tok=getTmdbToken();
   const res=await fetch('https://api.themoviedb.org/3'+path, { headers:{ Authorization:'Bearer '+tok, Accept:'application/json' } });
-  if(res.status===401) throw new Error('TMDbのトークンが無効です（401）');
-  if(!res.ok) throw new Error('TMDb検索に失敗しました（HTTP '+res.status+'）');
+  if(res.status===401) throw new Error('映画データのトークンが無効です（401）');
+  if(!res.ok) throw new Error('映画データの検索に失敗しました（HTTP '+res.status+'）');
   return res.json();
 }
 /* 題名を打てば何でも出る検索：表記ゆれバリアント×日英両引きで引き、
@@ -7652,12 +7739,12 @@ function renderLibrary(){
     h+='<div class="secttl">観たい映画（'+want.length+'）</div>';
     h+= want.length ? gridHTML(want.map(libCardHTML).join('')) : '<div class="empty">まだありません</div>';
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   scanProviders();
   wireCardMarqueesIn(wrap);
 }
 
-function onLibRating(id, v){ const f=filmById(id); if(!f) return; f.rating=v?parseFloat(v):null; touch(); }
+function onLibRating(id, v, quiet){ const f=filmById(id); if(!f) return; f.rating=v?parseFloat(v):null; if(quiet) touchSoon(); else touch(); }
 function onLibDate(id, v){ const f=filmById(id); if(!f) return; f.watchedDate=v||null; touch(); }
 function onLibMemo(id, v){ const f=filmById(id); if(!f) return; f.memo=v||null; touch(); }
 function onLibToggle(id){ const f=filmById(id); if(!f) return; f.status=(f.status==='watched')?'want':'watched'; touch(); renderAll(); }
@@ -8561,7 +8648,7 @@ function renderCast(){
     }
   } else if(!getTmdbToken() && !stats.length){
     h+='<div class="secttl">キャスト</div>'
-      + '<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
+      + '<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">映画データ連携</button></div>';
   } else {
     const q=personSearch.cast.q.trim();
     const list=applyCastFilters(filterByQuery(stats, q, p=>p.name));
@@ -8578,11 +8665,11 @@ function renderCast(){
       stats.forEach(p=>{ if(p.id) localIds[p.id]=1; localNames[normSearch(p.name||'')]=1; });
       const results=personSearch.cast.results.filter(p=>!localIds[p.id] && !localNames[normSearch(p.name||'')]);
       if(results.length){
-        h+='<div class="secttl">TMDb</div>'+gridHTML(results.map(p=>personCardHTML('cast',p)).join(''));
+        h+='<div class="secttl">その他の人物</div>' /* v3.9.163 本人「このtmdbってやつなに？」内部名を出さない */+gridHTML(results.map(p=>personCardHTML('cast',p)).join(''));
       }
     }
   }
-  body.innerHTML=h;
+  setHTMLKeepImgs(body,h);
   scanProviders();
   wireCardMarqueesIn(body);
   bindPersonWheel();
@@ -8755,6 +8842,11 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.163', d:'2026年12月26日', notes:[
+    '写真が結構常に点滅していたのを根本から直した。一覧を作り直すたび写真まで作り直されて再読込していたのが原因で、同じ写真は表示済みのものをそのまま引き継ぐ形にした。評価シートの暗幕も瞬時に出入りせず、薄くしながら出入りする。詳細や評価シートの表示中に同期や裏の描き直しで画面全体を作り直すことも止めた',
+    'あらすじが「○○と○○が出演する、コメディ。」みたいな適当な自動生成文になっていたのをやめた。日本語あらすじ・日本語Wikipediaの実内容だけを出し、英語版の記事から日本語版を辿る取得も足した。実内容が取れない作品は「あらすじ未登録」と正直に出る',
+    '映画欄に混ざっていたイベント映像（ロースト番組・ゲーム発表イベント・チャリティコンサート等）も映画欄から外して関連タブへ分けた。テレビ由来は表示せず、映画の形で出たイベントは関連、という線引きは今まで通り。コンサート映画は映画のまま残る',
+    'キャスト検索で登録済み人物の下に出ていた「TMDb」という見出しを「その他の人物」に変えた。内部のデータ元名は画面に出さない。詳細の評価も「世間の評価」と意味で出す形にした。設定の連携名も「映画データ連携」にそろえた'] },
   { v:'3.9.162', d:'2026年12月26日', notes:[
     'テレビ由来のものは全部表示しないようにした。テレビシリーズ、テレビ映画、トーク・ニュース・リアリティ・バラエティ、テレビドキュメンタリー、番組ゲスト出演は、人物ページのどのタブにも、検索・壁・似ている作品にも出ない。残るのはNetflixなどの配信ドラマとアニメだけ。人物ページのタブは本数があるものだけ出る形にした',
     '観たを押して星評価すると画面が点滅していたのを直した。シートを閉じた時に裏の画面全体を作り直していたのが原因で、カード帯の星だけその場で塗り替える形にした',
@@ -9375,7 +9467,7 @@ function renderSettings(){
     + setRow(SR_ICONS.font,'文字設定', FS_LABEL[UI.fs]||'標準', "openPanel('font')")
     + setRow(SR_ICONS.lh,'行間', LH_LABEL[UI.lh]||'標準', "openPanel('lh')")
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
-    + setRow(SR_ICONS.tmdb,'TMDb連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
+    + setRow(SR_ICONS.tmdb,'映画データ連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
     + setRow(SR_ICONS.about,'YouTube', '', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + (mode==='dev' ? setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()') : '')
@@ -9393,7 +9485,7 @@ function renderSettings(){
   el.innerHTML=h;
   renderSyncStatus();
 }
-const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'TMDb連携', youtube:'YouTube', font:'文字設定', lh:'行間', display:'画面の質感', data:'データ', about:'このアプリについて' };
+const PANEL_TITLES={ profile:'プロフィール', sync:'Google Drive 同期', tmdb:'映画データ連携', youtube:'YouTube', font:'文字設定', lh:'行間', display:'画面の質感', data:'データ', about:'このアプリについて' };
 let panelKey=null;
 function openPanel(key){
   panelKey=key;
@@ -9429,7 +9521,7 @@ function renderPanel(){
   }
   else if(key==='tmdb'){
     const tok=getTmdbToken();
-    h='<div class="card"><div style="font-weight:700">TMDb連携</div>'
+    h='<div class="card"><div style="font-weight:700">映画データ連携</div>'
       +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="saveTmdbToken()">保存</button>'
       +(tok ? '<button class="btn" onclick="clearTmdbToken()">消去</button>' : '')+'</div></div>';
@@ -9738,7 +9830,7 @@ function renderTagBody(){
         '<button type="button" class="tagchip" onclick="selectTagByLabel(\''+escA(d[0])+'\')">'+esc(d[0])+'</button>').join('')
       +'</div>';
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   const lw=$('librarywrap'); if(lw) lw.innerHTML='';
   wireCardMarqueesIn(wrap); scanPosters();
 }
@@ -10000,7 +10092,7 @@ function renderSearchHead(){
   /* 履歴は入力画面で題名が空の時だけ（入れ物の中身だけ切り替え、
      入力欄には触れないのでIME合成は壊れない v3.9.29） */
   h+='<div id="searchhistwrap">'+searchHistHTML()+'</div>';
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
 }
 function setSearchKind(k){
   if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
@@ -10246,7 +10338,7 @@ function renderTvBody(){
   const mt=searchKind==='anime'?'anime':'tv';
   let h='';
   if(!getTmdbToken()){
-    h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div>';
+    h+='<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">映画データ連携</button></div>';
   } else if(tvQuery.trim() || searchFilterActive() || searchProvider){
     if(tvMsg) h+='<div class="note">'+esc(tvMsg)+'</div>';
     if(tvResults.length) h+=modeBarHTML()+gridHTML(tvResults.map(tvCardHTML).join(''));
@@ -10271,7 +10363,7 @@ function renderTvBody(){
     h+='<div class="secttl">観たい（'+want.length+'）</div>'
       +(want.length?gridHTML(want.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
   }
-  wrap.innerHTML=h;
+  setHTMLKeepImgs(wrap,h);
   wireCardMarqueesIn(wrap); scanPosters();
 }
 function openTvDetail(i){
@@ -10594,8 +10686,8 @@ function renderTrailer(){
   const wrap=$('trailerwrap'); if(!wrap) return;
   if(!getTmdbToken()){
     wrap.innerHTML=trailerFilterBarHTML()
-      +'<div class="trailerempty"><div class="note">TMDb未連携</div>'
-      +'<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">TMDb連携</button></div></div>';
+      +'<div class="trailerempty"><div class="note">映画データ未連携</div>'
+      +'<div class="btnrow"><button class="btn primary" onclick="openTmdbSettings()">映画データ連携</button></div></div>';
     trailerFilterRefresh();
     return;
   }
@@ -11416,7 +11508,12 @@ async function syncNow(reason){
           && !storeGet(LS_TMDB_SYNCED)) ? DB.tmdbToken : '';
         DB=remote; saveLocal(); reconcileTmdbToken(); if(dedupeRemoved>0) touch();
         if(pending && !DB.tmdbToken){ DB.tmdbToken=pending; touch(); }
-        renderAll();
+        /* v3.9.163 評価シート・詳細の表示中に同期で全体を作り直さない */
+        const _lb=$('lightbox');
+        if((typeof RATE!=='undefined' && RATE) || (_lb && _lb.classList.contains('open'))){
+          renderAllPending=true;
+          if(typeof paintBandsInPlace==='function') paintBandsInPlace();
+        } else renderAll();
       } else if(DB.updatedAt>(remote?remote.updatedAt:0)){
         await uploadMovieUpdate(file.id, DB);
         if(DB.tmdbToken && getTmdbToken()===DB.tmdbToken) storeSet(LS_TMDB_SYNCED,'1');
@@ -11434,7 +11531,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.162';
+const APP_VERSION='3.9.163';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
