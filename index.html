@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.166">
+<meta name="app-version" content="3.9.167">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -168,7 +168,7 @@ input, textarea, select{ -webkit-touch-callout:default; -webkit-user-select:text
    型の出自は図鑑トップ（Musilabo v3.107/v3.158 で移植済みの形）。差し替えは
    ポスター比率（4:3→2:3）とデータの差し込み口だけ。 */
 figure.work{ margin:0; min-width:0; background:var(--panel); border:none; border-radius:14px; padding:6px; overflow:hidden; }
-figure.work .ph{ position:relative; aspect-ratio:2/3; background:var(--panel2); overflow:hidden; border-radius:9px; }
+figure.work .ph{ position:relative; aspect-ratio:2/3; background:transparent; /* v3.9.167 カードは格子をそろえるため枠は2:3のまま、余白帯の地色を消して帯が見えない形に */ overflow:hidden; border-radius:9px; }
 figure.work .ph .poster{ width:100%; height:100%; border:none; border-radius:9px; }
 figure.work figcaption{ padding:7px 4px 3px; }
 figure.work .nm{ font-family:"Hiragino Mincho ProN","Hiragino Mincho Pro","Yu Mincho","YuMincho",serif; font-size:14.5px; line-height:1.35; display:flex; align-items:baseline; gap:5px; }
@@ -461,7 +461,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 #posterzoom .pzrow::-webkit-scrollbar{ display:none; }
 #posterzoom .pzrow:empty{ display:none; }
 #posterzoom .pzthumb{ flex:none; width:52px; padding:0; background:none; border:2px solid transparent; border-radius:6px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-#posterzoom .pzthumb img{ width:100%; aspect-ratio:2/3; object-fit:contain; object-position:center; display:block; border-radius:4px; background:var(--panel2); -webkit-touch-callout:none; -webkit-user-drag:none; }
+#posterzoom .pzthumb img{ width:100%; height:auto; object-fit:contain; object-position:center; display:block; border-radius:4px; background:none; -webkit-touch-callout:none; -webkit-user-drag:none; }
 #posterzoom .pzthumb.on{ border-color:#D99A16; }
 #pzclose{ position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); left:10px; z-index:2; min-width:64px; height:36px; padding:0 12px; border-radius:999px; background:#FBF8F0; border:1px solid #14100C; display:flex; align-items:center; justify-content:center; font-size:20px; color:#14100C; font-weight:800; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; } /* v3.9.152 本人「みにくい」: 生成りの面に生成り（--tx）の矢印で見えなかった。地と文字色はセットで固定（配色テーマが変わっても読める） */
 .dposter{ padding:0; background:none; border:none; cursor:pointer; font:inherit; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
@@ -639,7 +639,7 @@ figure.work .ph{ position:relative; }
 .dtop{ display:flex; gap:8px; margin-top:9px; align-items:flex-start; max-width:100%; } /* v3.9.4 本人「ポスターとキャストとかの間の余白がきもい。Filmarksと同じ間隔に詰める」 */
 .dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督／脚本／原作／キャストの役割別灰色行（v3.9.158） */
 .dposter{ position:relative; width:136px; }
-#lightbox .dposter img{ width:136px; aspect-ratio:2/3; object-fit:contain; object-position:center; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
+#lightbox .dposter img{ width:136px; height:auto; object-fit:contain; object-position:center; display:block; border:1px solid var(--line); border-radius:4px; background:none; max-width:none; max-height:none; } /* v3.9.167 本人「ポスター比率に合わせれない？」: 枠を固定2:3にせずポスター自体の比率で出し、上下の生成り帯を無くす */
 .dposter .pfb2{ width:136px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
 .drightcol{ flex:1; min-width:0; } /* v3.9.2 本人「見たとかみたいの位置違くね？」: Filmarksでは観た/観たいは右側・キャスト欄の下（もっと見るの近く）。左ポスターの下ではない */
 .dpeople{ min-width:0; }
@@ -1472,14 +1472,14 @@ const CATALOG = [
 {"key":"antichrist","tmdbId":17609,"title":"アンチクライスト","titleOrig":"Antichrist","year":2009,"director":"ラース・フォン・トリアー","runtime":108,"genres":["ホラー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/eVO7fTYGQzFSWKgvCNbbMfnk2Gi.jpg","hook":"森の山小屋、喪失と狂気。美しいスローモーションと耐えがたい暴力が同居する。","axes":{"shock":5,"unease":5,"beauty":4.5,"aftertaste":4.5,"gore":5,"quiet":3.5,"difficulty":4.5}},
 {"key":"inland-empire","tmdbId":1730,"title":"インランド・エンパイア","titleOrig":"Inland Empire","year":2006,"director":"デヴィッド・リンチ","runtime":180,"genres":["ミステリー","ホラー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/fpo5azURhr4fVh4cB4kitabshdv.jpg","hook":"3時間、夢の論理だけで進む。説明を求めると負ける、感覚で沈むための映画。","axes":{"shock":3.5,"unease":5,"beauty":3.5,"aftertaste":5,"gore":2.5,"quiet":3,"difficulty":5}},
 {"key":"kill-list","tmdbId":74725,"title":"キル・リスト","titleOrig":"Kill List","year":2011,"director":"ベン・ウィートリー","runtime":95,"genres":["ホラー","スリラー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/qwT2I3ons0oD58jIppKmd4qLtvB.jpg","hook":"ヒットマンの仕事映画として整って始まり、共同体の儀式へ滑り落ちる。ミッドサマーの「共同体が正気の顔で狂っている」の祖先。","axes":{"shock":4.5,"unease":4.5,"beauty":3,"aftertaste":4.5,"gore":4.5,"quiet":3,"difficulty":3.5}},
-{"key":"the-wailing","tmdbId":1413713,"title":"哭声／コクソン","titleOrig":"The Wailing","year":2016,"director":"ナ・ホンジン","runtime":156,"genres":["ホラー","ミステリー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/nRrhrNWcPVgVR5qQdFy4fmLvyKZ.jpg","hook":"韓国の村、祈祷、悪魔。誰が正しいのか最後まで確定せず、家族を守る行為が呪いになる。余韻が最大級。","axes":{"shock":4.5,"unease":5,"beauty":4,"aftertaste":5,"gore":4,"quiet":3,"difficulty":4}},
+{"key":"the-wailing","tmdbId":293670,"title":"哭声／コクソン","titleOrig":"The Wailing","year":2016,"director":"ナ・ホンジン","runtime":156,"genres":["ホラー","ミステリー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/nRrhrNWcPVgVR5qQdFy4fmLvyKZ.jpg","hook":"韓国の村、祈祷、悪魔。誰が正しいのか最後まで確定せず、家族を守る行為が呪いになる。余韻が最大級。","axes":{"shock":4.5,"unease":5,"beauty":4,"aftertaste":5,"gore":4,"quiet":3,"difficulty":4}},
 {"key":"relic","tmdbId":539181,"title":"レリック -遺物-","titleOrig":"Relic","year":2020,"director":"ナタリー・エリカ・ジェームズ","runtime":89,"genres":["ホラー","ドラマ"],"a24":true,"poster":"https://image.tmdb.org/t/p/w342/xGwN4Cjk6hUWWBwvHVBsKdQIrwi.jpg","hook":"認知症の母の家そのものが迷路化する。派手な衝撃でなく、家と家族が腐っていく静かな型。","axes":{"shock":3.5,"unease":4.5,"beauty":3.5,"aftertaste":4.5,"gore":2.5,"quiet":4.5,"difficulty":3}},
 {"key":"hagazussa","tmdbId":466565,"title":"ハガズサ","titleOrig":"Hagazussa","year":2017,"director":"ルーカス・ファイゲルフェルト","runtime":102,"genres":["ホラー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/bGU0l4AJrBThDepVt34gEtnPbxj.jpg","hook":"15世紀の山小屋、母と娘。ウィッチの時代・宗教・孤立をさらに言葉少なくした版で、美しさと不潔さが同居する。","axes":{"shock":3.5,"unease":5,"beauty":4.5,"aftertaste":4.5,"gore":4,"quiet":5,"difficulty":4.5}},
 {"key":"november","tmdbId":437583,"title":"ノベンバー","titleOrig":"November","year":2017,"director":"ライネル・サルネット","runtime":115,"genres":["ファンタジー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/5gmQ6k4NWQQ0vlZ5KXtN3iLIPT9.jpg","hook":"エストニアの民話世界。白黒の映像美が際立ち、悪魔との取引が日常として描かれる。気高さの軸が強い。","axes":{"shock":3,"unease":4.5,"beauty":4,"aftertaste":4,"gore":3,"quiet":4.5,"difficulty":4.5}},
 {"key":"thelma","tmdbId":401898,"title":"テルマ","titleOrig":"Thelma","year":2017,"director":"ヨアキム・トリアー","runtime":116,"genres":["スリラー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/l3ciaQdEBQdlOP2Bkc7BV7VkPdK.jpg","hook":"敬虔な家庭から大学へ出た少女の力が漏れ出す。整った北欧の表面と、その下の抑圧。","axes":{"shock":3.5,"unease":4,"beauty":4,"aftertaste":4,"gore":2,"quiet":4,"difficulty":3}},
 {"key":"border","tmdbId":517839,"title":"ボーダー 二つの世界","titleOrig":"Border","year":2018,"director":"アリ・アッバシ","runtime":110,"genres":["ファンタジー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/lY2cMPndCOcOyPFSeCpq9fN1CCa.jpg","hook":"匂いで嘘が分かる税関職員の女。自分の正体の判明が、世界の見え方を裏返す。「決定的に間違ったもの」が主人公自身の中にある型。","axes":{"shock":4,"unease":4,"beauty":4.5,"aftertaste":4,"gore":3,"quiet":4,"difficulty":3}},
 {"key":"his-house","tmdbId":575774,"title":"His House／選ばれた家","titleOrig":"His House","year":2020,"director":"レミ・ウィークス","runtime":93,"genres":["ホラー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/s6XxJEe4ovVTMgmGmKeO87OFANU.jpg","hook":"亡命先の公営住宅に何かがいる。家のホラーと亡命者の罪悪感が重なる密室の一本。","axes":{"shock":4,"unease":4.5,"beauty":3,"aftertaste":4,"gore":3,"quiet":3.5,"difficulty":2.5}},
-{"key":"burning","tmdbId":813106,"title":"バーニング 劇場版","titleOrig":"Burning","year":2018,"director":"イ・チャンドン","runtime":148,"genres":["ミステリー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/hxGv1O2W5SOJTmiBc45CL842mrx.jpg","hook":"村上春樹原作。何も起きていないのに全部がおかしい。関心領域の「見えない地獄」を、犯罪の気配でやる一本。","axes":{"shock":3,"unease":5,"beauty":5,"aftertaste":5,"gore":1,"quiet":5,"difficulty":4.5}},
+{"key":"burning","tmdbId":491584,"title":"バーニング 劇場版","titleOrig":"Burning","year":2018,"director":"イ・チャンドン","runtime":148,"genres":["ミステリー","ドラマ"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/hxGv1O2W5SOJTmiBc45CL842mrx.jpg","hook":"村上春樹原作。何も起きていないのに全部がおかしい。関心領域の「見えない地獄」を、犯罪の気配でやる一本。","axes":{"shock":3,"unease":5,"beauty":5,"aftertaste":5,"gore":1,"quiet":5,"difficulty":4.5}},
 {"key":"funny-games","tmdbId":10234,"title":"ファニーゲーム","titleOrig":"Funny Games","year":1997,"director":"ミヒャエル・ハネケ","runtime":109,"genres":["スリラー","ホラー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/rlbznhqKycQkWw9agSO5vadTHWJ.jpg","hook":"礼儀正しい青年2人が、整った別荘の日常を壊す。観客への巻き戻しの一手は今も衝撃の設計として別格。","axes":{"shock":5,"unease":5,"beauty":3.5,"aftertaste":5,"gore":4,"quiet":4,"difficulty":3.5}},
 {"key":"it-follows","tmdbId":270303,"title":"イット・フォローズ","titleOrig":"It Follows","year":2014,"director":"デヴィッド・ロバート・ミッチェル","runtime":100,"genres":["ホラー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/oPl77Ih2CV2rJZdDUqWr2rYKpg3.jpg","hook":"美しいアメリカ郊外を「それ」が歩いて追ってくる。ブルーベルベットの郊外の芝生の下を、ホラーの規則1つでやった映画。","axes":{"shock":3.5,"unease":5,"beauty":4.5,"aftertaste":4,"gore":2,"quiet":4,"difficulty":3}},
 {"key":"safe","tmdbId":32646,"title":"セイフ","titleOrig":"Safe","year":1995,"director":"トッド・ヘインズ","runtime":119,"genres":["ドラマ","スリラー"],"a24":false,"poster":"https://image.tmdb.org/t/p/w342/tBcan8HDI6Jt4SlDBZ1aM1189Gu.jpg","hook":"整った郊外住宅と優しい夫の下で、主婦の体だけが壊れていく。原因が最後まで確定しない、グロなしで不穏さ最大の証明。","axes":{"shock":3,"unease":5,"beauty":4.5,"aftertaste":5,"gore":0.5,"quiet":5,"difficulty":4}},
@@ -1767,7 +1767,7 @@ function pzVarLoad(){ if(!pzVarCache){ try{ pzVarCache=JSON.parse(storeGet(LS_PZ
 function pzVarSave(){ try{ const c=pzVarLoad(), keys=Object.keys(c);
   if(keys.length>120){ keys.sort((a,b)=>(c[a].at||0)-(c[b].at||0)); keys.slice(0,keys.length-120).forEach(k=>delete c[k]); }
   storeSet(LS_PZVAR, JSON.stringify(c)); }catch(e){} }
-function fetchPosterVariants(ctx){
+function fetchPosterVariants(ctx, onList){ /* v3.9.167 本人「バリポスない」「時間経ったら出てきた。すぐ出して」: 被り判定60枚の完了を待たず、手持ち一覧を即出して被り落としは後から差し替える */
   const base=(ctx.mediaType==='tv'||ctx.mediaType==='anime')?'tv':'movie';
   const originP=ctx.originLang ? Promise.resolve(ctx.originLang)
     : tmdbFetch('/'+base+'/'+ctx.tmdbId+'?language=ja-JP')
@@ -1794,6 +1794,7 @@ function fetchPosterVariants(ctx){
            並びは sortPosters の優先順のまま、被った中では一番いい
            1枚（言語の階層→解像度→評価）を残す（本人「残すやつは
            同じやつの中でも一番いいやつにしてね」）。 */
+        if(onList && list.length) onList(list.slice(0,40).map(x=>x.path));
         return dedupePosterVariants(list.slice(0,60)).then(out=>out.slice(0,40)); });
   });
 }
@@ -1902,7 +1903,7 @@ async function dedupePosterVariants(items){
   const grids=new Array(list.length).fill(null);
   let next=0;
   const workers=[];
-  for(let w=0;w<Math.min(4,list.length);w++){
+  for(let w=0;w<Math.min(8,list.length);w++){
     workers.push((async()=>{
       while(next<list.length){
         const i=next++;
@@ -1936,7 +1937,7 @@ function prefetchPosterVariants(ctx){
     fetchPosterVariants(ctx).then(list=>{
       if(list.length){ pzVarLoad()[key]={ paths:list, at:Date.now() }; pzVarSave(); }
     }).catch(()=>{});
-  },1200);
+  },0); /* v3.9.167 詳細を開いたらすぐ先読み開始（拡大時に手持ちで即出す） */
 }
 function renderPzRow(row, list, curPath){
   const paths=list.slice();
@@ -1994,8 +1995,12 @@ function openPosterZoom(el){
   const key=(ctx.mediaType||'movie')+':'+ctx.tmdbId;
   const cached=pzVarLoad()[key];
   if(cached && cached.paths && cached.paths.length) renderPzRow(row, cached.paths, curPath);
+  else if(curPath) renderPzRow(row, [curPath], curPath); /* v3.9.167 空の暗幕にしない。手持ち1枚を即出す */
   if(cached && Date.now()-(cached.at||0)<7*24*3600*1000) return;
-  fetchPosterVariants(ctx).then(list=>{
+  fetchPosterVariants(ctx, early=>{
+    if(seq!==PZSEQ || !pz.classList.contains('open') || !early.length) return;
+    renderPzRow(row, early, posterPathOf(main.getAttribute('src'))||curPath);
+  }).then(list=>{
     if(list.length){ pzVarLoad()[key]={ paths:list, at:Date.now() }; pzVarSave(); }
     if(seq!==PZSEQ || !pz.classList.contains('open') || !list.length) return;
     renderPzRow(row, list, posterPathOf(main.getAttribute('src'))||curPath);
@@ -2071,6 +2076,14 @@ function closeLightbox(force){
     if(typeof paintBandsInPlace==='function') paintBandsInPlace();
   }
   closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } detailStopTrailer(); LB=null; audioSessionSet('ambient'); if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent();
+  /* v3.9.167 見ていた位置へ戻す。閉じた後の描き直し（400ms予約）で
+     高さが崩れて先頭へ飛ぶ分も、描き直し後に戻し直す */
+  if(typeof LB_RETURN_SCROLL==='number' && LB_RETURN_SCROLL>0){
+    const y=LB_RETURN_SCROLL; LB_RETURN_SCROLL=null;
+    try{ window.scrollTo(0,y); }catch(e){}
+    requestAnimationFrame(()=>{ try{ if((window.scrollY||0)<y-2) window.scrollTo(0,y); }catch(e){} });
+    setTimeout(()=>{ try{ if((window.scrollY||0)<y-2) window.scrollTo(0,y); }catch(e){} }, 500);
+  }
 }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
    題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・原作・キャスト（役割別セクション、v3.9.158）／
@@ -2078,6 +2091,7 @@ function closeLightbox(force){
    タグ（keywords）／似ている作品。無い項目は出さない（捏造禁止）。
    トークン無し・カタログ作品は手持ち情報だけで成立する。 */
 let LB=null;
+let LB_RETURN_SCROLL=null; /* v3.9.167 本人「映画のカードから戻ったら一番上に戻ってるのうざい」: 詳細を開く前の位置を覚え、閉じたらそこへ戻す */
 let LB_STACK=[]; /* v3.9.138 似ている作品から飛んだら1つ前に戻れる履歴 */
 const DCache={}; const DInflight={}; /* v3.9.161 詳細取得の共有（指が触れた時点で先読み） */
 let SIMITEMS=[];
@@ -2103,6 +2117,8 @@ document.addEventListener('pointerdown', function(e){
 }, { passive:true, capture:true });
 function openFilmDetail(ctx){
   const lbEl=$('lightbox');
+  if(!(lbEl && lbEl.classList.contains('open')))
+    LB_RETURN_SCROLL=window.scrollY||document.documentElement.scrollTop||0;
   if(LB && lbEl && lbEl.classList.contains('open') && LB!==ctx){
     const c0=document.querySelector('.lbcard');
     LB_STACK.push({ ctx:LB, scroll:c0?c0.scrollTop:0 });
@@ -7970,9 +7986,9 @@ const LS_EXTRAKW='movie.extrakw.v2'; /* v2: 劇場公開判定も含める */
    作品にも出さない。残すのは配信ドラマ（放送局ではなく配信
    サービスがネットワークのもの）とアニメ（テレビアニメ含む）。
    判別は TMDb の networks 実データのみ。確認が付くまでは出さない。 */
-const STREAMING_NET=/netflix|amazon|prime video|hulu|disney|apple tv|hbo max|^max$|paramount\+|peacock|abema|u-next|lemino|dmm tv|fod|tver|youtube premium|crunchyroll/i;
-function tvOriginCache(){ try{ return JSON.parse(localStorage.getItem('movie.tvorigin.v1')||'{}'); }catch(e){ return {}; } }
-function tvOriginSave(c){ try{ localStorage.setItem('movie.tvorigin.v1', JSON.stringify(c)); }catch(e){} }
+const STREAMING_NET=/netflix|amazon|prime video|hulu|disney\+|^apple tv$|apple tv\+|hbo max|^max$|^hbo$|showtime|paramount\+|peacock|abema|u-next|lemino|dmm tv|fod|tver|youtube premium|crunchyroll/i; /* v3.9.167 無限チェック: Disney Channel/Apple TV名義のテレビ番組を配信と誤判定していた。Disney+だけに締め（Apple TV名義はApple TV+ドラマなので残す）、映画クオリティのHBO/Showtimeドラマ（IT・ツイン・ピークス・Love & Death等）は残す */
+function tvOriginCache(){ try{ return JSON.parse(localStorage.getItem('movie.tvorigin.v2')||'{}'); }catch(e){ return {}; } }
+function tvOriginSave(c){ try{ localStorage.setItem('movie.tvorigin.v2', JSON.stringify(c)); }catch(e){} }
 async function verifyTvStreamingIds(ids){
   const cache=tvOriginCache(); let changed=false;
   const todo=ids.filter(id=>cache[id]==null);
@@ -8130,7 +8146,7 @@ async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
      v3.9.70 本人「新しい順がデフォで頼む」: 既定は降順（新しい順）。
      並び替え設定は端末に保存していない（メモリ内のみ）ため、
      旧設定が残る端末はなく、全端末で新しい順が既定になる。 */
-  personWorksSort='date'; personWorksDir='desc'; personMedia='all';
+  personWorksSort='date'; personWorksDir='desc'; personMedia='movie'; /* v3.9.167 人物ページ既定は映画タブ（全部表示だとドラマが映画に混ざって見える） */
   personDetail={ kind:kind, id:id, name:name||'', profile:profile||null, works:[], loading:true,
     returnTo:returnTo || { type:'cast-list' } }; /* v3.9.155 来た所を覚える */
   renderPersonBody(kind);
@@ -8243,7 +8259,7 @@ function personWorkCardHTML(m, i){
       year:year?parseInt(year,10):null,
       poster:m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null, vote:m.vote_average, originLang:m.original_language||null } });
 }
-let personMedia='all'; /* v3.9.113 本人「キャストのところにも映画とかドラマとかアニメとかのボタンつけて」 */
+let personMedia='movie'; /* v3.9.113 本人「キャストのところにも映画とかドラマとかアニメとかのボタンつけて」 */
 function togglePersonMedia(k){
   personMedia = personMedia===k ? 'all' : k;
   if(personDetail) renderPersonBody(personDetail.kind);
@@ -8328,7 +8344,7 @@ function personDetailHTML(kind){
       .filter(p=>mediaCount(p[0])>0)
       .concat(docWorks.length ? [['related','関連']] : []);
     if(!mediaTabs.length) mediaTabs=[['movie','映画']];
-    const effMedia=(personMedia==='all' || mediaTabs.some(p=>p[0]===personMedia)) ? personMedia : 'all';
+    const effMedia=(personMedia==='all' || mediaTabs.some(p=>p[0]===personMedia)) ? personMedia : mediaTabs[0][0];
     h+='<div class="searchkinds personsort"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
       /* v3.9.45 Arcanumの時計ボタン移植（グリフ・▲▼・aria-label同一） */
       +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button>'
@@ -8967,6 +8983,13 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.167', d:'2026年12月26日', notes:[
+    '分類の無限チェックを始めた。人気人物とおすすめ関係者の全作品を事前に広く判定し、週次で対象を広げていく。Disney Channelのシットコムが配信ドラマと誤判定されて残っていたのを直し、ITやツイン・ピークス、Love & Deathみたいな映画クオリティのドラマは残る形にした',
+    '人物ページを開いた時の既定を映画タブにした。今までは全部表示で、ドラマやアニメが映画に混ざって見えていた',
+    'おすすめカタログの哭声／コクソンとバーニング 劇場版が特典映像を指していたのを、本編に直した',
+    'バリアントポスターが時間経過でしか出てこなかったのを直した。拡大を開いたら手持ちをすぐ出し、被り落としは後から差し替える',
+    '詳細のポスター枠をポスター自体の比率に合わせた。上下に生成りの帯が余らなくなる。カードとバリアント一覧も余白帯が見えない形にした',
+    '映画カードから詳細を開いて戻ると一覧が一番上に戻っていたのを直した。見ていた位置にそのまま戻る'] },
   { v:'3.9.166', d:'2026年12月26日', notes:[
     'タグをもっと増やした。郷愁・悪夢・狂気・依存・法廷・冤罪・脱獄・殺し屋・ヤクザ・サムライ・忍者・宝探し・田舎町・夏・クリスマス・ボクシング・格闘技・映画製作・映画館・料理・猫・子供時代・老い・友情・師弟・いじめ・移民・恐竜・サメ・人狼・宇宙旅行・転生・魔法・幻覚・二重人格・監視・SNS・ゲーム・無声映画・ミュージカル・伝記・日記・手紙・アンドロイド・改変歴史・ウイルス・隔離・神・天使・地獄・運命・賭博・迷路・鏡・ドッペルゲンガー・入れ替わりなど、探す時に使える日本語タグを大幅に拡充した。タグ一覧にも全部出る。どんでん返しの厳選はそのまま',
     '映画欄にまだ入っていたテレビドラマ・シットコムをさらに外した。映画として登録されているテレビ番組を、公開形態（テレビ放映のみ）・キーワード・上映時間の実データで判別する',
@@ -11349,9 +11372,11 @@ function moveInd(){
 function renderAll(){
   /* v3.9.32 軽量化: 見えていない画面まで全部描き直していたのをやめる。
      他画面は無効化だけして、開いた時に renderView で描く。見た目は同じ。 */
+  const _y=window.scrollY||document.documentElement.scrollTop||0; /* v3.9.167 描き直しで先頭へ飛ばさない */
   for(const k in renderedRev) delete renderedRev[k];
   renderView(currentView);
   renderRecFloat();
+  if(_y>0 && (window.scrollY||0)<_y-2){ try{ window.scrollTo(0,_y); }catch(e){} }
 }
 
 /* ================= pill nav pinning (keeps the floating bar flush on short pages) ================= */
@@ -11717,7 +11742,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.166';
+const APP_VERSION='3.9.167';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
