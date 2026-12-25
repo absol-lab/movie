@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.157">
+<meta name="app-version" content="3.9.158">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -154,7 +154,8 @@ span.tagchip,span.chip{ cursor:default; }
 /* ---------- poster (fixed 2:3 box, never stretches) ---------- */
 .poster{ position:relative; flex:none; align-self:flex-start; aspect-ratio:2/3; border-radius:10px; overflow:hidden; background:var(--panel2); border:1px solid var(--line); cursor:pointer; padding:0; display:block; }
 .poster .pfb{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:6px; text-align:center; font-size:11px; line-height:1.45; color:var(--sub); word-break:break-all; }
-.poster img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center; display:block; } /* v3.9.14 本人「横幅切れてる気がした」: B判(1:√2)等の日本ポスターは2:3枠でcoverだと左右が切れる。全体表示(contain)で切らない */
+.poster img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center; display:block; }
+figure.work[data-cover="1"] .poster img{ object-fit:cover; } /* v3.9.158 ポスターが無く背景画像（16:9）で代替したカードは枠いっぱいに切って出す */ /* v3.9.14 本人「横幅切れてる気がした」: B判(1:√2)等の日本ポスターは2:3枠でcoverだと左右が切れる。全体表示(contain)で切らない */
 /* ---------- 操作系のコピー吹き出し・テキスト選択を無効化（全アプリ恒常ルール 2026-11-30） ----------
    タブ／ボタン／チップ等の操作系は長押しでも iOS の選択・コピー吹き出しを出さない。
    読み物テキスト（紹介文・履歴・メモ表示など）と入力・編集面は対象外。 */
@@ -634,13 +635,13 @@ figure.work .ph{ position:relative; }
 #lightbox .dorig{ color:var(--sub); font-size:12px; margin-top:1px; line-height:1.4; overflow-wrap:anywhere; }
 #lightbox .dmeta1{ color:var(--sub); font-size:12px; margin-top:4px; line-height:1.55; white-space:pre-line; overflow-wrap:break-word; } /* v3.9.68 本人「ジャンルのところ変な改行になってるから、いっそのことジャンルごと改行していい」 */
 .dtop{ display:flex; gap:8px; margin-top:9px; align-items:flex-start; max-width:100%; } /* v3.9.4 本人「ポスターとキャストとかの間の余白がきもい。Filmarksと同じ間隔に詰める」 */
-.dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右にキャスト灰色行（出演・脚本・監督を1欄） */
+.dpostercol{ flex:none; width:136px; } /* Filmarks詳細の配置そのまま（v3.9.1 本人「フォーマット丸々パクって」）: 左ポスター＋★、右に監督／脚本／原作／キャストの役割別灰色行（v3.9.158） */
 .dposter{ position:relative; width:136px; }
 #lightbox .dposter img{ width:136px; aspect-ratio:2/3; object-fit:contain; object-position:center; display:block; border:1px solid var(--line); border-radius:4px; background:var(--panel2); max-width:none; max-height:none; }
 .dposter .pfb2{ width:136px; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:4px; background:var(--panel2); }
 .drightcol{ flex:1; min-width:0; } /* v3.9.2 本人「見たとかみたいの位置違くね？」: Filmarksでは観た/観たいは右側・キャスト欄の下（もっと見るの近く）。左ポスターの下ではない */
 .dpeople{ min-width:0; }
-.dphead{ font-size:10.5px; color:var(--sub); font-weight:700; letter-spacing:.08em; margin:5px 0 2px; line-height:1.3; }
+.dphead{ font-size:11.5px; color:var(--sub); font-weight:700; letter-spacing:.08em; margin:8px 0 3px; line-height:1.3; } /* v3.9.158 本人「監督とか脚本とかの表示こう言うふうにしてほしい」「今見にくい」: 役割別セクション見出しを少し大きく、セクション間を空ける */
 .dphead:first-child{ margin-top:0; }
 .dprow{ display:block; width:100%; text-align:left; padding:4px 8px; margin-bottom:2px;
   background:rgba(128,128,128,.16); border:none; border-radius:6px; font:inherit;
@@ -2002,7 +2003,7 @@ function closeLightbox(force){
   closePosterZoom(); const lb=$('lightbox'); if(lb){ lb.classList.remove('open'); lb.classList.remove('trsheet'); } detailStopTrailer(); LB=null; audioSessionSet('ambient'); if(typeof currentView!=='undefined' && currentView==='trailer') trailerSyncCurrent();
 }
 /* ================= 詳細シート（Filmarks構造、v3.5.0） =================
-   題名（年）／公開日・時間・国・ジャンル／ポスター＋キャスト（出演・脚本・監督を1欄）／
+   題名（年）／公開日・時間・国・ジャンル／ポスター＋監督・脚本・原作・キャスト（役割別セクション、v3.9.158）／
    ★評価・予告編／自分の操作／観る（見放題・レンタル・購入）／あらすじ／
    タグ（keywords）／似ている作品。無い項目は出さない（捏造禁止）。
    トークン無し・カタログ作品は手持ち情報だけで成立する。 */
@@ -2041,9 +2042,12 @@ function detailPeopleHTML(ctx, d, showAll, castOnly){
   /* ルビ規則（本人2026-12-23「日本人はルビいらん。日本人の名前には
      フリガナ／ルビを付けない。外国人の名前だけ」）: 人物名にルビは
      付けない。日本人名は漢字のまま、外国人名はカタカナ表記のまま出す。
-     v3.9.139 本人「出演と脚本と監督はまとめていいよ」: 監督／脚本／
-     キャストの見出しを分けず「キャスト」1欄にまとめ、役割は名前の下に
-     出す。同じ人が複数役割なら1行に寄せて「監督・脚本・役名」と併記。 */
+     v3.9.158 本人「監督とか脚本とかの表示こう言うふうにしてほしい」
+     「今見にくい」（Filmarksスクショ）: v3.9.139の「キャスト」1欄統合を
+     やめ、Filmarks形の役割別セクション（監督／脚本／原作／キャスト）に
+     分ける。形はFilmarks、色はPopcorn。同じ人が監督と脚本を両方
+     やっていれば両方のセクションにそれぞれ出る。キャスト行だけ名前の
+     下に役名。人物ページ側の一覧統一（v3.9.143）は触らない。 */
   let rows='';
   const row=(name,sub,kind,id)=>{
     if(!name) return '';
@@ -2052,14 +2056,20 @@ function detailPeopleHTML(ctx, d, showAll, castOnly){
     return id ? '<button type="button" class="dprow" onclick="detailPerson(\''+kind+'\','+id+',this.getAttribute(\'data-name\'))" data-name="'+escA(name)+'">'+inner+'</button>'
               : '<div class="dprow">'+inner+'</div>';
   };
+  const section=(head,people)=>{
+    if(!people.length) return '';
+    return '<div class="dphead">'+head+'</div>'
+      +people.map(p=>row(p.name,p.sub||'','cast',p.id)).join('');
+  };
   if(d && d.credits){
     /* v3.9.63 本人「キャスト欄どうなってる？」: order 0（主演）を ||99 で
        末尾に飛ばしていた。0は有効な順位なので型で判定する */
     const crew=d.credits.crew||[], cast=(d.credits.cast||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99)));
-    const dirs=castOnly?[]:crew.filter(c=>c.job==='Director').slice(0,2);
-    const seenW={};
-    const writers=(castOnly?[]:crew.filter(c=>['Screenplay','Writer','Novel','Story'].indexOf(c.job)>=0))
-      .filter(c=>!seenW[c.id] && (seenW[c.id]=1)).slice(0,2);
+    const dedup=list=>{ const seen={};
+      return list.filter(c=>c && c.name && !seen[c.id||c.name] && (seen[c.id||c.name]=1)); };
+    const dirs=castOnly?[]:dedup(crew.filter(c=>c.job==='Director')).slice(0,2);
+    const writers=castOnly?[]:dedup(crew.filter(c=>['Screenplay','Writer'].indexOf(c.job)>=0)).slice(0,3);
+    const authors=castOnly?[]:dedup(crew.filter(c=>['Novel','Story'].indexOf(c.job)>=0)).slice(0,2);
     /* 本人2026-12-23「役名が英語。日本映画の役名は日本語で表示する。
        無ければ出さないか正直に」: 日本映画で役名がローマ字だけなら出さない */
     const isJaFilm=(d.original_language==='ja'||ctx.originLang==='ja');
@@ -2069,25 +2079,15 @@ function detailPeopleHTML(ctx, d, showAll, castOnly){
       if(isJaFilm && !/[\u3040-\u30ff\u3400-\u9fff]/.test(ch)) return '';
       return ch;
     };
-    const people=[], byKey={};
-    const addPerson=(person,role)=>{
-      if(!person || !person.name) return;
-      const key=person.id ? 'id:'+person.id : 'name:'+person.name;
-      let p=byKey[key];
-      if(!p){ p={ name:person.name, id:person.id||null, roles:[] }; byKey[key]=p; people.push(p); }
-      if(role && p.roles.indexOf(role)<0) p.roles.push(role);
-    };
-    dirs.forEach(c=>addPerson(c,'監督'));
-    writers.forEach(c=>addPerson(c,(c.job==='Novel'||c.job==='Story')?'原作':'脚本'));
     const n=showAll ? Math.min(cast.length,24) : Math.min(cast.length,5);
-    for(let i=0;i<n;i++) addPerson(cast[i],charName(cast[i]));
-    if(people.length){
-      rows+='<div class="dphead">キャスト</div>';
-      people.forEach(p=>{ rows+=row(p.name,p.roles.join('・'),'cast',p.id); });
-      if(cast.length>n) rows+='<button type="button" class="dmore" onclick="detailShowAllCast()">もっと見る</button>';
-    }
-  } else if(ctx.director){
-    rows+='<div class="dphead">キャスト</div>'+row(ctx.director,'監督',null,null);
+    const castRows=cast.slice(0,n).map(c=>({ name:c.name, id:c.id||null, sub:charName(c) }));
+    rows+=section('監督',dirs);
+    rows+=section('脚本',writers);
+    rows+=section('原作',authors);
+    rows+=section('キャスト',castRows);
+    if(cast.length>n) rows+='<button type="button" class="dmore" onclick="detailShowAllCast()">もっと見る</button>';
+  } else if(ctx.director && !castOnly){
+    rows+=section('監督',[{ name:ctx.director, id:null }]);
   }
   return rows;
 }
@@ -2516,6 +2516,16 @@ function isPersonDocWork(m, baseTitles){
   if(gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return true; /* ニュース／リアリティ／トーク */
   const chars=(m._characters||[]).join(' ');
   if(gids.indexOf(16)<0 && /\b(self|himself|herself|themselves|guest|host|narrator)\b/i.test(chars)) return true;
+  /* v3.9.158 本人「あとこう言うのはポスターないの？これなに？」
+     （トム・クルーズ一覧の Van Der Vorst Ziet Sterren）: 実API確認で
+     オランダのトーク番組（2009、1話だけゲスト出演）だが、TMDb側は
+     ジャンル無し・役名無しでトーク判定（10767）をすり抜け、ポスター
+     も無くプレートだけのカードになっていた。TVで1〜2話だけ、役名が
+     無い出演は、ドラマの役ではなく番組ゲスト出演として関連へ分ける
+     （役名のある1話ゲスト出演はドラマ欄に残す）。 */
+  if(m.media_type==='tv' && gids.indexOf(16)<0
+     && (m.episode_count||0)>=1 && (m.episode_count||0)<=2
+     && !chars.trim()) return true;
   return false;
 }
 
@@ -3575,6 +3585,7 @@ function slimCardHTML(o){
   const poster=confirmedPosterUrl(o.tmdbId, media, o.poster, 'w185');
   const origin=(o.movie&&o.movie.originLang)||o.originLang||'';
   return '<figure class="work" onclick="'+o.onclick+'" role="button" aria-label="'+escA(o.title||'')+'"'
+    +(o.posterCover?' data-cover="1"':'')
     +(o.tmdbId?' data-tmdb="'+o.tmdbId+'" data-media="'+media+'"'+(origin?' data-origin="'+escA(origin)+'"':'')+' data-fallback="'+escA(o.poster||'')+'"':'')+'>'
     + cardPosterHTML(poster, o.title, '', null, overlay)
     + '<figcaption>'+((o.showTitle && !o.movie)?cardTitleHTML(o.title):'')
@@ -6175,7 +6186,7 @@ function tmdbRowHTML(m, i){
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : null;
   const already=!!filmByTmdbId(m.id);
-  return slimCardHTML({ poster:poster, title:title, tmdbId:m.id,
+  return slimCardHTML({ poster:poster, posterCover:!m.poster_path && !!m.backdrop_path, title:title, tmdbId:m.id,
     onclick:'openTmdbDetail('+i+')',
     movie:{ tmdbId:m.id, title:title, titleOrig:m.original_title||'', mediaType:m._media||'movie',
       year:year?parseInt(year,10):null,
@@ -7712,7 +7723,11 @@ function closePersonDetail(){
   if(k){ searchKind='cast'; renderSearch(); restorePersonListScroll('cast'); }
 }
 function personWorkCardHTML(m, i){
-  const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
+  /* v3.9.158 本人「こう言うのはポスターないの？」: ポスターが無い作品は
+     背景画像（backdrop）で代替してプレートだけのカードを減らす。
+     確定ポスターが取れればそちらが優先（data-fallback 経由）。 */
+  const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path
+    : (m.backdrop_path ? 'https://image.tmdb.org/t/p/w300'+m.backdrop_path : null);
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : null;
   const registered=!!filmByTmdbId(m.id);
@@ -8423,6 +8438,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.158', d:'2026年12月26日', notes:[
+    '映画の詳細で、監督・脚本・キャストが「キャスト」1欄にまとまって見にくかったのを、Filmarksみたいに「監督」「脚本」「キャスト」の見出し別に分けた。原作がある映画は「原作」も出る。同じ人が監督と脚本を両方やっている場合は、両方に出る',
+    '人物ページでポスターが無く題名だけのプレートになっていたカードを直した。背景画像がある作品はそれで代替し、ジャンルも役名も無いテレビ番組への1話だけのゲスト出演（トーク番組など）は映画・ドラマの欄ではなく「関連」へ分けるようにした'] },
   { v:'3.9.157', d:'2026年12月26日', notes:[
     '検索トップで映画が何も表示されなくなっていたのを直した。タグ追加で映画とタグが同じ表示場所を共有するようになった時、表示の切り替えが映画側まで隠してしまっていた。ドラマとアニメの共有でも同じ形だったので、まとめて直した'] },
   { v:'3.9.156', d:'2026年12月26日', notes:[
@@ -11083,7 +11101,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.157';
+const APP_VERSION='3.9.158';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
