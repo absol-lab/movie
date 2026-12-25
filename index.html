@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.165">
+<meta name="app-version" content="3.9.166">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2603,6 +2603,17 @@ function isExtraWork(m, baseTitles){
    会見・キックオフ・前後番組／授賞式・開閉会式が対象。
    Scooby-Doo! WrestleMania Mystery のような本物の映画を
    落とさないよう、興行名単独では判定しない。 */
+/* v3.9.166 本人「ドゥームズデイのワールドプレミアみたいなこう言うのも
+   いらない」: プレミアイベント映像・チャリティコンサートは映画欄にも
+   関連にも入れず表示しない */
+function isHiddenEventWork(m){
+  if(!m) return false;
+  const titles=[m.title||m.name||'', m.original_title||m.original_name||''].join(' ');
+  if(/\b(world premiere|movie premiere|film premiere|red carpet premiere|premiere event|premiere night|red carpet)\b/i.test(titles)) return true;
+  if(/\b(charity concert|benefit concert|together for [a-z]+|concert for .* relief|live aid|one world: together at home)\b/i.test(titles)) return true;
+  if(/(ワールドプレミア|プレミア上映|レッドカーペット|チャリティコンサート|チャリティーコンサート)/.test(titles)) return true;
+  return false;
+}
 function isEventWork(m){
   if(!m) return false;
   const titles=[m.title||m.name||'', m.original_title||m.original_name||'']
@@ -2688,6 +2699,7 @@ function isEventWork(m){
    劇場公開確認（hideKeywordExtras）が付くまで出さない。 */
 function personWorkClass(m, baseTitles){
   if(!m) return 'hidden';
+  if(isHiddenEventWork(m)) return 'hidden'; /* v3.9.166 プレミア・チャリティは関連にも入れない */
   if(isEventWork(m)) return 'related';
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
   if(gids.some(g=>[10763,10764,10767,10770].indexOf(g)>=0)) return 'hidden'; /* ニュース／リアリティ／トーク／テレビ映画 */
@@ -7947,7 +7959,7 @@ function personCardHTML(kind, p){
 function isRelatedFilmForm(m){
   /* v3.9.161 関連に残るのは興行・授賞式などイベントだけ。
      劇場ドキュメンタリーは映画欄、メイキング・テレビ番組は非表示 */
-  return !!m && !m._docHidden && isEventWork(m);
+  return !!m && !m._docHidden && !(typeof isHiddenEventWork==='function' && isHiddenEventWork(m)) && isEventWork(m);
 }
 const LS_EXTRAKW='movie.extrakw.v2'; /* v2: 劇場公開判定も含める */
 
@@ -7992,6 +8004,48 @@ function verifySearchTv(){
   if(!ids.length) return;
   ids.forEach(id=>_searchTvVerifying[id]=1);
   verifyTvStreamingIds(ids).then(()=>{ if(typeof updateTmdbResults==='function') updateTmdbResults(); });
+}
+/* v3.9.166 本人「まだドラマ結構入ってる」: テレビシリーズ／シットコム／
+   ディズニーチャンネル系が映画として登録されている分を、実データで
+   判別して外す。判定材料は公開形態（type6=テレビ放映のみで劇場・
+   配信・円盤が無い）、キーワード（sitcom等）、上映時間（1話分の短さ）。
+   票の少ない候補は判定が付くまで出さない（後から消えるちらつき防止）。
+   アニメとドキュメンタリー（別判定）は対象外。判定は端末キャッシュ */
+async function verifyPersonMovieTv(kind, personId, works){
+  const cands=works.filter(m=>m._media==='movie' && !m._docRelated && !m._docHidden
+    && (m.genre_ids||[]).indexOf(16)<0 && (m.genre_ids||[]).indexOf(99)<0
+    && (m.vote_count||0)<2000);
+  if(!cands.length) return;
+  let cache={};
+  try{ cache=JSON.parse(storeGet('movie.movietv.v1')||'{}')||{}; }catch(e){}
+  let changed=false;
+  for(let i=0;i<cands.length;i+=6){
+    await Promise.all(cands.slice(i,i+6).map(async m=>{
+      let verdict=cache[m.id];
+      if(verdict==null){
+        try{
+          const [det,rd,kw]=await Promise.all([
+            tmdbFetch('/movie/'+m.id+'?language=ja-JP').catch(()=>null),
+            tmdbFetch('/movie/'+m.id+'/release_dates').catch(()=>null),
+            tmdbFetch('/movie/'+m.id+'/keywords').catch(()=>null)]);
+          const types={};
+          ((rd&&rd.results)||[]).forEach(r=>(r.release_dates||[]).forEach(x=>{ types[x.type]=1; }));
+          const kws=((kw&&kw.keywords)||[]).map(k=>String(k.name||'').toLowerCase());
+          const runtime=(det&&det.runtime)||0;
+          const tvKw=kws.some(k=>/^(sitcom|tv series|television series|disney channel|nickelodeon|tv movie|television film|soap opera|telenovela)$/.test(k));
+          const tvOnly=types[6] && !types[2] && !types[3] && !types[4] && !types[5];
+          const episodeLike=runtime>=12 && runtime<=38 && types[6] && (m.vote_count||0)<300;
+          verdict=(tvKw || tvOnly || episodeLike) ? 1 : 0;
+        }catch(e){ verdict=0; }
+        cache[m.id]=verdict;
+        try{ storeSet('movie.movietv.v1', JSON.stringify(cache)); }catch(e){}
+      }
+      if(verdict===1){ m._docHidden=true; changed=true; }
+      if(m._docPending && !(m.genre_ids||[]).includes(99)){ m._docPending=false; changed=true; }
+    }));
+  }
+  if(changed && personDetail && personDetail.id===personId && personDetail.kind===kind)
+    renderPersonBody(kind);
 }
 async function hideKeywordExtras(kind, personId, works){
   const cands=works.filter(m=>m._media==='movie' && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200 && !isEventWork(m));
@@ -8096,7 +8150,9 @@ async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
       /* 票の少ないドキュメンタリー映画は劇場公開確認が付くまで出さない */
       m._tvPending=(cls==='main' && m._media==='tv'); /* v3.9.162 テレビ由来は配信ドラマ確認が付くまで出さない */
       m._docPending=(cls==='main' && m._media==='movie'
-        && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200 && !isEventWork(m));
+        && (((m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200)
+            || ((m.genre_ids||[]).indexOf(16)<0 && (m.genre_ids||[]).indexOf(99)<0 && (m.vote_count||0)<300))
+        && !isEventWork(m)); /* v3.9.166 映画登録のテレビ番組も判定まで出さない */
     });
     const works=raw.filter(m=>m && m.id && !seen[m._media+':'+m.id] && (seen[m._media+':'+m.id]=1))
       .sort((a,b)=>{
@@ -8110,6 +8166,7 @@ async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
       personDetail.works=works; personDetail.loading=false;
       hideKeywordExtras(kind, id, works); /* v3.9.105 題名で分からない特典はキーワードで外す */
       verifyPersonTvStreaming(kind, id, works); /* v3.9.162 テレビ由来を外し配信ドラマだけ残す */
+      verifyPersonMovieTv(kind, id, works); /* v3.9.166 映画登録のテレビシリーズを外す */
     }
   }catch(e){
     if(personDetail && personDetail.id===id){ personDetail.works=[]; personDetail.loading=false; }
@@ -8910,6 +8967,10 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.166', d:'2026年12月26日', notes:[
+    'タグをもっと増やした。郷愁・悪夢・狂気・依存・法廷・冤罪・脱獄・殺し屋・ヤクザ・サムライ・忍者・宝探し・田舎町・夏・クリスマス・ボクシング・格闘技・映画製作・映画館・料理・猫・子供時代・老い・友情・師弟・いじめ・移民・恐竜・サメ・人狼・宇宙旅行・転生・魔法・幻覚・二重人格・監視・SNS・ゲーム・無声映画・ミュージカル・伝記・日記・手紙・アンドロイド・改変歴史・ウイルス・隔離・神・天使・地獄・運命・賭博・迷路・鏡・ドッペルゲンガー・入れ替わりなど、探す時に使える日本語タグを大幅に拡充した。タグ一覧にも全部出る。どんでん返しの厳選はそのまま',
+    '映画欄にまだ入っていたテレビドラマ・シットコムをさらに外した。映画として登録されているテレビ番組を、公開形態（テレビ放映のみ）・キーワード・上映時間の実データで判別する',
+    'ワールドプレミア等のプレミアイベント映像とチャリティコンサートは、映画欄にも関連にも入れず表示しないようにした'] },
   { v:'3.9.165', d:'2026年12月26日', notes:[
     'ポスターの「いいやつ／商業用」切り替えボタンを無くして、状態で自動で決まる形にした。まだ何もしていない作品と観たい作品は、題名が大きくて何の映画か一発で分かる商業用ポスター。観たリストに入った作品は、文字なしアート優先のいいやつポスターになる。観たに登録した瞬間・外した瞬間に、点滅せずその場で切り替わる。自分で選んだポスターは今まで通り優先される'] },
   { v:'3.9.164', d:'2026年12月26日', notes:[
@@ -9779,6 +9840,57 @@ const TAG_DEFS=[
  ['父と息子',['father son relationship']],['兄弟',['brothers']],
  ['恋愛',['romance']],['不倫',['infidelity','adultery']],
  ['結婚',['marriage']],['離婚',['divorce']],
+ ['郷愁',['nostalgia']],['悪夢',['nightmare']],['狂気',['madness']],
+ ['依存',['addiction']],['アルコール依存',['alcoholism']],['薬物',['drug addiction']],
+ ['暴力',['violence']],['逃走',['escape']],['暗殺',['assassination']],
+ ['スパイ',['spy']],['潜入',['undercover']],['法廷',['courtroom']],
+ ['冤罪',['wrongful conviction']],['死刑',['death penalty']],['脱獄',['prison escape']],
+ ['詐欺師',['con artist']],['盗み',['theft']],['殺人',['murder']],
+ ['殺し屋',['hitman']],['ヤクザ',['yakuza']],['ギャング',['gangster']],
+ ['カウボーイ',['cowboy']],['サムライ',['samurai']],['忍者',['ninja']],
+ ['海賊',['pirate']],['宝探し',['treasure hunt']],
+ ['ジャングル',['jungle']],['砂漠',['desert']],['山',['mountain']],
+ ['海',['ocean']],['島',['island']],['田舎町',['small town']],
+ ['夏',['summer']],['冬',['winter']],['クリスマス',['christmas']],
+ ['ハロウィン',['halloween']],['誕生日',['birthday']],['卒業',['graduation']],
+ ['ボクシング',['boxing']],['野球',['baseball']],['レスリング',['wrestling']],
+ ['格闘技',['martial arts']],['ダンス',['dancing']],['ジャズ',['jazz']],
+ ['映画製作',['filmmaking']],['映画館',['movie theater']],
+ ['写真',['photography']],['絵画',['painting']],['作家',['writer']],
+ ['料理',['cooking']],['猫',['cat']],['犬',['dog']],['馬',['horse']],
+ ['子供時代',['childhood']],['老い',['old age']],['死',['death']],
+ ['がん',['cancer']],['障害',['disability']],['妊娠',['pregnancy']],
+ ['養子',['adoption']],['双子',['twins']],['姉妹',['sisters']],
+ ['母と息子',['mother son relationship']],['父と娘',['father daughter relationship']],
+ ['友情',['friendship']],['師弟',['mentor']],['ライバル',['rivalry']],
+ ['いじめ',['bullying']],['人種差別',['racism']],['移民',['immigration']],
+ ['難民',['refugee']],['奴隷',['slavery']],['ナチス',['nazi']],
+ ['核',['nuclear']],['恐竜',['dinosaur']],['サメ',['shark']],
+ ['人狼',['werewolf']],['宇宙旅行',['space travel']],['月',['moon']],
+ ['不老不死',['immortality']],['転生',['reincarnation']],
+ ['テレパシー',['telepathy']],['ヒーロー',['superhero']],
+ ['魔法',['magic']],['不眠',['insomnia']],['幻覚',['hallucination']],
+ ['二重人格',['split personality']],['記憶',['memory']],
+ ['嘘',['deception']],['なりすまし',['impersonation']],['変装',['disguise']],
+ ['監視',['surveillance']],['SNS',['social media']],
+ ['ゲーム',['video game']],['無声映画',['silent film']],
+ ['ミュージカル',['musical']],['バレエ',['ballet']],
+ ['教師',['teacher']],['警察',['police']],['弁護士',['lawyer']],
+ ['兵士',['soldier']],['宇宙飛行士',['astronaut']],
+ ['オリンピック',['olympics']],['大会',['competition']],
+ ['旅',['journey']],['探求',['quest']],['救出',['rescue']],
+ ['人質',['hostage']],['侵略',['invasion']],['反乱',['rebellion']],
+ ['ジャッロ',['giallo']],['スラッシャー',['slasher']],
+ ['伝記',['biography']],['日記',['diary']],['手紙',['letter']],
+ ['ラジオ',['radio']],['テレビ',['television']],['記者',['journalist']],
+ ['アンドロイド',['android']],['サイボーグ',['cyborg']],
+ ['改変歴史',['alternate history']],['ユートピア',['utopia']],
+ ['ウイルス',['virus']],['隔離',['quarantine']],['孤立',['isolation']],
+ ['実存',['existentialism']],['神',['god']],['天使',['angel']],
+ ['地獄',['hell']],['運命',['fate','destiny']],
+ ['賭博',['gambling']],['カジノ',['casino']],['チェス',['chess']],
+ ['パズル',['puzzle']],['迷路',['maze']],['鏡',['mirror']],
+ ['ドッペルゲンガー',['doppelganger']],['入れ替わり',['body swap']],
 ];
 const TAG_BY_KW={};
 TAG_DEFS.forEach(d=>d[1].forEach(k=>{ if(!TAG_BY_KW[k]) TAG_BY_KW[k]=d[0]; }));
@@ -9900,7 +10012,7 @@ function renderTagBody(){
   } else {
     h+='<div class="chiprow">'
       +'<button type="button" class="tagchip" onclick="selectTagByLabel(\'どんでん返し\')">どんでん返し</button>'
-      +TAG_DEFS.slice(0,30).map(d=>
+      +TAG_DEFS.map(d=>
         '<button type="button" class="tagchip" onclick="selectTagByLabel(\''+escA(d[0])+'\')">'+esc(d[0])+'</button>').join('')
       +'</div>';
   }
@@ -11605,7 +11717,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.165';
+const APP_VERSION='3.9.166';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
