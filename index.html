@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.158">
+<meta name="app-version" content="3.9.159">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -216,7 +216,7 @@ figure.work select.selin{ max-width:100%; }
 .grid.micro figure.work .yrs{ font-size:8.5px; -webkit-line-clamp:1; }
 .grid.mini figure.work .btn, .grid.micro figure.work .btn{ min-height:40px; padding:6px 8px; font-size:11px; width:100%; }
 .grid.mini figure.work .provline, .grid.micro figure.work .provline{ font-size:10px; line-height:1.45; }
-.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:4px; justify-content:flex-start; } /* v3.6.8 サイズ切替は左寄せ（全タブ共通） */
+.moderow{ display:flex; gap:8px; align-items:stretch; margin-top:4px; justify-content:flex-start; flex-wrap:wrap; } /* v3.9.159 本人「アニメきれてる」: 列が画面幅を超えたら折り返して全部収める */ /* v3.6.8 サイズ切替は左寄せ（全タブ共通） */
 .modebar{ display:flex; margin-top:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
 .modebar button{ flex:1; background:none; border:none; border-left:1px solid var(--line); padding:9px 0; font-size:12.5px; letter-spacing:.06em; color:var(--sub); font-family:inherit; min-height:48px; cursor:pointer; }
 .modebar button svg{ width:19px; height:19px; display:block; margin:0 auto; }
@@ -224,8 +224,10 @@ figure.work select.selin{ max-width:100%; }
 .modebar button.on{ color:var(--tx); font-weight:600; box-shadow:inset 0 -3px 0 var(--acc); }
 .moderow .modebar{ flex:none; flex-shrink:0; }
 .moderow .modebar button{ flex:0 0 40px; width:40px; }
-.moderow .modebar.mediabar{ margin-left:auto; } /* v3.9.108 本人「映画ドラマアニメの切り替えボタンはサイズボックスの列の一番右に三つつけよう」「右下のやつから取り出して」: 記録画面のサイズ列の右端に映画・ドラマ・アニメ */
-.moderow .modebar.mediabar button{ flex:0 0 auto; width:auto; padding:5px 9px; font-size:12px; letter-spacing:0; white-space:nowrap; }
+.moderow .modebar.mediabar{ margin-left:auto; flex:1 1 auto; min-width:0; } /* v3.9.108 本人「映画ドラマアニメの切り替えボタンはサイズボックスの列の一番右に三つつけよう」「右下のやつから取り出して」: 記録画面のサイズ列の右端に映画・ドラマ・アニメ */
+.moderow .modebar.mediabar button{ flex:1 1 auto; width:auto; min-width:0; padding:5px 4px; font-size:12px; letter-spacing:0; white-space:nowrap; }
+.moderow .modebar.posterbar{ margin-left:auto; } /* v3.9.159 本人「切り替えボタンを付けて」: いいやつ／商業用ポスター切替はサイズ切替の列の右端 */
+.moderow .modebar.posterbar button{ flex:0 0 auto; width:auto; padding:5px 10px; font-size:12px; letter-spacing:0; white-space:nowrap; }
 /* ---------- recommendation card bits ---------- */
 .scorebox{ flex:none; width:58px; text-align:center; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:7px 0 5px; }
 .scorebox .num{ font-size:24px; font-weight:800; color:var(--acc); line-height:1; }
@@ -734,6 +736,10 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .searchkinds::-webkit-scrollbar{ display:none; }
 .searchkinds .modebar{ flex:none; } .searchkinds .modebar button{ padding:5px 9px; white-space:nowrap; letter-spacing:0; }
 .searchkinds .tagchip{ flex:none; white-space:nowrap; min-height:30px; padding:3px 10px; font-size:12px; line-height:1.3; letter-spacing:.06em; justify-content:center; }
+/* v3.9.159 本人「アニメきれてる」: 人物ページの並び替え列は2段。1段目=並び替え＋時計、2段目=映画/ドラマ/アニメ/ドキュメンタリーを画面幅いっぱいの等分セグメントにして切れなくする */
+.searchkinds.personsort{ flex-wrap:wrap; overflow:visible; }
+.searchkinds.personsort .modebar.mediabar{ flex:1 1 100%; display:flex; }
+.searchkinds.personsort .modebar.mediabar button{ flex:1 1 0; min-width:0; padding:5px 2px; font-size:12px; }
 /* v3.9.37 本人「検索にジャンル・年・国などの絞り込みがない」: 種類ボタンと同寸法の絞り込み行 */
 .searchfilters{ display:flex; gap:5px; margin:5px 0 2px; overflow-x:auto; scrollbar-width:none; }
 .searchfilters::-webkit-scrollbar{ display:none; }
@@ -2421,6 +2427,9 @@ async function fillSoundtrack(ctx){
 function isExtraWork(m, baseTitles){
   if(!m) return false;
   if(isEventWork(m)) return true; /* v3.9.156 興行・会見・授賞式は映画ではない */
+  /* v3.9.159 本人「トーク番組は映画じゃないよ」: トーク(10767)／ニュース(10763)／リアリティ(10764)は話数・役名・役割（監督/脚本側でも）によらず映画・ドラマ欄に入れない。検索・壁・似ている作品にも出さず、人物ページでは関連側へ */
+  const _gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
+  if(_gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return true;
   const title=String(m.title||m.name||'')+' '+String(m.original_title||m.original_name||'');
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
   const isDoc=gids.indexOf(99)>=0;
@@ -3340,6 +3349,12 @@ function modeBarHTML(withList,withMedia,mediaCtx){
      右下は順番変えるやつだけになるはず」: 記録画面だけ、サイズ列の
      右端に映画・ドラマ・アニメの3ボタン。選んだものをもう一度押すと
      すべてに戻る */
+  /* v3.9.159 本人「切り替えボタンを付けて」: いいやつ／商業用ポスター
+     切替はサイズ切替の列（カードが出る面全部の共通部品）に置く。
+     選択は保存され、一覧・壁・検索・人物・記録・詳細に効く */
+  h+='<div class="modebar posterbar" role="group" aria-label="ポスターの種類">'
+    +[['art','いいやつ'],['commercial','商業用']].map(p=>'<button type="button" data-postermode="'+p[0]+'" class="'+(posterMode()===p[0]?'on':'')+'" aria-label="ポスター：'+p[1]+'" onclick="setPosterMode(\''+p[0]+'\')">'+p[1]+'</button>').join('')
+    +'</div>';
   if(withMedia){
     const cur = mediaCtx==='person' ? personMedia : UI.recMedia;
     const fn = mediaCtx==='person' ? 'togglePersonMedia' : 'toggleRecMedia';
@@ -3350,6 +3365,37 @@ function modeBarHTML(withList,withMedia,mediaCtx){
   return h+'</div>';
 }
 function toggleRecMedia(k){ setRecMedia(UI.recMedia===k?'all':k); }
+/* v3.9.159 ポスター切替: 保存して今の画面を描き直す。壁はポスターを
+   差し替える。詳細が開いていれば詳細ポスターも連動する */
+function setPosterMode(m){
+  if(['art','commercial'].indexOf(m)<0 || posterMode()===m) return;
+  UI.posterMode=m; saveUI();
+  document.querySelectorAll('[data-postermode]').forEach(b=>b.classList.toggle('on', b.getAttribute('data-postermode')===m));
+  Object.keys(renderedRev).forEach(k=>delete renderedRev[k]);
+  if(typeof renderView==='function' && typeof currentView!=='undefined') renderView(currentView);
+  /* 壁: 確定済みを解いて今のモードで確定し直す */
+  try{
+    if(typeof SPH!=='undefined' && SPH.items && SPH.items.length){
+      SPH.items.forEach(it=>{ it._posterConfirmed=false; it._img=null; it._imgState=null; });
+      sphereConfirmPosters(SPH.items); sphereDrawSoon();
+    }
+  }catch(e){}
+  if(typeof LB!=='undefined' && LB) refreshDetailPoster();
+}
+function refreshDetailPoster(){
+  const ctx=(typeof LB!=='undefined')?LB:null;
+  if(!ctx || !ctx.tmdbId || ctx.adult) return;
+  fetchBestPoster(ctx.tmdbId, ctx.mediaType||'movie', ctx.originLang||null).then(path=>{
+    if(LB!==ctx || !path) return;
+    const box=document.querySelector('.dposter'); if(!box) return;
+    const src='https://image.tmdb.org/t/p/w342'+path;
+    const img=box.querySelector('img');
+    if(img){ if(img.getAttribute('src')!==src) img.src=src; return; }
+    const ni=document.createElement('img'); ni.alt=''; ni.onerror=()=>ni.remove(); ni.src=src;
+    box.insertBefore(ni, box.firstChild);
+    const plate=box.querySelector('.pfb2'); if(plate) plate.remove();
+  });
+}
 function setCardMode(m){
   if(MODES.indexOf(m)<0) return;
   UI.cardMode=m;
@@ -7198,10 +7244,14 @@ function posterCacheLoad(){
   catch(e){ posterCache={}; }
   return posterCache;
 }
+function posterMode(){ return (typeof UI!=='undefined' && UI.posterMode==='commercial') ? 'commercial' : 'art'; }
 function bestPosterPath(tmdbId, mediaType){
   if(!tmdbId) return null;
   const e=posterCacheLoad()[(mediaType||'movie')+':'+tmdbId];
-  return e ? e.path : null;
+  if(!e) return null;
+  if(e.manual) return e.path; /* v3.9.159 手動で選んだバリアントは切替より優先 */
+  /* v3.9.159 商業用が無い/未取得の作品はいいやつで代替（プレートにしない） */
+  return posterMode()==='commercial' ? (e.comPath||e.path) : e.path;
 }
 function bestPosterUrl(tmdbId, mediaType, size){
   const path=bestPosterPath(tmdbId, mediaType);
@@ -7217,7 +7267,7 @@ function bestPosterUrl(tmdbId, mediaType, size){
 const posterShown={}; /* v3.9.105 一度出したポスターは覚えて、描き直しでプレートに戻さない（ちらつき防止） */
 function confirmedPosterUrl(tmdbId, mediaType, fallback, size){
   if(!tmdbId) return fallback||null;
-  const shown=posterShown[(mediaType||'movie')+':'+tmdbId];
+  const shown=posterShown[(mediaType||'movie')+':'+tmdbId+':'+posterMode()];
   if(shown) return shown.replace('/t/p/w185/','/t/p/'+(size||'w342')+'/');
   const best=bestPosterUrl(tmdbId, mediaType, size);
   if(best) return best;
@@ -7267,10 +7317,33 @@ function pickBestPoster(posters, originLang){
   const sorted=sortPosters(posters, originLang);
   return sorted.length ? sorted[0].file_path : null;
 }
+/* v3.9.159 本人「やっぱ商業用ポスターも大事だな。なんの映画か1発で
+   わかるから」「切り替えボタンを付けて」: 商業用＝題名が大きく入った
+   本ポスター。題名入り（言語あり）を必須とし、文字なしアートは最後。
+   階層: 原語版（日本映画は日本語題名入り）> 日本語版 > 英語版 > その他言語
+   > 文字なし。階層内は票数（本ポスターほど多く付く）優先。 */
+function pickCommercialPoster(posters, originLang){
+  const origin=(originLang||'').toLowerCase()||null;
+  const tier=p=>{
+    const l=p.iso_639_1||null;
+    if(l===null) return 4;
+    if(origin && l===origin) return 0;
+    if(!origin && l==='ja') return 0;
+    if(l==='ja') return 1;
+    if(l==='en') return 2;
+    return 3;
+  };
+  const score=p=>Math.log10((p.vote_count||0)+1)*2 + (p.vote_average||0)*0.3
+    + ((p.width&&p.height&&Math.abs(p.width/p.height-2/3)<0.04)?0.15:0);
+  const sorted=(posters||[]).filter(p=>p && p.file_path).slice()
+    .sort((a,b)=>(tier(a)-tier(b)) || (score(b)-score(a)));
+  return sorted.length ? sorted[0].file_path : null;
+}
 function fetchBestPoster(tmdbId, mediaType, originLang, prio){
   const key=(mediaType||'movie')+':'+tmdbId;
   const cached=posterCacheLoad()[key];
-  if(cached && (cached.manual || (Date.now()-cached.at)<30*24*3600*1000)) return Promise.resolve(cached.path); /* v3.9.72 手動選択は自動再取得で上書きしない */
+  if(cached && cached.manual) return Promise.resolve(cached.path);
+  if(cached && (Date.now()-cached.at)<30*24*3600*1000 && (posterMode()==='art' || cached.comPath)) return Promise.resolve(bestPosterPath(tmdbId, mediaType)); /* v3.9.159 商業用未取得の旧キャッシュは取り直して両方確定する */ /* v3.9.72 手動選択は自動再取得で上書きしない */
   if(posterInflight[key]) return posterInflight[key];
   if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
   const pr=new Promise(resolve=>{
@@ -7314,15 +7387,19 @@ function pumpPosterQueue(){
           .catch(()=>null);
     Promise.all([originP,firstP]).then(([origin,posters])=>{
       if(posters && (!origin || firstLangs.indexOf(origin)>=0))
-        return pickBestPoster(posters, origin);
+        return { art:pickBestPoster(posters, origin), com:pickCommercialPoster(posters, origin) };
       const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
-      return tmdbFetch(imgPath(langs)).then(j=>pickBestPoster(j && j.posters, origin));
-    }).then(path=>{
-        if(path){
-          posterCacheLoad()[job.key]={ path:path, at:Date.now() };
-          schedulePosterCacheSave();
+      return tmdbFetch(imgPath(langs)).then(j=>({ art:pickBestPoster(j && j.posters, origin), com:pickCommercialPoster(j && j.posters, origin) }));
+    }).then(r=>{
+        const path=r && (posterMode()==='commercial' ? (r.com||r.art) : r.art);
+        if(r && (r.art||r.com)){
+          const prev=posterCacheLoad()[job.key];
+          if(!(prev && prev.manual)){
+            posterCacheLoad()[job.key]={ path:r.art||r.com, comPath:r.com||r.art, at:Date.now() };
+            schedulePosterCacheSave();
+          }
         }
-        job.resolve(path);
+        job.resolve(path||null);
       })
       .catch(()=>job.resolve(null))
       .then(()=>{ posterActive--; pumpPosterQueue(); });
@@ -7357,13 +7434,14 @@ function scanPosterEl(el){
       const src=path ? 'https://image.tmdb.org/t/p/w185'+path
                      : (el.getAttribute('data-fallback')||el.getAttribute('data-poster')||'');
       if(!src) return;
-      posterShown[media+':'+id]=src; /* v3.9.105 描き直しでも同じ1枚を最初から出す */
+      posterShown[media+':'+id+':'+posterMode()]=src; /* v3.9.105 描き直しでも同じ1枚を最初から出す */
       const img=document.createElement('img');
       img.alt=''; img.decoding='async'; /* 画面近くまで来た分はlazyで遅らせない */ img.onerror=()=>img.remove(); img.src=src;
       box.appendChild(img);
     };
+    const cachedE=posterCacheLoad()[media+':'+id];
     const cached=bestPosterPath(id, media);
-    if(cached){ apply(cached); return; }
+    if(cached && (cachedE.manual || posterMode()==='art' || cachedE.comPath)){ apply(cached); return; }
     fetchBestPoster(id, media, el.getAttribute('data-origin')||null).then(apply);
 }
 function scanProviders(){
@@ -7808,12 +7886,19 @@ function personDetailHTML(kind){
     /* v3.9.42 本人「こういう表示ね」: 順番切替は記録の並び替えと同じ
        ホイールピッカー。ボタンには今の並び順を出す */
     const curSort=(PERSON_WORKS_SORTS.find(x=>x[0]===personWorksSort)||PERSON_WORKS_SORTS[0])[1];
-    h+='<div class="searchkinds"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
+    /* v3.9.159 本人「こんなところにあっても気づかないからこうする
+       くらいならタブ作っちゃって」: 関連は下のまとめ欄を廃止しタブ化。
+       件数はタブに出す */
+    const allSorted=personWorksSorted();
+    const docWorks=allSorted.filter(x=>x.m._docRelated);
+    const mediaCount=k=>k==='related' ? docWorks.length
+      : allSorted.filter(x=>!x.m._docRelated && x.m._media===k).length;
+    h+='<div class="searchkinds personsort"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
       /* v3.9.45 Arcanumの時計ボタン移植（グリフ・▲▼・aria-label同一） */
       +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button>'
       /* v3.9.113 本人「並び替えってとこの列の一番右に」: 映画・ドラマ・アニメは並び替え列の右端 */
-      +'<span style="flex:1"></span><span class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ">'
-      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ'],['doc','ドキュメンタリー']].map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+'</button>').join('')
+      +'<span class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ・関連">'
+      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ'],['related','関連']].map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+' '+mediaCount(p[0])+'本" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+' <span style="opacity:.65;font-size:.85em">'+mediaCount(p[0])+'</span></button>').join('')
       +'</span></div>';
     if(personSortOpen){
       const sel=personWheelSel||personWorksSort;
@@ -7827,17 +7912,15 @@ function personDetailHTML(kind){
        v3.9.143 ドキュメンタリー・メイキング・トーク・本人出演は
        本編欄に混ぜず関連へ。アニメの隣のドキュメンタリータブで
        その分だけ、通常表示では一番下の関連欄で見られる */
-    const allSorted=personWorksSorted();
-    const docWorks=allSorted.filter(x=>x.m._docRelated);
-    if(personMedia!=='doc'){
+    if(personMedia!=='related'){
       /* v3.9.143 本人「出演作と原作とか監督とか脚本とか全部統一して
          って言ったのにまだ別れてる」: 役割で欄を分けず1つの一覧に
          統一する（同じ作品が複数欄に重複して出る形も無くなる） */
       const sorted=allSorted.filter(x=>!x.m._docRelated && (personMedia==='all' || x.m._media===personMedia));
       if(sorted.length) h+=gridHTML(sorted.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
-    if(docWorks.length && (personMedia==='all' || personMedia==='doc')){
-      h+='<div class="secttl">関連（ドキュメンタリー・メイキング・興行） <span style="color:var(--sub);font-size:.78em">— '+docWorks.length+'本</span></div>';
+    /* v3.9.159 関連はタブを押した時だけ。本編の下に長々と並べない */
+    if(personMedia==='related' && docWorks.length){
       h+=gridHTML(docWorks.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
   }
@@ -8275,9 +8358,9 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1', mode:'' };
+const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1', mode:'', posterMode:'art' }; /* v3.9.159 posterMode: art=いいやつ / commercial=商業用 */
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; if(['art','commercial'].indexOf(UI.posterMode)<0) UI.posterMode='art'; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -8438,6 +8521,11 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.159', d:'2026年12月26日', notes:[
+    '人物ページの並び替え列で「アニメ」が画面右端で切れていたのを直した。並び替えと時計が1段目、映画／ドラマ／アニメ／関連が2段目に画面幅いっぱいで並ぶ。記録画面のサイズ列も狭い画面で切れないようにした',
+    '人物ページの下の方にあった「関連」のまとめ欄は気づかないので廃止し、映画／ドラマ／アニメ／関連のタブにした。件数もタブに出る。関連タブを押すとドキュメンタリー・メイキング・興行・トーク番組だけが表示される',
+    'ポスターに「いいやつ／商業用」の切り替えボタンを付けた。サイズ切替の列の右端にある。商業用は題名が大きく入って何の映画か一発で分かる本ポスター。一覧・壁・検索・人物ページ・記録・詳細に効いて、選択は次回も残る。自分で選んだポスターは今まで通り優先される',
+    'トーク番組は映画じゃないので、話数や役名に関わらず映画・ドラマの欄には入れず関連へ分けるようにした。ニュース・リアリティも同じで、検索・壁・似ている作品にも出ない'] },
   { v:'3.9.158', d:'2026年12月26日', notes:[
     '映画の詳細で、監督・脚本・キャストが「キャスト」1欄にまとまって見にくかったのを、Filmarksみたいに「監督」「脚本」「キャスト」の見出し別に分けた。原作がある映画は「原作」も出る。同じ人が監督と脚本を両方やっている場合は、両方に出る',
     '人物ページでポスターが無く題名だけのプレートになっていたカードを直した。背景画像がある作品はそれで代替し、ジャンルも役名も無いテレビ番組への1話だけのゲスト出演（トーク番組など）は映画・ドラマの欄ではなく「関連」へ分けるようにした'] },
@@ -11101,7 +11189,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.158';
+const APP_VERSION='3.9.159';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
