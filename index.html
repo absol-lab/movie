@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.150">
+<meta name="app-version" content="3.9.151">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1454,6 +1454,12 @@ const CATALOG = [
 {"key":"tuesday","tmdbId":831395,"title":"終わりの鳥","titleOrig":"Tuesday","year":2023,"director":"ダイナ・O・プシッチ","runtime":110,"genres":["ドラマ","ファンタジー"],"a24":true,"poster":"https://image.tmdb.org/t/p/w342/zrd6blans3SqghHSxPAl7tqnaOf.jpg","hook":"死が鳥の姿でやってくる。奇妙な設定を、母と娘の別れの物語として正面から撮る。","axes":{"shock":3,"unease":3,"beauty":3.5,"aftertaste":4.5,"gore":1.5,"quiet":3.5,"difficulty":3}},
 {"key":"love-lies-bleeding","tmdbId":948549,"title":"愛はステロイド","titleOrig":"Love Lies Bleeding","year":2024,"director":"ローズ・グラス","runtime":104,"genres":["スリラー","ロマンス"],"a24":true,"poster":"https://image.tmdb.org/t/p/w342/1bxOOchvNo5SDFTwZ2JljpdOGu9.jpg","hook":"筋肉と犯罪と恋。身体そのものが暴力的になっていくネオンのスリラー。","axes":{"shock":4,"unease":3.5,"beauty":3.5,"aftertaste":3.5,"gore":4,"quiet":1.5,"difficulty":2}},
 {"key":"men","tmdbId":780609,"title":"MEN 同じ顔の男たち","titleOrig":"Men","year":2022,"director":"アレックス・ガーランド","runtime":100,"genres":["ホラー"],"a24":true,"poster":"https://image.tmdb.org/t/p/w342/ilqxptpFOU85qWiSTkB491fZybr.jpg","hook":"村の男たちが全員同じ顔。ラスト20分、男が男を産む連鎖で見ていたものが崩れる。","axes":{"shock":5,"unease":4.5,"beauty":4,"aftertaste":4,"gore":4.5,"quiet":3,"difficulty":4}}
+,
+{"key":"haxan","tmdbId":57283,"title":"Häxan","titleOrig":"Häxan","year":1922,"director":"ベンヤミン・クリステンセン","runtime":105,"genres":["ホラー","ドキュメンタリー"],"poster":"https://image.tmdb.org/t/p/w342/As8MXPHo1zJHyiQV4iWr9uk7tDg.jpg","hook":"魔女狩りの歴史を、講義と悪夢の再現で見せる。青い悪魔が椅子の背に手を置く画だけで、100年前の映画とは思えない圧がある。","axes":{"shock":4,"unease":5,"beauty":5,"aftertaste":5,"gore":2,"quiet":4,"difficulty":4}},
+{"key":"caligari","tmdbId":234,"title":"カリガリ博士","titleOrig":"Das Cabinet des Dr. Caligari","year":1920,"director":"ロベルト・ヴィーネ","runtime":76,"genres":["ホラー","スリラー"],"poster":"https://image.tmdb.org/t/p/w342/bktNGUv8x54gMlgiTp6qUOHzVh5.jpg","hook":"歪んだ街並みそのものが狂気の形。セットの角度が全部おかしくて、まっすぐな場所が一つもない。","axes":{"shock":3,"unease":5,"beauty":5,"aftertaste":4,"gore":1,"quiet":4,"difficulty":4}},
+{"key":"nosferatu-1922","tmdbId":653,"title":"吸血鬼ノスフェラトゥ","titleOrig":"Nosferatu, eine Symphonie des Grauens","year":1922,"director":"F・W・ムルナウ","runtime":94,"genres":["ホラー","ファンタジー"],"poster":"https://image.tmdb.org/t/p/w342/7JFeYPscFrvk5l3H31ou0v3lCLZ.jpg","hook":"影だけが先に部屋へ入ってくる。怪物そのものより、壁に伸びる爪の影の方が怖い。","axes":{"shock":3,"unease":5,"beauty":5,"aftertaste":5,"gore":1,"quiet":5,"difficulty":3}},
+{"key":"metropolis-1927","tmdbId":19,"title":"メトロポリス","titleOrig":"Metropolis","year":1927,"director":"フリッツ・ラング","runtime":148,"genres":["SF","ドラマ"],"poster":"https://image.tmdb.org/t/p/w342/A7qh0ep4wZh44rdI5BFPZeMMF5s.jpg","hook":"地下で機械に呑まれる労働者と、塔の上の息子。都市の画の密度が今のSF映画の祖先そのもの。","axes":{"shock":3,"unease":4,"beauty":5,"aftertaste":4,"gore":1,"quiet":3,"difficulty":3}},
+{"key":"chien-andalou","tmdbId":626,"title":"アンダルシアの犬","titleOrig":"Un chien andalou","year":1929,"director":"ルイス・ブニュエル","runtime":17,"genres":["ファンタジー","ホラー"],"poster":"https://image.tmdb.org/t/p/w342/3Bond31VV0nRi5o1iL3i5r2s0HG.jpg","hook":"17分、意味の通らない画だけが続く。眼球の場面は今見ても直球で、説明が無いことが一番の圧。","axes":{"shock":5,"unease":4,"beauty":4,"aftertaste":4,"gore":3,"quiet":3,"difficulty":5}}
 ];
 const CATALOG_BY_KEY = {};
 CATALOG.forEach(f=>{ CATALOG_BY_KEY[f.key]=f; });
@@ -6478,6 +6484,54 @@ function kanaLatinVariants(q){
   return out.slice(0,16);
 }
 
+/* v3.9.151 本人「もっと検索の精度とヒット率良くして。あと
+   そもそもの映画自体も」: 原題綴り候補は救済待ちにせず最初から
+   上位4つを引く（ヘクセン型が一発で当たる）。tag 1=ローマ字読み、
+   2=原題綴り候補（題名に綴りが含まれる時だけ持ち上げ）。 */
+function searchVariantPaths(endpoint, q, page){
+  const romajiVars=kanaRomajiVariants(q), latinVars=kanaLatinVariants(q).slice(0,4);
+  const paths=[], seen={};
+  const add=(v,lang,tag)=>{
+    const key=v+'|'+lang; if(seen[key]) return; seen[key]=1;
+    paths.push({path:endpoint+'?language='+lang+'&include_adult=false&page='+(page||1)+'&query='+encodeURIComponent(v),
+      variant:v, tag:tag||0});
+  };
+  queryVariants(q).forEach(v=>{
+    const tag=romajiVars.indexOf(v)>=0 ? 1 : 0;
+    add(v,'ja-JP',tag); add(v,'en-US',tag);
+  });
+  latinVars.forEach(v=>add(v,'ja-JP',2));
+  return paths;
+}
+function tagSearchHit(m, tag, variant){
+  if(tag===1) m._kanaRomaji=1;
+  else if(tag===2){
+    const vn=normSearch(variant);
+    const titles=[m.title,m.original_title,m.name,m.original_name];
+    if(vn && titles.some(t=>t && normSearch(t).indexOf(vn)>=0)) m._kanaRomaji=1;
+  }
+}
+/* 同じ映画の重複登録（原題＋年が同じ別id）は、票とポスターの
+   ある方だけ残す。並びの質（映画自体）を上げる。 */
+function dedupeSearchResults(list){
+  const byKey={}, out=[];
+  (list||[]).forEach(m=>{
+    const yr=String(m.release_date||m.first_air_date||'').slice(0,4);
+    const key=normSearch(m.original_title||m.original_name||m.title||m.name||'')+'|'+yr;
+    if(!key || key==='|'+yr || !yr){ out.push(m); return; }
+    const cur=byKey[key];
+    if(!cur){ byKey[key]=m; out.push(m); return; }
+    const score=x=>((x.poster_path||x.profile_path)?1000000:0)+(x.vote_count||0);
+    if(score(m)>score(cur)){
+      if(cur._kanaRomaji) m._kanaRomaji=1;
+      out[out.indexOf(cur)]=m; byKey[key]=m;
+    } else if(m._kanaRomaji) cur._kanaRomaji=1;
+  });
+  return out;
+}
+function searchQuality(m){
+  return ((m.poster_path||m.profile_path)?2:0)+((m.vote_count||0)>=10?1:0);
+}
 function queryVariants(q){
   const out=[];
   const push=v=>{ v=(v||'').trim(); if(v && out.indexOf(v)<0) out.push(v); };
@@ -6514,8 +6568,13 @@ function rescueVariants(q){
   const push=v=>{ if(v && v!==q && v.length>=2 && out.indexOf(v)<0) out.push(v); };
   push(looseQuery(q));
   push(kanaSwap(base));
+  /* v3.9.151 濁点違いは1文字だけ戻す（メトロポリズ→メトロポリス。
+     全部剥がすとポ→ホまで変わって当たらない） */
+  for(let i=0;i<base.length;i++){
+    if(DAKU_STRIP[base[i]]) push(base.slice(0,i)+DAKU_STRIP[base[i]]+base.slice(i+1));
+  }
   kanaRomajiVariants(q).forEach(push); /* v3.9.101 */
-  kanaLatinVariants(q).forEach(push); /* v3.9.150 ヘクセン→heksen/haxan */
+  kanaLatinVariants(q).slice(0,10).forEach(push); /* v3.9.150 ヘクセン→heksen/haxan */
   if(base.length>=5){
     [6,5,4,3].forEach(n=>{ if(n<base.length) push(base.slice(-n)); });
     [7,6,5,4,3].forEach(n=>{ if(n<base.length) push(base.slice(0,n)); });
@@ -6609,22 +6668,15 @@ async function tmdbFetch(path){
    id で重複排除してマージする。並びは Arcanum 方式の一致度スコア
    （完全＞前方＞部分、濁点・ローマ字読み込み）→年指定一致→人気順。 */
 async function fetchTmdbSearchPage(q, page){
-  const paths=[];
-  const romajiVars=kanaRomajiVariants(q);
-  queryVariants(q).forEach(v=>{
-    const enc=encodeURIComponent(v);
-    const tag=romajiVars.indexOf(v)>=0 ? 1 : 0; /* v3.9.101 ローマ字読みで当たった印 */
-    paths.push({path:'/search/movie?language=ja-JP&include_adult=false&page='+page+'&query='+enc, tag:tag});
-    paths.push({path:'/search/movie?language=en-US&include_adult=false&page='+page+'&query='+enc, tag:tag});
-  });
+  const paths=searchVariantPaths('/search/movie', q, page);
   const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p.path)));
-  const ok=settled.map((r,i)=>r.status==='fulfilled' ? Object.assign({}, r.value, {_tag:paths[i].tag}) : null).filter(Boolean);
+  const ok=settled.map((r,i)=>r.status==='fulfilled' ? Object.assign({}, r.value, {_tag:paths[i].tag, _variant:paths[i].variant}) : null).filter(Boolean);
   if(!ok.length) throw settled[0].reason;
   const byId={}, order=[];
   ok.forEach(j=>{
     (j.results||[]).forEach(m=>{
       if(!m || !m.id) return;
-      if(j._tag) m._kanaRomaji=1;
+      tagSearchHit(m, j._tag, j._variant);
       if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
       else {
         const cur=byId[m.id];
@@ -6661,7 +6713,11 @@ function sortTmdbResults(q){
       if(b.release_date && parseInt(b.release_date.slice(0,4),10)===yr) sb+=5000000;
     }
     if(sb!==sa) return sb-sa;
-    return ((b.popularity||0)-(a.popularity||0)) || ((b.vote_count||0)-(a.vote_count||0));
+    /* v3.9.151 同じ一致度なら、ポスターと票のある実在感のある方、
+       次に票数（古典が最近の話題作に埋もれない） */
+    return (searchQuality(b)-searchQuality(a))
+      || ((b.vote_count||0)-(a.vote_count||0))
+      || ((b.popularity||0)-(a.popularity||0));
   });
 }
 function tmdbSearchMsg(){
@@ -6691,7 +6747,7 @@ async function runTmdbSearch(q, page, append){
     } else {
       tmdbResults=r.results;
     }
-    if(!append && bestNameScore(tmdbResults,q,m=>[m.title,m.original_title])<5200000){
+    if(!append && bestNameScore(tmdbResults,q,m=>[m.title,m.original_title])<7500000){
       /* 良い一致が無い時だけ断片で引き直す（v3.9.38） */
       const rescue=await fetchRescueResults('/search/movie', q);
       if(seq!==tmdbSeq){ tmdbSearching=false; return; }
@@ -6703,6 +6759,7 @@ async function runTmdbSearch(q, page, append){
         r.totalPages=1; r.totalResults=tmdbResults.length;
       }
     }
+    tmdbResults=dedupeSearchResults(tmdbResults); /* v3.9.151 */
     sortTmdbResults(q);
     /* v3.9.37: 題名検索中もジャンル・年・国で絞る */
     if(searchFilterActive()) tmdbResults=tmdbResults.filter(movieMatchesFilter);
@@ -7330,22 +7387,19 @@ function onPersonQueryInput(kind, v){
 }
 function renderPersonBody(kind){ renderCast(); } /* v3.9.110 人物はキャスト1つ */
 async function fetchPersonSearch(kind, q){
-  const paths=[];
-  queryVariants(q).forEach(v=>{
-    const enc=encodeURIComponent(v);
-    paths.push('/search/person?language=ja-JP&include_adult=false&page=1&query='+enc);
-    paths.push('/search/person?language=en-US&include_adult=false&page=1&query='+enc);
-  });
-  const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
-  const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  const paths=searchVariantPaths('/search/person', q, 1);
+  const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p.path)));
+  const ok=settled.map((r,i)=>r.status==='fulfilled' ? Object.assign({}, r.value, {_tag:paths[i].tag, _variant:paths[i].variant}) : null).filter(Boolean);
   if(!ok.length) throw settled[0].reason;
   const byId={}, order=[];
   ok.forEach(j=>{
     (j.results||[]).forEach(m=>{
       if(!m || !m.id) return;
+      tagSearchHit(m, j._tag, j._variant); /* v3.9.151 */
       if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
       else {
         const cur=byId[m.id];
+        if(m._kanaRomaji) cur._kanaRomaji=1;
         if(!cur.profile_path && m.profile_path) cur.profile_path=m.profile_path;
         if((!cur.known_for || !cur.known_for.length) && m.known_for && m.known_for.length) cur.known_for=m.known_for;
         if(!cur.known_for_department && m.known_for_department) cur.known_for_department=m.known_for_department;
@@ -7356,7 +7410,9 @@ async function fetchPersonSearch(kind, q){
   const dept = null; /* v3.9.110 役割で優先しない */
   const toks=queryToksOf(q), qNorm=normSearch(q);
   return order.map(id=>byId[id]).sort((a,b)=>{
-    const sa=nameScoreForms([a.name],toks,qNorm), sb=nameScoreForms([b.name],toks,qNorm);
+    let sa=nameScoreForms([a.name],toks,qNorm), sb=nameScoreForms([b.name],toks,qNorm);
+    if(a._kanaRomaji) sa=Math.max(sa,4500000); /* v3.9.151 */
+    if(b._kanaRomaji) sb=Math.max(sb,4500000);
     const ea=sa>=9000000?1:0, eb=sb>=9000000?1:0;
     if(eb!==ea) return eb-ea;
     const da=a.known_for_department===dept?1:0, db=b.known_for_department===dept?1:0;
@@ -7374,7 +7430,7 @@ async function runPersonSearch(kind){
   try{
     let results=await fetchPersonSearch(kind, q);
     if(seq!==st.seq) return;
-    if(bestNameScore(results,q,m=>[m.name])<5200000){
+    if(bestNameScore(results,q,m=>[m.name])<7500000){
       const rescue=await fetchRescueResults('/search/person', q);
       if(seq!==st.seq) return;
       if(rescue.length){
@@ -8223,6 +8279,9 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.151', d:'2026年12月25日', notes:[
+    '検索の精度とヒット率を上げた。日本語題が無い外国映画は最初から原題の綴りに近い形でも引き、良い一致が無い時は濁点違い・断片でも引き直す。ドラマ・アニメも題名の一致度で並ぶようにし、同じ映画の重複やポスターも票も無い作品が上に来ないようにした',
+    'おすすめの映画自体も増やした。『Häxan』『カリガリ博士』『吸血鬼ノスフェラトゥ』『メトロポリス』『アンダルシアの犬』の古典5本を追加'] },
   { v:'3.9.150', d:'2026年12月25日', notes:[
     '「ヘクセン」と検索しても『Häxan』（1922）が出ず、関係ない作品だけ出ていたのを直した。日本語題が無い外国映画は、カタカナの読みから原題の綴りに近い形（heksen／haxan等）でも引き直すようにした'] },
   { v:'3.9.149', d:'2026年12月25日', notes:[
@@ -9356,31 +9415,29 @@ async function runTvSearch(q){
   if(!getTmdbToken()){ tvMsg=''; tvResults=[]; renderTvBody(); return; }
   tvMsg='検索中…'; renderTvBody();
   try{
-    const paths=[];
-    queryVariants(q).forEach(v=>{
-      const enc=encodeURIComponent(v);
-      paths.push('/search/tv?language=ja-JP&include_adult=false&page=1&query='+enc);
-      paths.push('/search/tv?language=en-US&include_adult=false&page=1&query='+enc);
-    });
-    const settled=await Promise.allSettled(paths.map(path=>tmdbFetch(path)));
+    const paths=searchVariantPaths('/search/tv', q, 1);
+    const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p.path)));
     if(seq!==tvSeq) return;
-    const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    const ok=settled.map((r,i)=>r.status==='fulfilled' ? Object.assign({}, r.value, {_tag:paths[i].tag, _variant:paths[i].variant}) : null).filter(Boolean);
     if(!ok.length) throw settled[0].reason;
     const byId={}, order=[];
     ok.forEach(j=>{ (j.results||[]).forEach(m=>{
       if(!m||!m.id) return;
+      tagSearchHit(m, j._tag, j._variant); /* v3.9.151 */
       if(!byId[m.id]){ byId[m.id]=m; order.push(m.id); }
       else { const cur=byId[m.id];
+        if(m._kanaRomaji) cur._kanaRomaji=1;
         if(!cur.poster_path&&m.poster_path) cur.poster_path=m.poster_path;
+        if((m.vote_count||0)>(cur.vote_count||0)) cur.vote_count=m.vote_count;
         if((!cur.name||cur.name===cur.original_name)&&m.name&&m.name!==m.original_name&&!(hasJaScript(cur.name)&&!hasJaScript(m.name))) cur.name=m.name;
       }
     });});
     const wantAnime=searchKind==='anime';
-    tvResults=order.map(id=>byId[id])
+    tvResults=dedupeSearchResults(order.map(id=>byId[id]))
       .filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime)
-      .filter(tvMatchesFilter) /* v3.9.37 ジャンル・年・国の絞り込み */
-      .sort((a,b)=>(b.popularity||0)-(a.popularity||0));
-    if(bestNameScore(tvResults,q,m=>[m.name,m.original_name])<5200000){
+      .filter(tvMatchesFilter); /* v3.9.37 ジャンル・年・国の絞り込み */
+    sortTvResults(q); /* v3.9.151 人気順だけだと題名一致が埋もれる */
+    if(bestNameScore(tvResults,q,m=>[m.name,m.original_name])<7500000){
       const rescue=await fetchRescueResults('/search/tv', q);
       if(seq!==tvSeq) return;
       const wantAnime2=searchKind==='anime';
@@ -9389,11 +9446,8 @@ async function runTvSearch(q){
       rescue.filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime2)
         .filter(tvMatchesFilter)
         .forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tvResults.push(m); } });
-      const toks=queryToksOf(q), qNorm=normSearch(q);
-      const tvScore=m=>Math.max(nameScoreForms([m.name,m.original_name],toks,qNorm),
-        m._kanaRomaji ? 4500000 : 0); /* v3.9.150 読みで引いた分 */
-      tvResults.sort((a,b)=> tvScore(b)-tvScore(a)
-        || (b.popularity||0)-(a.popularity||0));
+      tvResults=dedupeSearchResults(tvResults);
+      sortTvResults(q);
     }
     tvMsg=''; /* v3.9.103 */
   }catch(e){
@@ -9401,6 +9455,15 @@ async function runTvSearch(q){
     tvResults=[]; tvMsg=(e&&e.message)?e.message:String(e);
   }
   renderTvBody();
+}
+function sortTvResults(q){
+  const toks=queryToksOf(q), qNorm=normSearch(q);
+  const tvScore=m=>Math.max(nameScoreForms([m.name,m.original_name],toks,qNorm),
+    m._kanaRomaji ? 4500000 : 0);
+  tvResults.sort((a,b)=> tvScore(b)-tvScore(a)
+    || (searchQuality(b)-searchQuality(a))
+    || ((b.vote_count||0)-(a.vote_count||0))
+    || ((b.popularity||0)-(a.popularity||0)));
 }
 function tvCardHTML(m,i){
   const poster=m.poster_path?'https://image.tmdb.org/t/p/w185'+m.poster_path:null;
@@ -10676,7 +10739,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.150';
+const APP_VERSION='3.9.151';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
