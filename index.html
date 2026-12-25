@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.159">
+<meta name="app-version" content="3.9.160">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7648,9 +7648,28 @@ function personCardHTML(kind, p){
    舞台裏系（behind the scenes 等）が付いていれば特典として外す。
    v3.9.143: 外して消すのではなく関連（ドキュメンタリー・
    メイキング）へ移す。判定は端末に覚えて再取得しない。 */
-const LS_EXTRAKW='movie.extrakw.v1';
+/* v3.9.160 本人「映画として公開されてないドキュメンタリーは表示
+   しなくていいや」: 関連タブに残すのは映画の形で出たものだけ。
+   テレビ番組（media_type tv）はトーク・ニュース・リアリティ・
+   テレビドキュメンタリー含め全部出さない。映画側のドキュメンタリーは
+   劇場公開情報（release_dates の type 2=限定公開/3=劇場公開）で確認し、
+   無いもの（配信のみの特番・メイキング等）は隠す。配信映画の形
+   （長編・票のあるもの）は残す。判定が付くまでは票の少ない
+   ドキュメンタリーを出さない（後から消えるちらつき防止）。 */
+function isRelatedFilmForm(m){
+  if(!m || m._docHidden) return false;
+  if(m.media_type==='tv') return false;
+  if(isEventWork(m)) return true; /* 興行は映画の形で出たものとして残す */
+  const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
+  if(gids.indexOf(99)>=0){
+    if(m._theatrical!=null) return !!m._theatrical;
+    return (m.vote_count||0)>=200; /* 票の多いドキュメンタリー映画は劇場公開済みとみなす */
+  }
+  return true;
+}
+const LS_EXTRAKW='movie.extrakw.v2'; /* v2: 劇場公開判定も含める */
 async function hideKeywordExtras(kind, personId, works){
-  const cands=works.filter(m=>m._media==='movie' && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200);
+  const cands=works.filter(m=>m._media==='movie' && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200 && !isEventWork(m));
   if(!cands.length) return;
   let cache={};
   try{ cache=JSON.parse(storeGet(LS_EXTRAKW)||'{}')||{}; }catch(e){}
@@ -7659,16 +7678,31 @@ async function hideKeywordExtras(kind, personId, works){
     let verdict=cache[m.id];
     if(verdict==null){
       try{
-        const j=await tmdbFetch('/movie/'+m.id+'/keywords');
-        verdict=isExtraWork(Object.assign({}, m, { keywords:(j&&j.keywords)||[] })) ? 1 : 0;
+        const [j,rd,det]=await Promise.all([
+          tmdbFetch('/movie/'+m.id+'/keywords').catch(()=>null),
+          tmdbFetch('/movie/'+m.id+'/release_dates').catch(()=>null),
+          tmdbFetch('/movie/'+m.id+'?language=ja-JP').catch(()=>null)]);
+        const extra=isExtraWork(Object.assign({}, m, { keywords:(j&&j.keywords)||[] }));
+        /* 劇場公開（type 2/3）がどこかの国にあれば映画として公開済み。
+           無ければ、長編（40分以上）で票のある配信映画だけ残し、
+           特番・メイキング等の短い/無名なものは隠す */
+        let theatrical=false;
+        ((rd&&rd.results)||[]).forEach(r=>(r.release_dates||[]).forEach(x=>{
+          if(x.type===2||x.type===3) theatrical=true;
+        }));
+        const runtime=(det&&det.runtime)||0;
+        const filmForm=theatrical || (runtime>=40 && (m.vote_count||0)>=50);
+        verdict=(extra && !filmForm) ? 1 : (filmForm ? 0 : 2); /* 1=関連へ / 2=表示しない / 0=映画として残す */
+        m._theatrical=filmForm;
       }catch(e){ return; }
       cache[m.id]=verdict;
       try{ storeSet(LS_EXTRAKW, JSON.stringify(cache)); }catch(e){}
     }
-    if(verdict===1) changed=true;
+    if(verdict===1){ m._docRelated=true; changed=true; }
+    if(verdict===2){ m._docHidden=true; m._theatrical=false; changed=true; }
+    if(verdict===0){ m._theatrical=true; changed=true; }
   }));
   if(changed && personDetail && personDetail.id===personId && personDetail.kind===kind){
-    personDetail.works.forEach(m=>{ if(cache[m.id]===1) m._docRelated=true; });
     renderPersonBody(kind);
   }
 }
@@ -7890,7 +7924,7 @@ function personDetailHTML(kind){
        くらいならタブ作っちゃって」: 関連は下のまとめ欄を廃止しタブ化。
        件数はタブに出す */
     const allSorted=personWorksSorted();
-    const docWorks=allSorted.filter(x=>x.m._docRelated);
+    const docWorks=allSorted.filter(x=>x.m._docRelated && isRelatedFilmForm(x.m)); /* v3.9.160 映画の形で出たものだけ */
     const mediaCount=k=>k==='related' ? docWorks.length
       : allSorted.filter(x=>!x.m._docRelated && x.m._media===k).length;
     h+='<div class="searchkinds personsort"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
@@ -8521,6 +8555,8 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.160', d:'2026年12月26日', notes:[
+    '映画として公開されていないドキュメンタリーは関連タブにも表示しないようにした。テレビ番組・特番・メイキング映像は出ず、関連タブに残るのは劇場公開されたドキュメンタリーと興行など、映画の形で出たものだけ'] },
   { v:'3.9.159', d:'2026年12月26日', notes:[
     '人物ページの並び替え列で「アニメ」が画面右端で切れていたのを直した。並び替えと時計が1段目、映画／ドラマ／アニメ／関連が2段目に画面幅いっぱいで並ぶ。記録画面のサイズ列も狭い画面で切れないようにした',
     '人物ページの下の方にあった「関連」のまとめ欄は気づかないので廃止し、映画／ドラマ／アニメ／関連のタブにした。件数もタブに出る。関連タブを押すとドキュメンタリー・メイキング・興行・トーク番組だけが表示される',
@@ -11189,7 +11225,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.159';
+const APP_VERSION='3.9.160';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
