@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.161">
+<meta name="app-version" content="3.9.162">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -443,7 +443,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 @media (prefers-reduced-motion: reduce){ #toast.on,#searchhist,#lightbox.open,#posterzoom.open{ animation:none; } }
 /* ---------- lightbox ---------- */
 #lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.9); display:none; align-items:flex-start; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 18px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); backdrop-filter:none; -webkit-backdrop-filter:none; } /* v3.9.1 本人「詳細シートの上がボケてる」: シート上端を画面上端から離し、題名付近にぼかし（上端のスクロールエッジ／背景ぼかし）がかからない形 */
-#lightbox.open{ display:flex; animation:fadein .12s ease; } /* v3.9.161 押してから表示までの体感を速く */
+#lightbox.open{ display:flex; animation:fadein .12s ease; } /* v3.9.162 押してから表示までの体感を速く */
 .lbcard{ position:relative; width:100%; max-width:400px; max-height:88dvh; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; /* v3.9.138 本人「スクロールできない」: 詳細シートの縦スクロールを明示 */ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 18px 18px; text-align:center; }
 #lightbox img{ max-width:78%; max-height:52dvh; object-fit:contain; border:1px solid var(--line); border-radius:10px; }
 #lightbox .cap{ margin-top:14px; text-align:center; }
@@ -506,7 +506,7 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
    ON は黄色い面（Filmarks のクリップ済みセルと同じ目立ち方）。 */
 .fmband{ display:flex; margin:-5px -6px 0; background:rgba(128,128,128,.16); }
 .grid.mini .fmband{ margin:-4px -4px 0; } .grid.micro .fmband{ margin:-3px -3px 0; }
-.fmband .fm{ flex:1 1 0; min-width:0; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3px; padding:5px 1px 6px; background:none; border:none; color:var(--sub); font:inherit; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.fmband .fm{ flex:1 1 0; min-width:0; min-height:36px; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:3px; padding:7px 1px 8px; /* v3.9.162 帯の星も押しやすく */ background:none; border:none; color:var(--sub); font:inherit; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .fmband .fm svg{ width:19px; height:19px; display:block; }
 .fmband .fml{ font-size:10px; font-weight:700; line-height:1.2; white-space:nowrap; }
 .fmband .fm.on{ background:#7A1E2B; color:#FFF3D6; } /* v3.9.8 本人「フィルマークスと同じ黄色使ったるよね。このアプリに合わせてほしい」: ONはPopcornのマスタード */
@@ -563,10 +563,10 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
    上に出すため wrap だけ z130。 */
 .recpickwrap.ratesheetwrap{ z-index:130; }
 .recpick .ratetitle{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.recpick .ratestars{ display:flex; justify-content:center; gap:6px; padding:8px 0 2px; }
-.recpick .ratestars button{ background:none; border:none; padding:2px; min-width:48px; min-height:48px; font-size:40px; line-height:1; cursor:pointer; color:rgba(38,50,78,.28); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.recpick .ratestars{ display:flex; justify-content:center; gap:2px; padding:8px 0 2px; touch-action:none; } /* v3.9.162 指でなぞって決められる */
+.recpick .ratestars button{ background:none; border:none; padding:2px; min-width:58px; min-height:64px; font-size:46px; line-height:1; cursor:pointer; color:rgba(38,50,78,.28); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .recpick .ratestars button.on{ color:#9A5B00; }
-.recpick .ratestars button.half{ color:#A87400; }
+.recpick .ratestars button.half{ color:transparent; background:linear-gradient(90deg,#9A5B00 50%,rgba(38,50,78,.28) 50%); -webkit-background-clip:text; background-clip:text; } /* v3.9.162 半星は半分だけ塗る */
 .recpick .rateval{ text-align:center; font-size:13px; font-weight:800; color:#8A5E00; min-height:18px; padding-bottom:2px; }
 .reclist{ display:flex; flex-direction:column; }
 .rlrow{ display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; border-bottom:1px solid rgba(128,128,128,.25); font:inherit; color:inherit; text-align:left; padding:8px 2px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
@@ -698,10 +698,10 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .ddelrow{ display:flex; justify-content:flex-end; margin-top:4px; }
 #lightbox .ddelbtn{ min-height:30px; padding:3px 10px; font-size:12px; border-radius:6px; }
 /* 自分の評価=星5つタップ（本人2026-12-23「自分の評価は星で付ける形に。星5つで」ドロップダウン廃止） */
-.dstars{ display:flex; gap:1px; align-items:center; min-height:34px; }
-.dstars button{ background:none; border:none; padding:1px; font-size:22px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.dstars{ display:flex; gap:0; align-items:center; min-height:48px; touch-action:none; } /* v3.9.162 なぞって付けられる */
+.dstars button{ background:none; border:none; padding:2px; min-width:46px; min-height:48px; font-size:32px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dstars button.on{ color:#9A5B00; }
-.dstars button.half{ color:#A87400; }
+.dstars button.half{ color:transparent; background:linear-gradient(90deg,#9A5B00 50%,rgba(128,128,128,.45) 50%); -webkit-background-clip:text; background-clip:text; }
 .dsect{ margin-top:12px; }
 .dsecttl{ font-weight:800; font-size:15px; letter-spacing:.04em; margin-bottom:4px; line-height:1.35; }
 #lbprov{ border-top:none; padding-top:0; margin-top:0; font-size:13px; line-height:1.5; }
@@ -2217,7 +2217,7 @@ function detailVoteHTML(ctx, d){
   return h;
 }
 function detailStarsHTML(rating){
-  let h='<div class="dstars" role="radiogroup" aria-label="自分の評価">';
+  let h='<div class="dstars" role="radiogroup" aria-label="自分の評価" onpointerdown="lbStarDrag(event)" onpointermove="lbStarDrag(event)">';
   for(let i=1;i<=5;i++){
     const cls=(typeof rating==='number' && rating>=i) ? 'on'
       : (typeof rating==='number' && rating>=i-0.5) ? 'half' : '';
@@ -2238,12 +2238,29 @@ function detailActionsHTML(ctx){
   }
   return '<div class="dactgrid"><label>自分の評価'+detailStarsHTML(ctx._rating)+'</label></div>';
 }
+let _lbStarPtr=0;
+function lbStarDrag(ev){
+  if(!LB || !ev || (ev.type==='pointermove' && !ev.buttons && ev.pointerType==='mouse')) return;
+  const box=ev.currentTarget; if(!box) return;
+  const r=box.getBoundingClientRect(); if(!r.width) return;
+  const x=Math.min(Math.max(ev.clientX-r.left,0),r.width-1);
+  const v=Math.min(5, Math.max(0.5, Math.ceil((x/r.width)*10)/2));
+  _lbStarPtr=Date.now();
+  if(LB._rating===v) return;
+  LB._rating=v;
+  box.querySelectorAll('button').forEach((b,i)=>{
+    b.classList.toggle('on', v>=i+1);
+    b.classList.toggle('half', v<i+1 && v>=i+0.5);
+  });
+  if(LB.libId){ onLibRating(LB.libId, v); paintBandsInPlace(); }
+}
 function lbStarTap(n, ev){
+  if(Date.now()-_lbStarPtr<450) return;
   if(!LB) return;
   const v=starTapValue(n, ev); /* v3.9.73 0.5刻み（左半分で0.5） */
   const cur=(typeof LB._rating==='number')?LB._rating:null;
   LB._rating=(cur===v)?null:v; /* 同じ星をもう一度押したら消える */
-  if(LB.libId){ onLibRating(LB.libId, LB._rating); scheduleRenderAll(); }
+  if(LB.libId){ onLibRating(LB.libId, LB._rating); paintBandsInPlace(); } /* v3.9.162 全体描き直しで点滅させない */
   const el=$('dactions'); if(el) el.innerHTML=detailActionsHTML(LB);
 }
 function lbRatingVal(){ return (LB && typeof LB._rating==='number') ? LB._rating : null; }
@@ -2478,7 +2495,7 @@ function isExtraWork(m, baseTitles){
   if(isEventWork(m)) return true; /* v3.9.156 興行・会見・授賞式は映画ではない */
   /* v3.9.159 本人「トーク番組は映画じゃないよ」: トーク(10767)／ニュース(10763)／リアリティ(10764)は話数・役名・役割（監督/脚本側でも）によらず映画・ドラマ欄に入れない。検索・壁・似ている作品にも出さず、人物ページでは関連側へ */
   const _gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
-  if(_gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return true;
+  if(_gids.some(g=>[10763,10764,10767,10770].indexOf(g)>=0)) return true; /* v3.9.162 テレビ映画(10770)も一覧に出さない */
   const title=String(m.title||m.name||'')+' '+String(m.original_title||m.original_name||'');
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
   const isDoc=gids.indexOf(99)>=0;
@@ -2570,7 +2587,7 @@ function personWorkClass(m, baseTitles){
   if(!m) return 'hidden';
   if(isEventWork(m)) return 'related';
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
-  if(gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return 'hidden'; /* ニュース／リアリティ／トーク */
+  if(gids.some(g=>[10763,10764,10767,10770].indexOf(g)>=0)) return 'hidden'; /* ニュース／リアリティ／トーク／テレビ映画 */
   const chars=(m._characters||[]).join(' ');
   if(m.media_type==='tv'){
     if(gids.indexOf(16)>=0) return 'main'; /* アニメ */
@@ -3616,9 +3633,34 @@ function openRateSheet(film){
   RATE={ filmId:film.id };
   renderRateSheet();
 }
+/* v3.9.162 本人「見た押して評価すると画面点滅する」: 原因は
+   シートを閉じた時の renderAll() で裏の画面全体（ポスター含む）を
+   作り直していたこと。閉じる時は全体を描き直さず、見えている
+   カード帯の星・観た／観たいだけその場で塗り替える。他画面は
+   無効化だけして開いた時に描く。 */
+function paintBandsInPlace(){
+  document.querySelectorAll('.fmband').forEach(band=>{
+    const rateBtn=band.querySelector('.fm-rate'); if(!rateBtn) return;
+    const mm=/bandRate\(event,'([^']+)'\)/.exec(rateBtn.getAttribute('onclick')||'');
+    const m=mm ? BANDREG[mm[1]] : null; if(!m) return;
+    const lib=bandLibOf(m);
+    const own=(lib && typeof lib.rating==='number') ? lib.rating : null;
+    const vote=(typeof m.vote==='number' && m.vote>0) ? m.vote/2 : null;
+    const span=rateBtn.querySelector('.fml');
+    if(span) span.textContent=(own!=null) ? fmt1(own) : ((vote!=null) ? fmt1(vote) : '—');
+    rateBtn.classList.toggle('dim', own==null);
+    band.querySelectorAll('button.fm:not(.fm-rate)').forEach(b=>{
+      const k=b.getAttribute('aria-label')==='観た'?'watched':'want';
+      const on=!!lib && lib.status===k;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    });
+  });
+}
 function closeRateSheet(){
   RATE=null; const el=$('ratesheet'); if(el) el.innerHTML='';
-  if(renderAllPending){ renderAllPending=false; renderAll(); } /* v3.9.73 保留していた描き直しを閉じた時に反映 */
+  renderAllPending=false;
+  for(const k in renderedRev) delete renderedRev[k]; /* 他画面は開いた時に描く */
+  paintBandsInPlace();
 }
 function renderRateSheet(){
   const el=$('ratesheet'); if(!el) return;
@@ -3635,7 +3677,7 @@ function renderRateSheet(){
     +'<div class="recpick"><div class="rpgrab"></div>'
     +'<div class="rphead"><h3 class="ratetitle">'+esc(f.title||'')+'</h3>'
     +'<button type="button" class="rpdone" onclick="closeRateSheet()">完了</button></div>'
-    +'<div class="ratestars" role="radiogroup" aria-label="自分の評価">'+stars+'</div>'
+    +'<div class="ratestars" role="radiogroup" aria-label="自分の評価" onpointerdown="rateDrag(event)" onpointermove="rateDrag(event)">'+stars+'</div>'
     +'<div class="rateval">'+(rating!=null ? '★ '+fmt1(rating) : '')+'</div>'
     +'</div></div>';
 }
@@ -3646,13 +3688,36 @@ function starTapValue(n, ev){
      && ev.offsetX < ev.currentTarget.offsetWidth/2) return n-0.5;
   return n;
 }
+/* v3.9.162 本人「星つけにくい」: 星の上を指でなぞると0.5刻みで
+   追従する。タップ範囲も広げ、半星は左半分を狙えばよい形にした */
+function rateDrag(ev){
+  if(!RATE || !ev || (ev.type==='pointermove' && !ev.buttons && ev.pointerType==='mouse')) return;
+  if(ev.type==='pointermove' && ev.pointerType!=='mouse' && !ev.isPrimary) return;
+  const box=ev.currentTarget; if(!box) return;
+  const r=box.getBoundingClientRect(); if(!r.width) return;
+  const x=Math.min(Math.max(ev.clientX-r.left,0),r.width-1);
+  const v=Math.min(5, Math.max(0.5, Math.ceil((x/r.width)*10)/2));
+  const f=filmById(RATE.filmId); if(!f) return;
+  RATE._ptr=Date.now();
+  if(f.rating===v) return;
+  f.rating=v; touch();
+  document.querySelectorAll('#ratesheet .ratestars button').forEach((b,i)=>{
+    b.classList.toggle('on', v>=i+1);
+    b.classList.toggle('half', v<i+1 && v>=i+0.5);
+  });
+  const rv=document.querySelector('#ratesheet .rateval');
+  if(rv) rv.textContent='★ '+fmt1(v);
+  if(typeof LB!=='undefined' && LB){ LB._rating=v; const da=$('dactions'); if(da) da.innerHTML=detailActionsHTML(LB); }
+  paintBandsInPlace();
+}
 function rateStarTap(n, ev){
+  if(RATE && RATE._ptr && Date.now()-RATE._ptr<450) return; /* なぞり直後のクリックで消えない */
   const f=RATE ? filmById(RATE.filmId) : null;
   if(!f) return;
   const v=starTapValue(n, ev);
   const cur=(typeof f.rating==='number') ? f.rating : null;
   f.rating=(cur===v) ? null : v; /* 同じ星をもう一度押したら消える（詳細と同じ） */
-  touch(); scheduleRenderAll();
+  touch(); /* v3.9.162 星を押すたびの全体描き直し予約をやめる（点滅の元） */
   /* v3.9.73 点滅防止: シート全体を作り直すと出るアニメーションが
      最初から再生されて点滅する。星と数値だけその場で塗る */
   document.querySelectorAll('#ratesheet .ratestars button').forEach((b,i)=>{
@@ -6301,6 +6366,11 @@ function renderInput(){
 }
 function tmdbRowHTML(m, i){
   if(isExtraWork(m)) return ''; /* v3.9.89 特典・メイキングは一覧に出さない */
+  /* v3.9.162 テレビ由来は検索にも出さない。配信ドラマと確認できた
+     ものだけドラマ欄に出す（アニメは対象外） */
+  if(m._media==='tv'){
+    if(tvOriginCache()[m.id]!==1){ verifySearchTv(); return ''; }
+  }
   const poster=m.poster_path ? 'https://image.tmdb.org/t/p/w185'+m.poster_path : null;
   const title=m.title||m.original_title||'';
   const year=m.release_date ? m.release_date.slice(0,4) : null;
@@ -7735,6 +7805,49 @@ function isRelatedFilmForm(m){
   return !!m && !m._docHidden && isEventWork(m);
 }
 const LS_EXTRAKW='movie.extrakw.v2'; /* v2: 劇場公開判定も含める */
+
+/* v3.9.162 本人「テレビほんとにいらない。表示しなくていい」
+   「テレビ由来は全部表示しないで」: テレビシリーズ・テレビ映画・
+   トーク・ニュース・リアリティ・バラエティ・テレビドキュメンタリー・
+   番組ゲスト出演は人物ページのどのタブにも、検索・壁・似ている
+   作品にも出さない。残すのは配信ドラマ（放送局ではなく配信
+   サービスがネットワークのもの）とアニメ（テレビアニメ含む）。
+   判別は TMDb の networks 実データのみ。確認が付くまでは出さない。 */
+const STREAMING_NET=/netflix|amazon|prime video|hulu|disney|apple tv|hbo max|^max$|paramount\+|peacock|abema|u-next|lemino|dmm tv|fod|tver|youtube premium|crunchyroll/i;
+function tvOriginCache(){ try{ return JSON.parse(localStorage.getItem('movie.tvorigin.v1')||'{}'); }catch(e){ return {}; } }
+function tvOriginSave(c){ try{ localStorage.setItem('movie.tvorigin.v1', JSON.stringify(c)); }catch(e){} }
+async function verifyTvStreamingIds(ids){
+  const cache=tvOriginCache(); let changed=false;
+  const todo=ids.filter(id=>cache[id]==null);
+  for(let i=0;i<todo.length;i+=6){
+    await Promise.all(todo.slice(i,i+6).map(async id=>{
+      try{
+        const d=await tmdbFetch('/tv/'+id+'?language=ja-JP');
+        const nets=(d.networks||[]).map(n=>String(n.name||''));
+        cache[id]=nets.some(n=>STREAMING_NET.test(n)) ? 1 : 0; changed=true;
+      }catch(e){ cache[id]=0; changed=true; }
+    }));
+  }
+  if(changed) tvOriginSave(cache);
+  return cache;
+}
+async function verifyPersonTvStreaming(kind, personId, works){
+  const cands=works.filter(m=>m._tvPending);
+  if(!cands.length) return;
+  const cache=await verifyTvStreamingIds(cands.map(m=>m.id));
+  let changed=false;
+  cands.forEach(m=>{ m._tvPending=false; if(cache[m.id]!==1){ m._docHidden=true; } changed=true; });
+  if(changed && personDetail && personDetail.id===personId && personDetail.kind===kind) renderPersonBody(kind);
+}
+let _searchTvVerifying={};
+function verifySearchTv(){
+  const ids=(typeof tmdbResults!=='undefined'?tmdbResults:[])
+    .filter(m=>m && m._media==='tv').map(m=>m.id)
+    .filter(id=>!_searchTvVerifying[id]);
+  if(!ids.length) return;
+  ids.forEach(id=>_searchTvVerifying[id]=1);
+  verifyTvStreamingIds(ids).then(()=>{ if(typeof updateTmdbResults==='function') updateTmdbResults(); });
+}
 async function hideKeywordExtras(kind, personId, works){
   const cands=works.filter(m=>m._media==='movie' && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200 && !isEventWork(m));
   if(!cands.length) return;
@@ -7836,6 +7949,7 @@ async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
       m._docRelated=(cls==='related');
       m._docHidden=(cls==='hidden');
       /* 票の少ないドキュメンタリー映画は劇場公開確認が付くまで出さない */
+      m._tvPending=(cls==='main' && m._media==='tv'); /* v3.9.162 テレビ由来は配信ドラマ確認が付くまで出さない */
       m._docPending=(cls==='main' && m._media==='movie'
         && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200 && !isEventWork(m));
     });
@@ -7850,6 +7964,7 @@ async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
     if(personDetail && personDetail.id===id && personDetail.kind===kind){
       personDetail.works=works; personDetail.loading=false;
       hideKeywordExtras(kind, id, works); /* v3.9.105 題名で分からない特典はキーワードで外す */
+      verifyPersonTvStreaming(kind, id, works); /* v3.9.162 テレビ由来を外し配信ドラマだけ残す */
     }
   }catch(e){
     if(personDetail && personDetail.id===id){ personDetail.works=[]; personDetail.loading=false; }
@@ -8003,10 +8118,15 @@ function personDetailHTML(kind){
     const allSorted=personWorksSorted();
     const docWorks=allSorted.filter(x=>x.m._docRelated && isRelatedFilmForm(x.m)); /* v3.9.161 興行などイベントだけ */
     const mediaCount=k=>k==='related' ? docWorks.length
-      : allSorted.filter(x=>!x.m._docRelated && !x.m._docHidden && !x.m._docPending && x.m._media===k).length;
+      : allSorted.filter(x=>!x.m._docRelated && !x.m._docHidden && !x.m._docPending && !x.m._tvPending && x.m._media===k).length;
     /* v3.9.161 関連に残るものが無い人物では関連タブ自体を出さない */
-    const mediaTabs=[['movie','映画'],['tv','ドラマ'],['anime','アニメ']]
+    /* v3.9.162 テレビ由来を外すとドラマ欄は配信ドラマだけになる。
+       本数が0のタブは出さない（映画／アニメ／関連など実態に合わせる） */
+    let mediaTabs=[['movie','映画'],['tv','ドラマ'],['anime','アニメ']]
+      .filter(p=>mediaCount(p[0])>0)
       .concat(docWorks.length ? [['related','関連']] : []);
+    if(!mediaTabs.length) mediaTabs=[['movie','映画']];
+    const effMedia=(personMedia==='all' || mediaTabs.some(p=>p[0]===personMedia)) ? personMedia : 'all';
     h+='<div class="searchkinds personsort"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
       /* v3.9.45 Arcanumの時計ボタン移植（グリフ・▲▼・aria-label同一） */
       +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button>'
@@ -8026,15 +8146,15 @@ function personDetailHTML(kind){
        v3.9.143 ドキュメンタリー・メイキング・トーク・本人出演は
        本編欄に混ぜず関連へ。アニメの隣のドキュメンタリータブで
        その分だけ、通常表示では一番下の関連欄で見られる */
-    if(personMedia!=='related' || !docWorks.length){
+    if(effMedia!=='related' || !docWorks.length){
       /* v3.9.143 本人「出演作と原作とか監督とか脚本とか全部統一して
          って言ったのにまだ別れてる」: 役割で欄を分けず1つの一覧に
          統一する（同じ作品が複数欄に重複して出る形も無くなる） */
-      const sorted=allSorted.filter(x=>!x.m._docRelated && !x.m._docHidden && !x.m._docPending && (personMedia==='all' || personMedia==='related' || x.m._media===personMedia));
+      const sorted=allSorted.filter(x=>!x.m._docRelated && !x.m._docHidden && !x.m._docPending && !x.m._tvPending && (effMedia==='all' || effMedia==='related' || x.m._media===effMedia));
       if(sorted.length) h+=gridHTML(sorted.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
     /* v3.9.159 関連はタブを押した時だけ。本編の下に長々と並べない */
-    if(personMedia==='related' && docWorks.length){
+    if(effMedia==='related' && docWorks.length){
       h+=gridHTML(docWorks.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
   }
@@ -8635,6 +8755,10 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.162', d:'2026年12月26日', notes:[
+    'テレビ由来のものは全部表示しないようにした。テレビシリーズ、テレビ映画、トーク・ニュース・リアリティ・バラエティ、テレビドキュメンタリー、番組ゲスト出演は、人物ページのどのタブにも、検索・壁・似ている作品にも出ない。残るのはNetflixなどの配信ドラマとアニメだけ。人物ページのタブは本数があるものだけ出る形にした',
+    '観たを押して星評価すると画面が点滅していたのを直した。シートを閉じた時に裏の画面全体を作り直していたのが原因で、カード帯の星だけその場で塗り替える形にした',
+    '星を付けやすくした。評価シートと詳細の星を大きくし、指でなぞって0.5刻みで決められる。半星は半分だけ塗られて見える。カード帯の星も押しやすくした'] },
   { v:'3.9.161', d:'2026年12月26日', notes:[
     '人物ページの線引きを締めた。メイキングや特典映像は人物ページには表示せず、元の映画の詳細の関連に入る。映画として撮られたドキュメンタリーは関連ではなく普通に映画の欄に出る。テレビ番組（トーク・ニュース・リアリティ・バラエティ・テレビドキュメンタリー・特番・番組ゲスト出演）も人物ページのどのタブにも出ない。テレビドラマとアニメは今まで通り',
     '関連タブに残るのはWWEの興行や授賞式みたいなイベントだけになった。関連が無い人物では関連タブ自体が出ない',
@@ -11310,7 +11434,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.161';
+const APP_VERSION='3.9.162';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
