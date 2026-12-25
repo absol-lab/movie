@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.160">
+<meta name="app-version" content="3.9.161">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -443,7 +443,7 @@ input[type="range"]{ width:100%; min-height:44px; accent-color:var(--acc); }
 @media (prefers-reduced-motion: reduce){ #toast.on,#searchhist,#lightbox.open,#posterzoom.open{ animation:none; } }
 /* ---------- lightbox ---------- */
 #lightbox{ position:fixed; inset:0; z-index:120; background:rgba(10,8,6,.9); display:none; align-items:flex-start; justify-content:center; padding:calc(env(safe-area-inset-top, 0px) + 18px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px); backdrop-filter:none; -webkit-backdrop-filter:none; } /* v3.9.1 本人「詳細シートの上がボケてる」: シート上端を画面上端から離し、題名付近にぼかし（上端のスクロールエッジ／背景ぼかし）がかからない形 */
-#lightbox.open{ display:flex; animation:fadein .25s ease; }
+#lightbox.open{ display:flex; animation:fadein .12s ease; } /* v3.9.161 押してから表示までの体感を速く */
 .lbcard{ position:relative; width:100%; max-width:400px; max-height:88dvh; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; /* v3.9.138 本人「スクロールできない」: 詳細シートの縦スクロールを明示 */ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 18px 18px; text-align:center; }
 #lightbox img{ max-width:78%; max-height:52dvh; object-fit:contain; border:1px solid var(--line); border-radius:10px; }
 #lightbox .cap{ margin-top:14px; text-align:center; }
@@ -1016,6 +1016,33 @@ body.win95[data-wtheme="1"] #lightbox .lbcard .provnone,
 body.win95[data-wtheme="1"] #lightbox .lbcard .dactgrid label,
 body.win95[data-wtheme="1"] #lightbox .lbcard .ostmeta{ color:#5A4A3A; }
 body.win95[data-wtheme="1"] #lightbox .lbcard .provtab.on{ color:#14100C; }
+/* v3.9.161 本人「読みづらい年とか」: 詳細の年・原題・公開日/時間/国/
+   ジャンル行が生成りの地に薄く見えた。濃い茶・少し大きく太く。
+   生成りの面に乗る副文字は他画面も全数同じ形に（地と文字色セット） */
+body.win95[data-wtheme="1"] #lightbox .lbcard .dttl .dyr,
+body.win95[data-wtheme="1"] #lightbox .lbcard .dorig,
+body.win95[data-wtheme="1"] #lightbox .lbcard .dmeta1{ color:#3D2E1F; font-weight:600; }
+body.win95[data-wtheme="1"] #lightbox .lbcard .dmeta1{ font-size:13px; }
+body.win95[data-wtheme="1"] #lightbox .lbcard .dorig{ font-size:12.5px; }
+body.win95[data-wtheme="1"] #lightbox .lbcard .dprow .dpc,
+body.win95[data-wtheme="1"] #lightbox .lbcard .dvote .vsub,
+body.win95[data-wtheme="1"] #lightbox .lbcard .dposter .pfb2,
+body.win95[data-wtheme="1"] .empty,
+body.win95[data-wtheme="1"] .histd,
+body.win95[data-wtheme="1"] .setrow .srval,
+body.win95[data-wtheme="1"] .setrow .srchev,
+body.win95[data-wtheme="1"] .setrow .sric,
+body.win95[data-wtheme="1"] .calwd,
+body.win95[data-wtheme="1"] .calcell .cald,
+body.win95[data-wtheme="1"] .statnum .l,
+body.win95[data-wtheme="1"] .bignum .bl,
+body.win95[data-wtheme="1"] .fieldrow label,
+body.win95[data-wtheme="1"] .formgrid label,
+body.win95[data-wtheme="1"] .syncstat,
+body.win95[data-wtheme="1"] .provchiprow .pcm,
+body.win95[data-wtheme="1"] .cinefmt,
+body.win95[data-wtheme="1"] .cineempty,
+body.win95[data-wtheme="1"] .poster .pfb{ color:#3D2E1F; }
 /* v3.9.140 本人「アイコンがない」: 上の濃い茶がON（赤地）にも効いて
    目／クリップと文字が赤に沈んでいた。ONは生成りに戻す（地と文字色はセット） */
 body.win95[data-wtheme="1"] #lightbox .lbcard .dtoggle button.on{ color:#FFF3D6; }
@@ -2015,8 +2042,28 @@ function closeLightbox(force){
    トークン無し・カタログ作品は手持ち情報だけで成立する。 */
 let LB=null;
 let LB_STACK=[]; /* v3.9.138 似ている作品から飛んだら1つ前に戻れる履歴 */
-const DCache={};
+const DCache={}; const DInflight={}; /* v3.9.161 詳細取得の共有（指が触れた時点で先読み） */
 let SIMITEMS=[];
+/* v3.9.161 カードに指が触れた時点で詳細本体を先読みする。clickまでの
+   わずかな間に取得が進み、押してから表示までが速くなる */
+function detailPrefetch(tmdbId, mediaType){
+  if(!tmdbId || !getTmdbToken()) return;
+  const key=(mediaType||'movie')+':'+tmdbId;
+  if(DCache[key] || DInflight[key]) return;
+  const isTv=mediaType==='tv'||mediaType==='anime';
+  const base=(isTv?'/tv/':'/movie/')+tmdbId;
+  const coreP=tmdbFetch(base+'?language=ja-JP&append_to_response=credits,videos,keywords,translations');
+  const secP=tmdbFetch(base+'?language=ja-JP&append_to_response=similar,recommendations'+(isTv?'':',release_dates')).catch(()=>null);
+  DInflight[key]={ core:coreP.then(x=>{ DCache[key]=x; if(DInflight[key] && DInflight[key].secondaryData) Object.assign(x, DInflight[key].secondaryData); return x; }),
+    secondary:secP.then(x=>{ if(x){ if(DCache[key]) Object.assign(DCache[key], x); else if(DInflight[key]) DInflight[key].secondaryData=x; } return x; }) };
+  DInflight[key].core.catch(()=>{ delete DInflight[key]; });
+}
+document.addEventListener('pointerdown', function(e){
+  const el=e.target && e.target.closest ? e.target.closest('figure.work[data-tmdb]') : null;
+  if(!el) return;
+  if(el.closest('#lightbox')) return; /* 詳細内の似ている作品は取得済みデータから */
+  detailPrefetch(parseInt(el.getAttribute('data-tmdb'),10), el.getAttribute('data-media')||'movie');
+}, { passive:true, capture:true });
 function openFilmDetail(ctx){
   const lbEl=$('lightbox');
   if(LB && lbEl && lbEl.classList.contains('open') && LB!==ctx){
@@ -2024,7 +2071,9 @@ function openFilmDetail(ctx){
     LB_STACK.push({ ctx:LB, scroll:c0?c0.scrollTop:0 });
     if(LB_STACK.length>20) LB_STACK.shift();
   }
-  LB=ctx; prefetchPosterVariants(ctx); renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0; }
+  LB=ctx; renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0;
+  /* v3.9.161 押した瞬間に骨組みを出す。バリアント先読みは表示後へ */
+  setTimeout(()=>{ if(LB===ctx) prefetchPosterVariants(ctx); },0); }
 function detailMeta1(ctx, d){
   const parts=[];
   const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
@@ -2504,39 +2553,36 @@ function isEventWork(m){
   }
   return false;
 }
-/* v3.9.143 本人「こういうドキュメンタリーとかメイキングはカードの
-   関連に入れてって言ったはず」「もしそこちゃんとできないなら
-   アニメの隣にドキュメンタリーとかのタブ作って」:
-   人物ページで、ドキュメンタリー／メイキング／トーク／ニュース／
-   リアリティ／本人出演は出演作・監督作等の本編欄に混ぜず、
-   「関連（ドキュメンタリー・メイキング）」へ分ける。アニメの隣の
-   「ドキュメンタリー」タブでも同じ分だけを見られる。
-   監督・脚本・原作として作ったドキュメンタリーは本編欄に残す
-   （作った側の作品まで関連へ落とさない）。メイキング・特典は
-   役割によらず関連。アニメの本人役ゲスト声優はアニメ欄に残す。 */
-function isPersonDocWork(m, baseTitles){
-  if(!m) return false;
-  if(isExtraWork(m, baseTitles)) return true;
+/* v3.9.161 本人「メイキングとかはその映画の関連に入るはずだから
+   ここには表示しなくていい。映画として撮られたドキュメンタリーは
+   普通に映画に登録していい。そうしたらドキュメンタリーのタブ
+   いらないかもね」「テレビ番組もいらないよ」:
+   人物ページの振り分けは3つだけ。
+   - main: 映画（劇場ドキュメンタリー含む）／テレビドラマ／アニメ
+   - related: 興行・授賞式など映画の形で出たイベントだけ
+   - hidden: メイキング・特典（元の映画の詳細「関連（特典・
+     メイキング）」に入る）、トーク・ニュース・リアリティ・
+     バラエティ・テレビドキュメンタリー・テレビ特番・番組ゲスト
+     出演、映画として公開されていないドキュメンタリー。
+   ドキュメンタリー映画は関連ではなく映画欄。票の少ないものは
+   劇場公開確認（hideKeywordExtras）が付くまで出さない。 */
+function personWorkClass(m, baseTitles){
+  if(!m) return 'hidden';
+  if(isEventWork(m)) return 'related';
   const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
-  const roles=m._personRoles||[];
-  const creator=roles.some(r=>r==='director'||r==='writer'||r==='source');
-  if(creator) return false;
-  if(gids.indexOf(99)>=0) return true; /* ドキュメンタリー */
-  if(gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return true; /* ニュース／リアリティ／トーク */
+  if(gids.some(g=>[10763,10764,10767].indexOf(g)>=0)) return 'hidden'; /* ニュース／リアリティ／トーク */
   const chars=(m._characters||[]).join(' ');
-  if(gids.indexOf(16)<0 && /\b(self|himself|herself|themselves|guest|host|narrator)\b/i.test(chars)) return true;
-  /* v3.9.158 本人「あとこう言うのはポスターないの？これなに？」
-     （トム・クルーズ一覧の Van Der Vorst Ziet Sterren）: 実API確認で
-     オランダのトーク番組（2009、1話だけゲスト出演）だが、TMDb側は
-     ジャンル無し・役名無しでトーク判定（10767）をすり抜け、ポスター
-     も無くプレートだけのカードになっていた。TVで1〜2話だけ、役名が
-     無い出演は、ドラマの役ではなく番組ゲスト出演として関連へ分ける
-     （役名のある1話ゲスト出演はドラマ欄に残す）。 */
-  if(m.media_type==='tv' && gids.indexOf(16)<0
-     && (m.episode_count||0)>=1 && (m.episode_count||0)<=2
-     && !chars.trim()) return true;
-  return false;
+  if(m.media_type==='tv'){
+    if(gids.indexOf(16)>=0) return 'main'; /* アニメ */
+    if(gids.indexOf(99)>=0) return 'hidden'; /* テレビドキュメンタリー */
+    if(/\b(self|himself|herself|themselves|guest|host)\b/i.test(chars)) return 'hidden'; /* 番組ゲスト・司会 */
+    if((m.episode_count||0)>=1 && (m.episode_count||0)<=2 && !chars.trim()) return 'hidden'; /* 役名無し1〜2話＝番組ゲスト */
+    return 'main'; /* テレビドラマ */
+  }
+  if(isExtraWork(m, baseTitles)) return 'hidden'; /* メイキング・特典 */
+  return 'main';
 }
+function isPersonDocWork(m, baseTitles){ return personWorkClass(m, baseTitles)==='related'; }
 
 let EXTRAITEMS=[];
 function openExtraDetail(i){
@@ -2923,7 +2969,12 @@ function renderDetail(){
     if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
     return;
   }
-  const poster=ctx.adult ? null : confirmedPosterUrl(ctx.tmdbId, ctx.mediaType||'movie', ctx.poster ? ctx.poster.replace('/t/p/w185/','/t/p/w342/').replace('/t/p/w500/','/t/p/w342/').replace('/t/p/w780/','/t/p/w342/') : null, 'w342'); /* P級は出さない。未確定はプレートのまま確定した1枚だけ */
+  /* v3.9.161 本人「作品カード押してから表示されるまでが遅すぎる」:
+     確定ポスター待ちでプレートのまま待たせない。手持ちのポスター
+     （カードで表示済み＝キャッシュ済み）を即出し、確定した1枚が
+     届いたら差し替える。確定済みなら最初から確定版 */
+  const handPoster=ctx.poster ? ctx.poster.replace('/t/p/w500/','/t/p/w342/').replace('/t/p/w780/','/t/p/w342/') : null;
+  const poster=ctx.adult ? null : (confirmedPosterUrl(ctx.tmdbId, ctx.mediaType||'movie', null, 'w342') || handPoster);
   const tp=detailTitlePair(ctx.title, ctx.titleOrig, ctx.originLang);
   let h='<div class="dttl" id="dttl">'+esc(tp.big)+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
   if(tp.small) h+='<div class="dorig" id="dorig">'+esc(tp.small)+'</div>';
@@ -2952,15 +3003,20 @@ function renderDetail(){
   h+='<div class="dsect" id="dsimilar" style="display:none"><div class="dsecttl">似ている作品</div><div class="dsimrow" id="dsimrow"></div></div>';
   $('lbbody').innerHTML=h;
   fillTheater(ctx);
-  fillLbProv(ctx.tmdbId||null);
-  fillSoundtrack(ctx);
+  /* v3.9.161 配信・サントラ取得が詳細本体と回線を取り合わないよう
+     表示後に回す（骨組みと本体情報を先に） */
+  requestAnimationFrame(()=>{ if(LB===ctx) fillLbProv(ctx.tmdbId||null); });
+  setTimeout(()=>{ if(LB===ctx) fillSoundtrack(ctx); },700);
   if(ctx.tmdbId && !ctx.adult){
     const applyBest=path=>{
       if(LB!==ctx) return;
       const box=document.querySelector('.dposter');
-      if(!box || box.querySelector('img')) return; /* 出ている1枚は差し替えない */
+      if(!box) return;
+      const cur=box.querySelector('img');
+      if(cur && path && posterPathOf(cur.getAttribute('src'))===path) return; /* 同じ1枚なら触らない */
       const src=path ? 'https://image.tmdb.org/t/p/w342'+path : (ctx.poster ? ctx.poster.replace('/t/p/w185/','/t/p/w342/').replace('/t/p/w500/','/t/p/w342/').replace('/t/p/w780/','/t/p/w342/') : null);
       if(!src) return;
+      if(cur){ const pre=new Image(); pre.onload=()=>{ if(LB===ctx) cur.src=src; }; pre.src=src; return; }
       const img=document.createElement('img');
       img.alt=''; img.onerror=()=>img.remove(); img.src=src;
       box.insertBefore(img, box.firstChild);
@@ -2968,7 +3024,7 @@ function renderDetail(){
     };
     const cachedBest=bestPosterPath(ctx.tmdbId, ctx.mediaType||'movie');
     if(cachedBest) applyBest(cachedBest);
-    fetchBestPoster(ctx.tmdbId, ctx.mediaType||'movie', ctx.originLang||null).then(applyBest);
+    fetchBestPoster(ctx.tmdbId, ctx.mediaType||'movie', ctx.originLang||null, 9).then(applyBest); /* v3.9.161 詳細のポスターは最優先 */
   }
   if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
 }
@@ -3016,18 +3072,29 @@ function rankSimilarWorks(src, recs, sims){
 }
 async function detailFetch(ctx){
   const id=ctx.tmdbId;
-  let d=DCache[(ctx.mediaType||'movie')+':'+id];
+  const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
+  /* v3.9.161 本体（credits/videos/keywords/translations）と補助
+     （similar/recommendations/release_dates）を分けて並列取得し、
+     本体が届いた時点でキャスト・あらすじ・予告を埋める。補助待ちで
+     本体表示を遅らせない */
+  const key=(ctx.mediaType||'movie')+':'+id;
+  let d=DCache[key];
+  let secondaryP=null;
   if(!d){
-    try{
-      const isTv=ctx.mediaType==='tv'||ctx.mediaType==='anime';
-      d=await tmdbFetch((isTv?'/tv/':'/movie/')+id+'?language=ja-JP&append_to_response=credits,videos,keywords,similar,recommendations,translations'+(isTv?'':',release_dates'));
-      DCache[(ctx.mediaType||'movie')+':'+id]=d;
-    }catch(e){ return; }
+    if(!DInflight[key]){
+      const base=(isTv?'/tv/':'/movie/')+id;
+      const coreP=tmdbFetch(base+'?language=ja-JP&append_to_response=credits,videos,keywords,translations');
+      const secP=tmdbFetch(base+'?language=ja-JP&append_to_response=similar,recommendations'+(isTv?'':',release_dates')).catch(()=>null);
+      DInflight[key]={ core:coreP.then(x=>{ DCache[key]=x; if(DInflight[key] && DInflight[key].secondaryData) Object.assign(x, DInflight[key].secondaryData); return x; }),
+        secondary:secP.then(x=>{ if(x){ if(DCache[key]) Object.assign(DCache[key], x); else if(DInflight[key]) DInflight[key].secondaryData=x; } return x; }) };
+      DInflight[key].core.catch(()=>{ delete DInflight[key]; });
+    }
+    secondaryP=DInflight[key].secondary;
+    try{ d=await DInflight[key].core; }catch(e){ return; }
   }
   if(LB!==ctx) return;
   ctx._d=d;
-  /* 旗: 日本の劇場公開日（release_dates JP type=3）で判定し直す */
-  try{
+  const applyFlag=()=>{ try{
     const jp=((d.release_dates&&d.release_dates.results)||[]).find(r=>r.iso_3166_1==='JP');
     const dates=((jp&&jp.release_dates)||[]).filter(x=>x.type===3||x.type===2)
       .map(x=>(x.release_date||'').slice(0,10)).filter(Boolean).sort();
@@ -3048,7 +3115,8 @@ async function detailFetch(ctx){
       else ctx._theater=null;
       fillTheater(ctx);
     }
-  }catch(e){}
+  }catch(e){} };
+  applyFlag();
   /* v3.9.101: 詳細取得後は日本語題（d.title）基準で題名を正す。
      日本映画で英題が大きく出ていた場合もここで邦題が大きくなる。 */
   try{
@@ -3091,6 +3159,8 @@ async function detailFetch(ctx){
     $('dkw').innerHTML=tagChips.slice(0,24).map(t=>
       '<button type="button" class="axchip" onclick="openTagSearch(\''+t.ids.join(',')+'\',\''+escA(t.label)+'\')">'+esc(t.label)+'</button>').join('');
   }
+  const applySecondary=()=>{
+  applyFlag();
   const sim=rankSimilarWorks(d, (d.recommendations&&d.recommendations.results)||[], (d.similar&&d.similar.results)||[]);
   if(sim.length){
     SIMITEMS=sim;
@@ -3108,10 +3178,13 @@ async function detailFetch(ctx){
     scanPosters(); /* v3.9.17 詳細内の似ている作品は走査対象外で、未確定ポスターが題名プレートのまま残っていた。確定した1枚を入れる */
   }
   fillDetailExtras(ctx,d);
+  };
+  if(d.similar || d.recommendations) applySecondary();
+  else if(secondaryP) secondaryP.then(()=>{ if(LB===ctx) applySecondary(); });
   let vids=((d.videos && d.videos.results)||[]).filter(v=>v.site==='YouTube' && v.key);
   if(!vids.length){
     try{
-      const j=await tmdbFetch('/'+media+'/'+id+'/videos?language=en-US');
+      const j=await tmdbFetch('/'+(isTv?'tv':'movie')+'/'+id+'/videos?language=en-US');
       vids=((j && j.results)||[]).filter(v=>v.site==='YouTube' && v.key);
     }catch(e){}
     if(LB!==ctx) return;
@@ -7657,15 +7730,9 @@ function personCardHTML(kind, p){
    （長編・票のあるもの）は残す。判定が付くまでは票の少ない
    ドキュメンタリーを出さない（後から消えるちらつき防止）。 */
 function isRelatedFilmForm(m){
-  if(!m || m._docHidden) return false;
-  if(m.media_type==='tv') return false;
-  if(isEventWork(m)) return true; /* 興行は映画の形で出たものとして残す */
-  const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
-  if(gids.indexOf(99)>=0){
-    if(m._theatrical!=null) return !!m._theatrical;
-    return (m.vote_count||0)>=200; /* 票の多いドキュメンタリー映画は劇場公開済みとみなす */
-  }
-  return true;
+  /* v3.9.161 関連に残るのは興行・授賞式などイベントだけ。
+     劇場ドキュメンタリーは映画欄、メイキング・テレビ番組は非表示 */
+  return !!m && !m._docHidden && isEventWork(m);
 }
 const LS_EXTRAKW='movie.extrakw.v2'; /* v2: 劇場公開判定も含める */
 async function hideKeywordExtras(kind, personId, works){
@@ -7698,9 +7765,12 @@ async function hideKeywordExtras(kind, personId, works){
       cache[m.id]=verdict;
       try{ storeSet(LS_EXTRAKW, JSON.stringify(cache)); }catch(e){}
     }
-    if(verdict===1){ m._docRelated=true; changed=true; }
-    if(verdict===2){ m._docHidden=true; m._theatrical=false; changed=true; }
-    if(verdict===0){ m._theatrical=true; changed=true; }
+    /* v3.9.161: 0=劇場ドキュメンタリー映画として映画欄へ /
+       1=メイキング・特典（元の映画の関連へ、人物ページには出さない）/
+       2=非劇場ドキュメンタリー（表示しない） */
+    if(verdict===1){ m._docHidden=true; m._docRelated=false; m._docPending=false; changed=true; }
+    if(verdict===2){ m._docHidden=true; m._docRelated=false; m._docPending=false; m._theatrical=false; changed=true; }
+    if(verdict===0){ m._theatrical=true; m._docHidden=false; m._docRelated=false; m._docPending=false; changed=true; }
   }));
   if(changed && personDetail && personDetail.id===personId && personDetail.kind===kind){
     renderPersonBody(kind);
@@ -7761,7 +7831,14 @@ async function openPersonDetail(kind, id, name, profile, fromList, returnTo){
        人気順をやめ、公開日の古い順（公開日なしは最後、同日は人気順） */
     const baseTitles=raw.filter(m=>m && (m.genre_ids||[]).indexOf(99)<0).map(m=>m.original_title||m.title);
     /* v3.9.143 ドキュメンタリー・メイキングは消さず関連へ分ける */
-    raw.forEach(m=>{ if(m) m._docRelated=isPersonDocWork(m, baseTitles); });
+    raw.forEach(m=>{ if(!m) return;
+      const cls=personWorkClass(m, baseTitles);
+      m._docRelated=(cls==='related');
+      m._docHidden=(cls==='hidden');
+      /* 票の少ないドキュメンタリー映画は劇場公開確認が付くまで出さない */
+      m._docPending=(cls==='main' && m._media==='movie'
+        && (m.genre_ids||[]).indexOf(99)>=0 && (m.vote_count||0)<200 && !isEventWork(m));
+    });
     const works=raw.filter(m=>m && m.id && !seen[m._media+':'+m.id] && (seen[m._media+':'+m.id]=1))
       .sort((a,b)=>{
         const da=String(a.release_date||''), db=String(b.release_date||'');
@@ -7924,15 +8001,18 @@ function personDetailHTML(kind){
        くらいならタブ作っちゃって」: 関連は下のまとめ欄を廃止しタブ化。
        件数はタブに出す */
     const allSorted=personWorksSorted();
-    const docWorks=allSorted.filter(x=>x.m._docRelated && isRelatedFilmForm(x.m)); /* v3.9.160 映画の形で出たものだけ */
+    const docWorks=allSorted.filter(x=>x.m._docRelated && isRelatedFilmForm(x.m)); /* v3.9.161 興行などイベントだけ */
     const mediaCount=k=>k==='related' ? docWorks.length
-      : allSorted.filter(x=>!x.m._docRelated && x.m._media===k).length;
+      : allSorted.filter(x=>!x.m._docRelated && !x.m._docHidden && !x.m._docPending && x.m._media===k).length;
+    /* v3.9.161 関連に残るものが無い人物では関連タブ自体を出さない */
+    const mediaTabs=[['movie','映画'],['tv','ドラマ'],['anime','アニメ']]
+      .concat(docWorks.length ? [['related','関連']] : []);
     h+='<div class="searchkinds personsort"><button type="button" class="tagchip" onclick="openPersonSort()">並び替え：'+curSort+' ▾</button>'
       /* v3.9.45 Arcanumの時計ボタン移植（グリフ・▲▼・aria-label同一） */
       +'<button type="button" class="tagchip clkbtn" onclick="togglePersonClock()" aria-label="昇順／降順を切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2.1"/></svg><span class="clkdir">'+(personWorksDir==='desc'?'▼':'▲')+'</span></button>'
       /* v3.9.113 本人「並び替えってとこの列の一番右に」: 映画・ドラマ・アニメは並び替え列の右端 */
-      +'<span class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ・関連">'
-      +[['movie','映画'],['tv','ドラマ'],['anime','アニメ'],['related','関連']].map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+' '+mediaCount(p[0])+'本" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+' <span style="opacity:.65;font-size:.85em">'+mediaCount(p[0])+'</span></button>').join('')
+      +'<span class="modebar mediabar" role="group" aria-label="映画・ドラマ・アニメ'+(docWorks.length?'・関連':'')+'">'
+      +mediaTabs.map(p=>'<button type="button" class="'+(personMedia===p[0]?'on':'')+'" aria-label="'+p[1]+' '+mediaCount(p[0])+'本" onclick="togglePersonMedia(\''+p[0]+'\')">'+p[1]+' <span style="opacity:.65;font-size:.85em">'+mediaCount(p[0])+'</span></button>').join('')
       +'</span></div>';
     if(personSortOpen){
       const sel=personWheelSel||personWorksSort;
@@ -7946,11 +8026,11 @@ function personDetailHTML(kind){
        v3.9.143 ドキュメンタリー・メイキング・トーク・本人出演は
        本編欄に混ぜず関連へ。アニメの隣のドキュメンタリータブで
        その分だけ、通常表示では一番下の関連欄で見られる */
-    if(personMedia!=='related'){
+    if(personMedia!=='related' || !docWorks.length){
       /* v3.9.143 本人「出演作と原作とか監督とか脚本とか全部統一して
          って言ったのにまだ別れてる」: 役割で欄を分けず1つの一覧に
          統一する（同じ作品が複数欄に重複して出る形も無くなる） */
-      const sorted=allSorted.filter(x=>!x.m._docRelated && (personMedia==='all' || x.m._media===personMedia));
+      const sorted=allSorted.filter(x=>!x.m._docRelated && !x.m._docHidden && !x.m._docPending && (personMedia==='all' || personMedia==='related' || x.m._media===personMedia));
       if(sorted.length) h+=gridHTML(sorted.map(x=>personWorkCardHTML(x.m,x.i)).join(''));
     }
     /* v3.9.159 関連はタブを押した時だけ。本編の下に長々と並べない */
@@ -8555,6 +8635,11 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.161', d:'2026年12月26日', notes:[
+    '人物ページの線引きを締めた。メイキングや特典映像は人物ページには表示せず、元の映画の詳細の関連に入る。映画として撮られたドキュメンタリーは関連ではなく普通に映画の欄に出る。テレビ番組（トーク・ニュース・リアリティ・バラエティ・テレビドキュメンタリー・特番・番組ゲスト出演）も人物ページのどのタブにも出ない。テレビドラマとアニメは今まで通り',
+    '関連タブに残るのはWWEの興行や授賞式みたいなイベントだけになった。関連が無い人物では関連タブ自体が出ない',
+    '詳細の年・公開日・上映時間・国・ジャンル行が生成りの地に薄くて読みづらかったのを、濃い茶で少し大きく太くした。生成りの面の副文字は他画面も同じ形にそろえた',
+    '作品カードを押してから詳細が表示されるまでを速くした。押した瞬間に手持ちのポスター・題名・年・評価で骨組みを即表示し、キャストやあらすじは後から埋める。カードに指が触れた時点で詳細を先読みし、サントラや配信の取得が本体表示と競合しないようにした'] },
   { v:'3.9.160', d:'2026年12月26日', notes:[
     '映画として公開されていないドキュメンタリーは関連タブにも表示しないようにした。テレビ番組・特番・メイキング映像は出ず、関連タブに残るのは劇場公開されたドキュメンタリーと興行など、映画の形で出たものだけ'] },
   { v:'3.9.159', d:'2026年12月26日', notes:[
@@ -11225,7 +11310,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.160';
+const APP_VERSION='3.9.161';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
