@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.169">
+<meta name="app-version" content="3.9.170">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -135,11 +135,7 @@ a.cinetime:active{ background:#E8D9B8; }
 .cinefmt{ font-size:12px; color:var(--sub); margin-top:10px; font-weight:700; }
 .cineempty{ color:var(--sub); line-height:1.7; padding:18px 2px; }
 .cineprefbtn{ position:fixed; right:16px; bottom:calc(22px + env(safe-area-inset-bottom,0px)); z-index:135; border:none; border-radius:999px; background:var(--acc); color:#1c1508; font:inherit; font-size:16px; font-weight:800; padding:13px 22px; min-height:52px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); }
-.cineprefsheet{ position:fixed; inset:0; z-index:140; background:rgba(10,6,2,.48); display:flex; align-items:flex-end; }
-.cineprefcard{ width:100%; max-height:78dvh; overflow-y:auto; background:var(--panel); color:var(--wfacetx,#14100C); border-radius:16px 16px 0 0; padding:14px 14px calc(18px + env(safe-area-inset-bottom,0px)); }
-.cineprefcard h3{ margin:2px 0 10px; font-size:16px; }
-.cineprefgrid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:9px; }
-.cineprefgrid .btn{ width:100%; min-height:48px; }
+.recpickwrap.pickwheelwrap{ z-index:140; } /* v3.9.170 映画館パネル(z130)の上に出すホイールシート */
 textarea,input.textin,select.textin{ width:100%; background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:11px 12px; font-size:max(16px,.92em); }
 textarea{ min-height:56px; resize:vertical; }
 .selin{ background:#17140f; border:1px solid var(--line); border-radius:10px; color:var(--tx); padding:9px 10px; font-size:max(16px,.92em); }
@@ -2892,7 +2888,8 @@ function cinemaSetTab(tab){
   renderCinema();
 }
 function cinemaOpenPrefSheet(){ if(CINEMA){ CINEMA.prefSheet=true; renderCinema(); } }
-function cinemaClosePrefSheet(){ if(CINEMA){ CINEMA.prefSheet=false; renderCinema(); } }
+function cinemaClosePrefSheet(){ pickWheel=null; if(CINEMA){ CINEMA.prefSheet=false; renderCinema(); } }
+function doneCinemaPrefWheel(v){ cinemaSetPref(v); }
 function cinemaSetPref(pref){
   if(!CINEMA) return;
   CINEMA.prefSheet=false;
@@ -3109,10 +3106,10 @@ function renderCinema(){
     const prefName=(CINEMA_PREFS.find(p=>p[1]===c.pref)||['東京都'])[0];
     h+='<button type="button" class="cineprefbtn" onclick="cinemaOpenPrefSheet()">'+esc(prefName)+' ▾</button>';
     if(c.prefSheet){
-      h+='<div class="cineprefsheet" onclick="if(event.target===this)cinemaClosePrefSheet()"><div class="cineprefcard">'
-        +'<h3>都道府県を選ぶ</h3><div class="cineprefgrid">'
-        +CINEMA_PREFS.map(p=>'<button type="button" class="btn'+(p[1]===c.pref?' on':'')+'" onclick="cinemaSetPref('+p[1]+')">'+p[0]+'</button>').join('')
-        +'</div></div></div>';
+      /* v3.9.170 都道府県47はホイール式（生成りシート・完了・背景タップ取消） */
+      h+=pickWheelHTML('cineprefwheel','都道府県',
+        CINEMA_PREFS.map(p=>[String(p[1]),p[0]]),String(c.pref),
+        'doneCinemaPrefWheel','cinemaClosePrefSheet','pickwheelwrap');
     }
   } else if(c.tab==='region' && c.area){
     h+='<div class="btnrow" style="margin:0 0 10px"><button type="button" class="btn small" onclick="cinemaBackToAreas()">‹ 地域一覧</button></div>'
@@ -3129,6 +3126,7 @@ function renderCinema(){
     else h+=cinemaResultsHTML();
   }
   setHTMLKeepImgs(body,h);
+  bindPickWheel(); /* v3.9.170 都道府県ホイール */
 }
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
@@ -4335,6 +4333,56 @@ const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yea
   layout:null, atlasCanvas:null, atlasReset:true, atlasDirtyQ:[],
   hiIdx:-1, hiLoading:-1, lastDrawMs:0, drawTimer:0,
   vel:{ x:0, y:0, active:false, age:0 } };
+
+/* v3.9.170 本人「こういう形式もしほかの場所とかほかのアプリにも
+   あったら適用してほしい」: 並び替えのホイール式選択（生成りシート、
+   回して中央の金線の間が選択中、右上完了、背景タップ取消）を
+   共通部品にして、単一選択で選択肢が多い場所へ移植する。
+   opts=[[値,ラベル,件数?],...]。完了で doneFn(値)、背景タップで
+   closeFn()（取消＝今の値を変えない）。 */
+let pickWheel=null;
+function pickWheelHTML(id,title,opts,sel,doneFn,closeFn,wrapClass){
+  /* 開いている間に裏の描き直しが来ても、回した位置（選択中）を巻き戻さない */
+  const keep=(pickWheel && pickWheel.id===id) ? pickWheel.sel : String(sel);
+  pickWheel={ id:id, opts:opts, sel:keep, done:doneFn };
+  return '<div class="recpickwrap'+(wrapClass?' '+wrapClass:'')+'" onclick="if(event.target===this)'+closeFn+'()">'
+    +'<div class="recpick"><div class="rpgrab"></div>'
+    +'<div class="rphead"><h3>'+esc(title)+'</h3><button type="button" class="rpdone" onclick="donePickWheel()">完了</button></div>'
+    +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="'+id+'">'
+    +opts.map((o,i)=>'<div class="rpwitem'+(keep===String(o[0])?' on':'')+'" data-i="'+i+'" onclick="tapPickWheel('+i+')">'
+      +esc(o[1])+(o[2]!=null?'<span class="gcount">'+o[2]+'</span>':'')+'</div>').join('')
+    +'</div></div></div></div>';
+}
+function bindPickWheel(){
+  const w=pickWheel && $(pickWheel.id);
+  if(!w || w.dataset.pwbound) return;
+  w.dataset.pwbound='1';
+  const idx=Math.max(0,pickWheel.opts.findIndex(o=>String(o[0])===pickWheel.sel));
+  w.scrollTop=idx*36;
+  w.addEventListener('scroll',()=>{
+    if(!pickWheel) return;
+    const i2=Math.max(0,Math.min(pickWheel.opts.length-1,Math.round(w.scrollTop/36)));
+    pickWheel.sel=String(pickWheel.opts[i2][0]);
+    w.querySelectorAll('.rpwitem').forEach(el=>el.classList.toggle('on',Number(el.dataset.i)===i2));
+  },{passive:true});
+}
+function tapPickWheel(i){ const w=pickWheel && $(pickWheel.id); if(w) w.scrollTo({top:i*36,behavior:'smooth'}); }
+function donePickWheel(){
+  if(!pickWheel) return;
+  const sel=pickWheel.sel, done=pickWheel.done; pickWheel=null;
+  if(typeof window[done]==='function') window[done](sel);
+}
+/* 年ホイールの並び: すべて→年代すべて→その年代の細かい年（新しい順）→次の年代…。
+   decades は「すべて」を含まない年代一覧、fineFn(年代キー)=細かい年一覧 */
+function yearWheelOptions(decades,fineFn,counts){
+  const out=[['all','すべて',counts?counts.all:undefined]];
+  decades.forEach(d=>{
+    out.push([d[0],d[1]+'すべて',counts?counts[d[0]]:undefined]);
+    fineFn(d[0]).forEach(y=>out.push([y[0],y[1],counts?counts[y[0]]:undefined]));
+  });
+  return out;
+}
+
 /* 壁ジャンル切替（本人2026-12-23「壁の内容をジャンルで切り替えられる
    ように」「TMDb映画ジャンル19種全部＋B級別枠」「B級にZ級入れちゃ
    ダメ。低予算でも作品として成立してるカルト寄りだけ」「Z級はZ級で
@@ -4644,6 +4692,10 @@ async function sphereFetchProvider(pr){
 }
 function sphereGenreBar(){
   const bar=$('spheregenrebar'); if(!bar) return;
+  /* v3.9.170 ホイールを開いている間は、読み込み進捗の描き直しで
+     回転を巻き戻さない（シートが画面を覆っているので裏は古くてよい） */
+  if(SPH.genreOpen && $('wallgenrewheel')) return;
+  if(SPH.yearOpen && $('wallyearwheel')) return;
   const counts=sphereGenreCounts();
   const cur=SPH_GENRES.find(g=>g[0]===(SPH.genre||'all'))||SPH_GENRES[0];
   const curYear=SPH_YEAR_ALL.find(y=>y[0]===(SPH.year||'all'));
@@ -4662,28 +4714,22 @@ function sphereGenreBar(){
     +'" onclick="toggleWallWant()">'+FM_CLIP+'</button>'; /* 本人「見たいリストのマークのボタンでいいよ」: 文字ではなく観たいマーク */
   h+=wallSvcRowHTML();
   if(SPH.genreOpen){
-    h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallGenre()">'
-      +'<div class="recpick"><div class="rpgrab"></div>'
-      +'<div class="rphead"><h3>ジャンル</h3><button type="button" class="rpdone" onclick="closeWallGenre()">閉じる</button></div>'
-      +'<div class="rpgenregrid">'
-      +SPH_GENRES.map(g=>'<button type="button" class="rpchip'+((SPH.genre||'all')===g[0]?' on':'')
-        +'" onclick="setWallGenre(\''+g[0]+'\')"><span>'+esc(g[1])+'</span>'
-        +'<span class="gcount">'+(counts[g[0]]||0)+'</span></button>').join('')
-      +'</div></div></div>';
+    /* v3.9.170 ジャンル26種はホイール式（件数付き） */
+    h+=pickWheelHTML('wallgenrewheel','ジャンル',
+      SPH_GENRES.map(g=>[g[0],g[1],counts[g[0]]||0]),
+      SPH.genre||'all','setWallGenre','closeWallGenre');
   }
   if(SPH.yearOpen){
-    /* v3.9.87 壁の年も検索の年シートと同じ形: 年代ボタンだけ並べ、矢印で
-       細かい年が下に出る。開いている間は「すべて」と他の年代は隠す。
-       件数は壁のジャンルと同じく付ける。 */
-    h+='<div class="recpickwrap" onclick="if(event.target===this)closeWallYear()">'
-      +'<div class="recpick"><div class="rpgrab"></div>'
-      +'<div class="rphead"><h3>年</h3><button type="button" class="rpdone" onclick="closeWallYear()">閉じる</button></div>'
-      +'<div class="rpgenregrid">'+wallYearPopupHTML()+'</div></div></div>';
+    /* v3.9.170 年もホイール式: すべて→年代すべて→細かい年が1本に並ぶ（件数付き） */
+    h+=pickWheelHTML('wallyearwheel','年',
+      yearWheelOptions(SPH_DECADES.slice(1),wallYearFine,sphereYearCounts(SPH_YEAR_ALL)),
+      SPH.year||'all','setWallYear','closeWallYear');
   }
   bar.innerHTML=h;
+  bindPickWheel();
 }
 function openWallGenre(){ SPH.genreOpen=true; SPH.yearOpen=null; sphereGenreBar(); }
-function closeWallGenre(){ SPH.genreOpen=false; sphereGenreBar(); }
+function closeWallGenre(){ SPH.genreOpen=false; pickWheel=null; sphereGenreBar(); }
 function setWallGenre(key){
   if(!SPH_GENRES.some(g=>g[0]===key)) return;
   sphereInertiaCancel();
@@ -4694,7 +4740,6 @@ function setWallGenre(key){
   sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
 }
 function toggleWallWant(){ setWallGenre((SPH.genre||'all')==='want' ? 'all' : 'want'); } /* v3.9.97 年の隣の観たいボタン */
-let wallYearOpenDecade=null; /* 壁の年シートで開いている年代 */
 function wallYearFine(decadeKey){
   const out=[];
   if(decadeKey==='pre'){ for(let y=1929;y>=1900;y--) out.push(['y'+y,y+'年']); return out; }
@@ -4703,43 +4748,12 @@ function wallYearFine(decadeKey){
   for(let y=Math.min(d+9,nowY);y>=d;y--) out.push(['y'+y,y+'年']);
   return out;
 }
-function wallYearPopupHTML(){
-  const cur=SPH.year||'all';
-  const counts=sphereYearCounts(SPH_YEAR_ALL);
-  const chip=(k,label,extra)=>'<button type="button" class="rpchip'+(cur===k?' on':'')+(extra||'')
-    +'" onclick="setWallYear(\''+k+'\')"><span>'+esc(label)+'</span>'
-    +'<span class="gcount">'+(counts[k]||0)+'</span></button>';
-  let h=wallYearOpenDecade ? '' : chip('all','すべて');
-  SPH_DECADES.slice(1).forEach(d=>{
-    if(wallYearOpenDecade && wallYearOpenDecade!==d[0]) return;
-    const open=wallYearOpenDecade===d[0];
-    const inDecade=cur===d[0] || wallYearFine(d[0]).some(y=>y[0]===cur);
-    h+='<button type="button" class="rpchip'+(inDecade?' on':'')+(open?' open':'')
-      +'" onclick="toggleWallYearDecade(\''+d[0]+'\')"><span>'+esc(d[1])
-      +'</span><span class="gcount">'+(counts[d[0]]||0)+'</span><span class="decarr">›</span></button>';
-    if(open){
-      h+='<div class="rpyearfine">'+chip(d[0],d[1]+'すべて')
-        +wallYearFine(d[0]).map(y=>chip(y[0],y[1])).join('')+'</div>';
-    }
-  });
-  return h;
-}
-function toggleWallYearDecade(k){
-  wallYearOpenDecade=(wallYearOpenDecade===k)?null:k;
-  sphereGenreBar();
-}
-function openWallYear(){
-  SPH.yearOpen=true; SPH.genreOpen=false;
-  const cur=SPH.year||'all';
-  wallYearOpenDecade=SPH_DECADES.slice(1).map(d=>d[0])
-    .find(k=>cur===k || wallYearFine(k).some(y=>y[0]===cur)) || null;
-  sphereGenreBar();
-}
-function closeWallYear(){ SPH.yearOpen=null; wallYearOpenDecade=null; sphereGenreBar(); }
+function openWallYear(){ SPH.yearOpen=true; SPH.genreOpen=false; sphereGenreBar(); }
+function closeWallYear(){ SPH.yearOpen=null; pickWheel=null; sphereGenreBar(); }
 function setWallYear(k){
   if(!SPH_YEAR_ALL.some(y=>y[0]===k)) return;
   sphereInertiaCancel();
-  SPH.year=k; SPH.yearOpen=null; wallYearOpenDecade=null;
+  SPH.year=k; SPH.yearOpen=null;
   if(typeof UI!=='undefined'){ UI.wallYear=k; saveUI(); }
   sphereApplyGenre();
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
@@ -6271,7 +6285,6 @@ const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','ア�
   ['PL','ポーランド','pl'],['CZ','チェコ','cs'],['HU','ハンガリー','hu']];
 const searchFilter={ genre:'all', year:'all', country:'all' };
 let searchFilterOpen=null;
-let searchYearOpenDecade=null; /* 年ポップアップで開いている年代 */
 function searchFilterActive(){
   return searchFilter.genre!=='all' || searchFilter.year!=='all' || searchFilter.country!=='all';
 }
@@ -6362,69 +6375,24 @@ function searchFilterBarHTML(){
       ? '<button type="button" class="tagchip" onclick="clearSearchFilter()">絞り込みを消す</button>' : '')
     +'</div>';
   if(searchFilterOpen){
+    /* v3.9.170 ジャンル・年・国はホイール式 */
     const key=searchFilterOpen;
     const title={genre:'ジャンル',year:'年',country:'国'}[key];
     const opts= key==='genre'
       ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
-      : key==='year' ? searchYearOptions()
+      : key==='year' ? yearWheelOptions(searchYearDecades(),searchYearFine,null)
       : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
-    h+='<div class="recpickwrap" onclick="if(event.target===this)closeSearchFilter()">'
-      +'<div class="recpick"><div class="rpgrab"></div>'
-      +'<div class="rphead"><h3>'+title+'</h3>'
-      +'<button type="button" class="rpdone" onclick="closeSearchFilter()">閉じる</button></div>'
-      +'<div class="rpgenregrid">'
-      +(key==='year' ? searchYearPopupHTML()
-        : opts.map(o=>'<button type="button" class="rpchip'+(searchFilter[key]===o[0]?' on':'')
-          +'" onclick="setSearchFilter(\''+key+'\',\''+o[0]+'\')"><span>'+esc(o[1])+'</span></button>').join(''))
-      +'</div></div></div>';
+    h+=pickWheelHTML('searchfilterwheel',title,opts,searchFilter[key],
+      'doneSearchFilterWheel','closeSearchFilter');
   }
   return h;
-}
-function searchYearPopupHTML(){
-  /* 年は年代ボタンだけ（本人2026-12-23「これみにくいからさ、20年代とかの
-     やつはそのままでボタンの中に矢印みたいなのつけて押すと細かいの
-     出るようにして」）: ボタンの中の矢印›を押すとその年代の細かい年が
-     下に出る。年代そのものは展開先の先頭「◯年代すべて」で選べる。 */
-  const cur=searchFilter.year;
-  /* v3.9.87 本人「年代のどれか開いてる時は他非表示にして欲しい。みにくいから」:
-     年代を開いている間は「すべて」と他の年代を出さず、開いた年代と
-     その細かい年だけにする。開いた年代をもう一度押して閉じると全部戻る。 */
-  let h=searchYearOpenDecade ? ''
-    : '<button type="button" class="rpchip'+(cur==='all'?' on':'')
-    +'" onclick="setSearchFilter(\'year\',\'all\')"><span>すべて</span></button>';
-  searchYearDecades().forEach(d=>{
-    if(searchYearOpenDecade && searchYearOpenDecade!==d[0]) return;
-    const open=searchYearOpenDecade===d[0];
-    const inDecade=cur===d[0] || searchYearFine(d[0]).some(y=>y[0]===cur);
-    h+='<button type="button" class="rpchip'+(inDecade?' on':'')+(open?' open':'')
-      +'" onclick="toggleSearchYearDecade(\''+d[0]+'\')"><span>'+esc(d[1])
-      +'</span><span class="decarr">›</span></button>';
-    if(open){
-      h+='<div class="rpyearfine">'
-        +'<button type="button" class="rpchip'+(cur===d[0]?' on':'')
-        +'" onclick="setSearchFilter(\'year\',\''+d[0]+'\')"><span>'+esc(d[1])+'すべて</span></button>'
-        +searchYearFine(d[0]).map(y=>'<button type="button" class="rpchip'+(cur===y[0]?' on':'')
-          +'" onclick="setSearchFilter(\'year\',\''+y[0]+'\')"><span>'+esc(y[1])+'</span></button>').join('')
-        +'</div>';
-    }
-  });
-  return h;
-}
-function toggleSearchYearDecade(k){
-  searchYearOpenDecade=(searchYearOpenDecade===k)?null:k;
-  renderSearchHead();
 }
 function openSearchFilter(key){
   hideSearchHist(); searchFilterOpen=key;
-  if(key==='year'){
-    /* 今選んでいる年が属する年代を開いた状態で出す */
-    const cur=searchFilter.year;
-    searchYearOpenDecade=searchYearDecades().map(d=>d[0])
-      .find(k=>cur===k || searchYearFine(k).some(y=>y[0]===cur)) || null;
-  }
   renderSearchHead();
 }
-function closeSearchFilter(){ hideSearchHist(); searchFilterOpen=null; renderSearchHead(); }
+function closeSearchFilter(){ hideSearchHist(); searchFilterOpen=null; pickWheel=null; renderSearchHead(); }
+function doneSearchFilterWheel(val){ if(searchFilterOpen) setSearchFilter(searchFilterOpen,val); }
 function setSearchFilter(key,val){
   hideSearchHist();
   if(!Object.prototype.hasOwnProperty.call(searchFilter,key)) return;
@@ -8727,6 +8695,7 @@ function personLocalCardHTML(p){
    性別・出身地はTMDb人物詳細（gender / place_of_birth）を
    端末に覚えて使い回す。分からない人は不明として正直に出す。 */
 let castGender='all', castCountry='all', castRole='all', castListSort='count', castAge='all';
+let castCountryOpen=false; /* v3.9.170 国はホイール式シート */
 const LS_PERSONMETA='movie.personmeta.v1';
 let personMetaCache=null, personMetaFetching=false;
 function loadPersonMeta(){
@@ -8796,10 +8765,10 @@ function castFilterHTML(stats){
     +chip('gender','2','男性',castGender)+chip('gender','0','不明',castGender)
     +chip('role','all','役割すべて',castRole)+chip('role','cast','出演',castRole)+chip('role','director','監督',castRole)
     +'</div>';
-  h+='<div class="chiprow"><select class="selin" aria-label="国で絞り込む" onchange="setCastFilter(\'country\',this.value)">'
-    +'<option value="all"'+(castCountry==='all'?' selected':'')+'>国すべて</option>'
-    +countryList.map(c=>'<option value="'+escA(c)+'"'+(castCountry===c?' selected':'')+'>'+esc(c)+'（'+countries[c]+'）</option>').join('')
-    +'</select>'
+  /* v3.9.170 国は選択肢が多いのでホイール式（性別・役割・年齢・並び順は少数で見比べるチップのまま） */
+  h+='<div class="chiprow"><button type="button" class="tagchip'+(castCountry!=='all'?' on':'')
+    +'" aria-label="国で絞り込む" onclick="openCastCountry()">国：'
+    +esc(castCountry==='all'?'すべて':castCountry)+' ▾</button>'
     +chip('age','all','年齢すべて',castAge)+chip('age','10s','10代以下',castAge)
     +chip('age','20s','20代',castAge)+chip('age','30s','30代',castAge)
     +chip('age','40s','40代',castAge)+chip('age','50s','50代',castAge)
@@ -8807,8 +8776,16 @@ function castFilterHTML(stats){
     +'</div><div class="chiprow">'
     +chip('sort','count','本数順',castListSort)+chip('sort','name','名前順',castListSort)+chip('sort','pop','人気順',castListSort)
     +'</div>';
+  if(castCountryOpen){
+    h+=pickWheelHTML('castcountrywheel','国',
+      [['all','すべて']].concat(countryList.map(c=>[c,c,countries[c]])),
+      castCountry,'doneCastCountryWheel','closeCastCountry');
+  }
   return h;
 }
+function openCastCountry(){ castCountryOpen=true; renderCast(); }
+function closeCastCountry(){ castCountryOpen=false; pickWheel=null; renderCast(); }
+function doneCastCountryWheel(v){ castCountryOpen=false; setCastFilter('country',v); }
 function applyCastFilters(list){
   let out=list.filter(p=>{
     if(castRole==='cast' && !p.castFilms.length) return false;
@@ -8891,6 +8868,7 @@ function renderCast(){
   scanProviders();
   wireCardMarqueesIn(body);
   bindPersonWheel();
+  bindPickWheel(); /* v3.9.170 国ホイール */
   ensureCastData();
 }
 
@@ -9060,6 +9038,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.170', d:'2026年12月26日', notes:['選択肢が多い場所を、並び替えと同じホイール式選択（下シートを回して中央の金線の間が選択中、右上完了、背景タップで取消）にそろえた。壁のジャンルと年、検索と予告のジャンル・年・国、映画館検索の都道府県、キャスト一覧の国が対象。年は「◯年代すべて」と細かい年が1本のホイールに並ぶ','サブスクのアイコン（複数選べる・絵で選ぶ）、タグ一覧（眺めて発見する）、映画館の地域（主要地域と五十音で探す）、日付・上映時刻、星評価、ポスターのバリエーション、少数で見比べる切替（選抜・性別・年齢・役割・並び順・テーマ等）は、今の形の方が合うのでそのまま'] },
   { v:'3.9.169', d:'2026年12月26日', notes:['観たと観たいを同時に付けられるようにした。観た映画をもう一度観たい、という使い方ができる。カード帯・詳細・壁・予告のどこでも観た／観たいは独立したトグルで、記録画面では両方付いた作品が観たにも観たいにも出る。ポスターは観たが付いていればいいやつのまま','公開予定・上映中の旗を一覧カードにもちゃんと出すようにした。詳細で分かった日本公開日は一覧へ戻し、登録した公開予定作品は個別に確認する。検索・人物・記録・おすすめ・壁で旗が出る'] },
    { v:'3.9.168', d:'2026年12月26日', notes:['アプリアイコンを新しくした。一粒ポップコーン、臙脂と生成りの縞、和風の配色。ホーム画面のアイコンはショートカットを削除して追加し直すと変わる。'] },
   { v:'3.9.167', d:'2026年12月26日', notes:[
@@ -10381,6 +10360,7 @@ function renderSearchHead(){
      入力欄には触れないのでIME合成は壊れない v3.9.29） */
   h+='<div id="searchhistwrap">'+searchHistHTML()+'</div>';
   setHTMLKeepImgs(wrap,h);
+  bindPickWheel(); /* v3.9.170 絞り込みホイール */
 }
 function setSearchKind(k){
   if(!SEARCH_KINDS.some(x=>x[0]===k)) return;
@@ -10389,7 +10369,7 @@ function setSearchKind(k){
      いたため、切り替えると新しい種類の空の入力が出て消えた。
      入力中の言葉は切り替え先へそのまま引き継いで検索し直す */
   const carry=(searchMode==='input') ? String(searchQueryOf()||'') : '';
-  searchKind=k; searchFilterOpen=null;
+  searchKind=k; searchFilterOpen=null; pickWheel=null;
   if(k==='cast') searchProvider=null;
   renderSearch();
   if(carry.trim() && carry!==String(searchQueryOf()||'')){
@@ -10673,7 +10653,7 @@ function openTvDetail(i){
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
   observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false,
-  filter:{ source:'all', genre:'all', year:'all', country:'all' }, filterOpen:null, yearDecade:null,
+  filter:{ source:'all', genre:'all', year:'all', country:'all' }, filterOpen:null,
   kind:'movie', svcTab:'flatrate', providers:[] }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理。v3.9.125 filter: 予告の上の選抜・ジャンル・年・国 */
 /* v3.9.125 選抜: 今までの候補の源（公開中・公開予定・人気・高評価）を
    選べるようにする。ジャンル・年・国は検索と同じ選択肢
@@ -10738,7 +10718,7 @@ function setTrailerKind(k){
     trailerStop(); searchKind='cast'; showView('search'); return;
   }
   if(['movie','drama','anime'].indexOf(k)<0 || TR.kind===k) return;
-  TR.kind=k; TR.filterOpen=null;
+  TR.kind=k; TR.filterOpen=null; pickWheel=null;
   trailerReloadFeed();
 }
 function setTrailerSvcTab(t){
@@ -10768,45 +10748,25 @@ function toggleTrailerProvider(id){
   else TR.providers=TR.providers.concat([{ id:pr.id, name:pr.name }]);
   trailerReloadFeed();
 }
-function trailerYearPopupHTML(){
-  /* 検索・壁の年シートと同じ形: 年代を開いている間は他を隠す（v3.9.87） */
-  const cur=TR.filter.year;
-  let h=TR.yearDecade ? ''
-    : '<button type="button" class="rpchip'+(cur==='all'?' on':'')
-    +'" onclick="setTrailerFilter(\'year\',\'all\')"><span>すべて</span></button>';
-  searchYearDecades().forEach(d=>{
-    if(TR.yearDecade && TR.yearDecade!==d[0]) return;
-    const open=TR.yearDecade===d[0];
-    const inDecade=cur===d[0] || searchYearFine(d[0]).some(y=>y[0]===cur);
-    h+='<button type="button" class="rpchip'+(inDecade?' on':'')+(open?' open':'')
-      +'" onclick="toggleTrailerYearDecade(\''+d[0]+'\')"><span>'+esc(d[1])
-      +'</span><span class="decarr">›</span></button>';
-    if(open){
-      h+='<div class="rpyearfine">'
-        +'<button type="button" class="rpchip'+(cur===d[0]?' on':'')
-        +'" onclick="setTrailerFilter(\'year\',\''+d[0]+'\')"><span>'+esc(d[1])+'すべて</span></button>'
-        +searchYearFine(d[0]).map(y=>'<button type="button" class="rpchip'+(cur===y[0]?' on':'')
-          +'" onclick="setTrailerFilter(\'year\',\''+y[0]+'\')"><span>'+esc(y[1])+'</span></button>').join('')
-        +'</div>';
-    }
-  });
-  return h;
-}
 function trailerFilterSheetHTML(){
   const key=TR.filterOpen; if(!key) return '';
   const title={source:'選抜',genre:'ジャンル',year:'年',country:'国'}[key];
-  const opts= key==='source' ? TR_SOURCES
-    : key==='genre' ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
-    : key==='year' ? searchYearOptions()
-    : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
+  /* v3.9.170 ジャンル・年・国はホイール式。選抜は5つで一目見比べられるのでグリッドのまま */
+  if(key!=='source'){
+    const opts= key==='genre'
+      ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
+      : key==='year' ? yearWheelOptions(searchYearDecades(),searchYearFine,null)
+      : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
+    return pickWheelHTML('trfilterwheel',title,opts,TR.filter[key],
+      'doneTrailerFilterWheel','closeTrailerFilter');
+  }
   return '<div class="recpickwrap" onclick="if(event.target===this)closeTrailerFilter()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
     +'<div class="rphead"><h3>'+title+'</h3>'
     +'<button type="button" class="rpdone" onclick="closeTrailerFilter()">閉じる</button></div>'
     +'<div class="rpgenregrid">'
-    +(key==='year' ? trailerYearPopupHTML()
-      : opts.map(o=>'<button type="button" class="rpchip'+(TR.filter[key]===o[0]?' on':'')
-        +'" onclick="setTrailerFilter(\''+key+'\',\''+o[0]+'\')"><span>'+esc(o[1])+'</span></button>').join(''))
+    +TR_SOURCES.map(o=>'<button type="button" class="rpchip'+(TR.filter[key]===o[0]?' on':'')
+      +'" onclick="setTrailerFilter(\''+key+'\',\''+o[0]+'\')"><span>'+esc(o[1])+'</span></button>').join('')
     +'</div></div></div>';
 }
 function trailerFilterRefresh(){
@@ -10815,31 +10775,24 @@ function trailerFilterRefresh(){
   if(bar){ const tmp=document.createElement('div'); tmp.innerHTML=trailerFilterBarHTML();
     bar.replaceWith(tmp.firstChild); }
   const sh=$('trfiltersheet'); if(sh) sh.innerHTML=trailerFilterSheetHTML();
+  bindPickWheel(); /* v3.9.170 絞り込みホイール */
 }
 function openTrailerFilter(key){
   TR.filterOpen=key;
-  if(key==='year'){
-    const cur=TR.filter.year;
-    TR.yearDecade=searchYearDecades().map(d=>d[0])
-      .find(k=>cur===k || searchYearFine(k).some(y=>y[0]===cur)) || null;
-  }
   trailerFilterRefresh();
 }
-function closeTrailerFilter(){ TR.filterOpen=null; trailerFilterRefresh(); }
-function toggleTrailerYearDecade(k){
-  TR.yearDecade=(TR.yearDecade===k)?null:k;
-  trailerFilterRefresh();
-}
+function closeTrailerFilter(){ TR.filterOpen=null; pickWheel=null; trailerFilterRefresh(); }
+function doneTrailerFilterWheel(val){ if(TR.filterOpen) setTrailerFilter(TR.filterOpen,val); }
 function setTrailerFilter(key,val){
   if(!Object.prototype.hasOwnProperty.call(TR.filter,key)) return;
   if(TR.filter[key]===val){ closeTrailerFilter(); return; }
-  TR.filter[key]=val; TR.filterOpen=null; TR.yearDecade=null;
+  TR.filter[key]=val; TR.filterOpen=null;
   trailerReloadFeed();
 }
 function clearTrailerFilter(){
   TR.filter={ source:'all', genre:'all', year:'all', country:'all' };
   TR.providers=[];
-  TR.filterOpen=null; TR.yearDecade=null;
+  TR.filterOpen=null;
   trailerReloadFeed();
 }
 function trailerReloadFeed(){
@@ -11821,7 +11774,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.169';
+const APP_VERSION='3.9.170';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
