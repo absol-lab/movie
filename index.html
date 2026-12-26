@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.175">
+<meta name="app-version" content="3.9.176">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1953,6 +1953,7 @@ async function dedupePosterVariants(items){
 }
 function prefetchPosterVariants(ctx){
   if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
+  if(!posterChangeAllowed(ctx.tmdbId, ctx.mediaType||'movie')) return; /* v3.9.176 観た以外は一覧自体出さないので先読みもしない */
   const key=(ctx.mediaType||'movie')+':'+ctx.tmdbId;
   const c=pzVarLoad()[key];
   if(c && Date.now()-(c.at||0)<7*24*3600*1000) return;
@@ -2017,6 +2018,7 @@ function openPosterZoom(el){
   pz.classList.add('open');
   const ctx=LB;
   if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
+  if(!posterChangeAllowed(ctx.tmdbId, ctx.mediaType||'movie')) return; /* v3.9.176 観た以外は拡大だけ、バリアント一覧は出さない */
   const curPath=posterPathOf(cur);
   const key=(ctx.mediaType||'movie')+':'+ctx.tmdbId;
   const cached=pzVarLoad()[key];
@@ -2034,6 +2036,7 @@ function openPosterZoom(el){
 }
 function selectPosterVariant(el){
   const path=el.getAttribute('data-path'); if(!path) return;
+  if(!PZCTX || !posterChangeAllowed(PZCTX.tmdbId, PZCTX.mediaType||'movie')) return; /* v3.9.176 観ただけ変更可 */
   const main=$('pzimg');
   const sel=++PZSEL;
   main.onerror=null;
@@ -2058,7 +2061,8 @@ function selectPosterVariant(el){
      選んだ1枚を確定ポスターのキャッシュへ手動選択として保存し、
      カード・詳細・壁で同じものを使う。自動の再取得で上書きしない。 */
   if(PZCTX && PZCTX.tmdbId){
-    posterCacheLoad()[(PZCTX.mediaType||'movie')+':'+PZCTX.tmdbId]={ path:path, at:Date.now(), manual:1 };
+    const _pk=(PZCTX.mediaType||'movie')+':'+PZCTX.tmdbId, _prev=posterCacheLoad()[_pk]||{};
+    posterCacheLoad()[_pk]={ path:(_prev.manualPath||_prev.manual)?path:(_prev.path||path), comPath:_prev.comPath||null, manualPath:path, at:Date.now(), manual:1, v:2 };
     schedulePosterCacheSave();
     const dimg=document.querySelector('.dposter img');
     if(dimg) dimg.src='https://image.tmdb.org/t/p/w342'+path;
@@ -7638,13 +7642,22 @@ function posterModeFor(tmdbId, mediaType){
   const f=DB.films.find(x=>effectiveTmdbId(x)===tmdbId);
   return (f && f.status==='watched') ? 'art' : 'commercial';
 }
+/* v3.9.176 本人「ポスターを変えれるのは見たに入ったやつだけでいいよ。
+   それ以外はわかりやすい商業広告でおねがい」: バリアント変更は
+   観た作品だけ。観た以外は商業用固定で、前に選んだ手動バリアントが
+   残っていても商業用に戻す（手動選択自体は残し、観たに戻れば効く） */
+function posterChangeAllowed(tmdbId, mediaType){
+  return posterModeFor(tmdbId, mediaType)==='art';
+}
 function bestPosterPath(tmdbId, mediaType){
   if(!tmdbId) return null;
   const e=posterCacheLoad()[(mediaType||'movie')+':'+tmdbId];
   if(!e) return null;
-  if(e.manual) return e.path; /* v3.9.159 手動で選んだバリアントは切替より優先 */
-  /* v3.9.159 商業用が無い/未取得の作品はいいやつで代替（プレートにしない） */
-  return posterModeFor(tmdbId, mediaType)==='commercial' ? (e.comPath||e.path) : e.path;
+  if(posterChangeAllowed(tmdbId, mediaType))
+    return e.manualPath || e.path; /* 観た: 手動バリアント最優先、無ければいいやつ */
+  /* 観た以外: 商業用固定。手動だけ残って商業用未取得なら null で
+     取り直させる（手動の絵を商業用の代わりに出さない） */
+  return e.comPath || ((e.manual||e.manualPath) ? null : e.path);
 }
 function bestPosterUrl(tmdbId, mediaType, size){
   const path=bestPosterPath(tmdbId, mediaType);
@@ -7733,7 +7746,7 @@ function pickCommercialPoster(posters, originLang){
 function fetchBestPoster(tmdbId, mediaType, originLang, prio){
   const key=(mediaType||'movie')+':'+tmdbId;
   const cached=posterCacheLoad()[key];
-  if(cached && cached.manual) return Promise.resolve(cached.path);
+  if(cached && cached.manual && posterChangeAllowed(tmdbId, mediaType)) return Promise.resolve(cached.manualPath||cached.path); /* v3.9.176 手動は観ただけ */
   if(cached && cached.v===2 && (Date.now()-cached.at)<30*24*3600*1000 && cached.comPath) return Promise.resolve(bestPosterPath(tmdbId, mediaType)); /* v3.9.159 商業用未取得の旧キャッシュは取り直して両方確定する */ /* v3.9.72 手動選択は自動再取得で上書きしない */
   if(posterInflight[key]) return posterInflight[key];
   if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
@@ -7785,10 +7798,10 @@ function pumpPosterQueue(){
         const path=r && (posterModeFor(job.tmdbId, job.mediaType)==='commercial' ? (r.com||r.art) : r.art);
         if(r && (r.art||r.com)){
           const prev=posterCacheLoad()[job.key];
-          if(!(prev && prev.manual)){
-            posterCacheLoad()[job.key]={ path:r.art||r.com, comPath:r.com||r.art, at:Date.now(), v:2 };
-            schedulePosterCacheSave();
-          }
+          const manualPath=prev ? (prev.manualPath||(prev.manual?prev.path:null)) : null;
+          posterCacheLoad()[job.key]={ path:r.art||r.com, comPath:r.com||r.art, at:Date.now(), v:2 };
+          if(manualPath){ posterCacheLoad()[job.key].manualPath=manualPath; posterCacheLoad()[job.key].manual=1; }
+          schedulePosterCacheSave();
         }
         job.resolve(path||null);
       })
@@ -9080,6 +9093,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.176', d:'2026年12月27日', notes:['ポスターを変えられるのは観たに入った作品だけにした。それ以外は分かりやすい商業用ポスターで固定し、拡大画面のバリアント一覧も出さない。前に選んだバリアントが観た以外に残っていても商業用に戻る'] },
   { v:'3.9.175', d:'2026年12月27日', notes:['詳細「観る」のサービス名が生成りの地に薄い金文字で読めなかったのを、濃い茶に直した'] },
   { v:'3.9.174', d:'2026年12月27日', notes:['どんでん返しを大幅に増やした。厳選31本から161本にし、その先もキーワードを全部網羅して、普通に存在するどんでん返し作品が全部ヒットする形にした。強いキーワードから順に出るので、関係ない作品は下の方に沈む','予測不能も厳選40本から117本に増やし、同じくキーワード全網羅で無限に続く形にした','詳細画面でも、厳選に入っていない作品にキーワードでどんでん返し／予測不能のタグが付くようになった'] },
   { v:'3.9.173', d:'2026年12月27日', notes:['詳細「観る」の配信先を、日本で普通に使える有名サービスだけに絞った。Artifyみたいな海外のマイナーサービスは出さない。見放題・チャンネル・レンタル・購入の全部に適用','配信アイコンの下にサービス名も小さく出すようにした。アイコンだけだと何のサービスか分からないため'] },
@@ -11950,7 +11964,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.175';
+const APP_VERSION='3.9.176';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
