@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.171">
+<meta name="app-version" content="3.9.172">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9047,6 +9047,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.172', d:'2026年12月27日', notes:['ジャンル／タグで検索したら無限に出てくる形にした。通常タグは映画データのキーワード検索をページングして、スクロールするたび次の作品が続く。どんでん返し・予測不能は厳選を先頭に置いて、その先に関連作品が続く。ホラー・SF等の通常ジャンル検索も同じく無限スクロール'] },
   { v:'3.9.171', d:'2026年12月26日', notes:['ジャンル／タグに「予測不能」を作った。どんでん返しが中盤・最後で前提がひっくり返る衝撃作なのに対して、予測不能は全体を通して次に何が起きるか読めず、展開が常識を外れ続ける作品の厳選40本。パラサイト、オールド・ボーイ、ロスト・ハイウェイ、インランド・エンパイア、ロブスター、聖なる鹿殺し、哭声／コクソン、バーニング 劇場版、TITANE／チタン、ミッドサマー等。重なる作品には両方付く。タグ一覧・タグ検索・詳細のタグ・壁のジャンルで同じ形で使える'] },
   { v:'3.9.170', d:'2026年12月26日', notes:['選択肢が多い場所を、並び替えと同じホイール式選択（下シートを回して中央の金線の間が選択中、右上完了、背景タップで取消）にそろえた。壁のジャンルと年、検索と予告のジャンル・年・国、映画館検索の都道府県、キャスト一覧の国が対象。年は「◯年代すべて」と細かい年が1本のホイールに並ぶ','サブスクのアイコン（複数選べる・絵で選ぶ）、タグ一覧（眺めて発見する）、映画館の地域（主要地域と五十音で探す）、日付・上映時刻、星評価、ポスターのバリエーション、少数で見比べる切替（選抜・性別・年齢・役割・並び順・テーマ等）は、今の形の方が合うのでそのまま'] },
   { v:'3.9.169', d:'2026年12月26日', notes:['観たと観たいを同時に付けられるようにした。観た映画をもう一度観たい、という使い方ができる。カード帯・詳細・壁・予告のどこでも観た／観たいは独立したトグルで、記録画面では両方付いた作品が観たにも観たいにも出る。ポスターは観たが付いていればいいやつのまま','公開予定・上映中の旗を一覧カードにもちゃんと出すようにした。詳細で分かった日本公開日は一覧へ戻し、登録した公開予定作品は個別に確認する。検索・人物・記録・おすすめ・壁で旗が出る'] },
@@ -10004,6 +10005,12 @@ function curatedTagsOf(kwRaw, tmdbId){
   return out;
 }
 let tagQuery='', tagList=[], tagSel=null, tagMovies=[], tagMsg='', tagSeq=0, tagTimer=null;
+/* v3.9.172 本人「filmarksとかでジャンルで検索したら無限に出てくるけど、そう言うふうにはできないの？」:
+   タグ／ジャンル一覧は厳選・先頭ページで終わらせず、discoverをページングして
+   無限スクロールで続ける。厳選タグ（どんでん返し／予測不能）は厳選を先頭に置き、
+   その先に関連キーワードの作品が続く。通常タグはキーワードdiscoverがそのまま続く。
+   通常ジャンル（ホラー・SF等）の検索は既にdiscover無限スクロール。 */
+let tagPage=0, tagTotalPages=0, tagLoading=false, tagKwIds=null, tagMoreObserver=null;
 const tagIdCache={};
 async function resolveTagIds(label){
   if(label==='どんでん返し') return ['twist'];
@@ -10034,37 +10041,109 @@ async function selectTagByLabel(label){
   const ids=await resolveTagIds(label);
   selectTag(ids, label);
 }
+async function tagRelatedKwIds(ids){
+  if(ids.indexOf('twist')>=0){
+    const out=[];
+    for(const name of ['plot twist','twist ending','surprise ending']){
+      if(tagIdCache[name]){ out.push(tagIdCache[name]); continue; }
+      try{
+        const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(name));
+        const hit=((j&&j.results)||[]).find(k=>String(k.name).toLowerCase()===name);
+        if(hit){ tagIdCache[name]=hit.id; out.push(hit.id); }
+      }catch(e){}
+    }
+    return out;
+  }
+  if(ids.indexOf('unpred')>=0){
+    const out=[];
+    for(const name of ['surrealism','absurd','mind-bending','psychological thriller','cult film']){
+      if(tagIdCache[name]){ out.push(tagIdCache[name]); continue; }
+      try{
+        const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(name));
+        const hit=((j&&j.results)||[]).find(k=>String(k.name).toLowerCase()===name);
+        if(hit){ tagIdCache[name]=hit.id; out.push(hit.id); }
+      }catch(e){}
+    }
+    return out;
+  }
+  return ids.filter(x=>/^\d+$/.test(String(x)));
+}
+async function fetchTagPage(kwIds, pg){
+  if(!kwIds || !kwIds.length) return { results:[], total_pages:0 };
+  return tmdbFetch('/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=5'
+    +'&with_keywords='+kwIds.join('%7C')+'&page='+pg);
+}
+function mergeTagMovies(list){
+  const seen={}; tagMovies.forEach(m=>{ seen[m.id]=1; });
+  (list||[]).forEach(m=>{
+    if(m && m.id && !seen[m.id] && !isExtraWork(m)){ seen[m.id]=1; tagMovies.push(m); }
+  });
+  tmdbResults=tagMovies;
+}
 async function selectTag(ids, label){
   tagSel={ ids:ids, label:label };
   const seq=++tagSeq;
-  tagMsg='検索中…'; tagMovies=[]; renderTagBody();
+  tagMsg='検索中…'; tagMovies=[]; tagPage=0; tagTotalPages=0; tagKwIds=null; tagLoading=false;
+  renderTagBody();
   if(!getTmdbToken()){ tagMsg=''; renderTagBody(); return; }
   try{
-    let movies=[];
-    if(ids.indexOf('twist')>=0 || ids.indexOf('unpred')>=0){
-      const settled=await Promise.allSettled((ids.indexOf('twist')>=0?TWIST_IDS:UNPREDICTABLE_IDS).map(id=>
+    const curated = ids.indexOf('twist')>=0 ? TWIST_IDS
+      : ids.indexOf('unpred')>=0 ? UNPREDICTABLE_IDS : null;
+    if(curated){
+      const settled=await Promise.allSettled(curated.map(id=>
         tmdbFetch('/movie/'+id+'?language=ja-JP')));
-      movies=settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
+      if(seq!==tagSeq) return;
+      tagMovies=settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
         .filter(m=>m && m.id)
         .sort((a,b)=>(b.vote_average||0)-(a.vote_average||0));
-    } else if(ids.length){
-      const pages=[1,2];
-      const settled=await Promise.allSettled(pages.map(pg=>tmdbFetch(
-        '/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=20'
-        +'&with_keywords='+ids.join('%7C')+'&page='+pg)));
-      const seen={};
-      settled.forEach(r=>{ if(r.status==='fulfilled')
-        ((r.value&&r.value.results)||[]).forEach(m=>{
-          if(m && m.id && !seen[m.id]){ seen[m.id]=1; movies.push(m); } }); });
-      movies.sort((a,b)=>(b.popularity||0)-(a.popularity||0));
+      tmdbResults=tagMovies; tagMsg='';
+      renderTagBody();
+      /* 厳選の先に関連作品が無限に続く */
+      tagKwIds=await tagRelatedKwIds(ids);
+      if(seq!==tagSeq) return;
+      await loadMoreTag(seq);
+      return;
     }
+    tagKwIds=await tagRelatedKwIds(ids);
     if(seq!==tagSeq) return;
-    tagMovies=movies; tmdbResults=movies; tagMsg='';
+    tagMsg='';
+    await loadMoreTag(seq);
   }catch(e){
     if(seq!==tagSeq) return;
-    tagMovies=[]; tagMsg=(e&&e.message)?e.message:String(e);
+    tagMsg=(e&&e.message)?e.message:String(e);
+    renderTagBody();
   }
-  renderTagBody();
+}
+async function loadMoreTag(seqArg){
+  if(tagLoading || !tagSel) return;
+  const seq=(seqArg!=null?seqArg:tagSeq);
+  if(tagPage>0 && tagTotalPages>0 && tagPage>=tagTotalPages) return;
+  if(!tagKwIds){
+    tagKwIds=await tagRelatedKwIds(tagSel.ids);
+    if(seq!==tagSeq) return;
+  }
+  if(!tagKwIds.length){ tagTotalPages=tagPage; renderTagBody(); return; }
+  tagLoading=true; renderTagBody();
+  try{
+    /* 最初は2ページまとめて、その後は1ページずつ無限に */
+    const start=tagPage+1;
+    const pages=tagPage===0 ? [start,start+1] : [start];
+    const settled=await Promise.allSettled(pages.map(pg=>fetchTagPage(tagKwIds,pg)));
+    if(seq!==tagSeq) return;
+    const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    if(ok.length){
+      ok.forEach(j=>mergeTagMovies(j.results||[]));
+      tagPage=pages[pages.length-1];
+      tagTotalPages=Math.max.apply(null, ok.map(j=>j.total_pages||0).concat([tagPage]));
+    } else {
+      tagTotalPages=tagPage;
+    }
+  }catch(e){
+    if(seq!==tagSeq) return;
+    tagTotalPages=tagPage;
+  }
+  tagLoading=false;
+  if(seq===tagSeq) renderTagBody();
 }
 function onTagQueryInput(v){
   tagQuery=v;
@@ -10100,6 +10179,8 @@ function renderTagBody(){
     h+='<div class="secttl">'+esc(tagSel.label)+'</div>';
     if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
     if(tagMovies.length) h+=gridHTML(tagMovies.map((m,i)=>tmdbRowHTML(m,i)).join(''));
+    if(tagKwIds===null || tagPage<tagTotalPages || tagLoading)
+      h+='<div id="tagmore" style="height:1px"></div>'+(tagLoading?'<div class="note">読み込み中…</div>':'');
   } else if(tagQuery.trim()){
     if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
     h+='<div class="chiprow">'+tagList.map((t,i)=>
@@ -10115,6 +10196,14 @@ function renderTagBody(){
   setHTMLKeepImgs(wrap,h);
   const lw=$('librarywrap'); if(lw) lw.innerHTML='';
   wireCardMarqueesIn(wrap); scanPosters();
+  if(tagMoreObserver){ tagMoreObserver.disconnect(); tagMoreObserver=null; }
+  const ts=$('tagmore');
+  if(ts && typeof IntersectionObserver==='function'){
+    tagMoreObserver=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting)) loadMoreTag();
+    },{ rootMargin:'600px 0px' });
+    tagMoreObserver.observe(ts);
+  }
 }
 function tapTagList(i){
   const t=tagList[i]; if(!t) return;
@@ -11789,7 +11878,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.171';
+const APP_VERSION='3.9.172';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
