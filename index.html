@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.167">
+<meta name="app-version" content="3.9.168">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Popcorn</title>
 <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
 <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
-<link rel="icon" type="image/png" href="icon-512.png">
-<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" type="image/png" href="https://lh3.googleusercontent.com/d/1HfGN6tGo-VjS9TnB8yVsLoeBcSGErVQu=w512">
+<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1HfGN6tGo-VjS9TnB8yVsLoeBcSGErVQu=w512">
 <meta name="application-name" content="Popcorn">
 <meta name="apple-mobile-web-app-title" content="Popcorn">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -8983,6 +8983,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+   { v:'3.9.168', d:'2026年12月26日', notes:['アプリアイコンを新しくした。一粒ポップコーン、臙脂と生成りの縞、和風の配色。ホーム画面のアイコンはショートカットを削除して追加し直すと変わる。'] },
   { v:'3.9.167', d:'2026年12月26日', notes:[
     '分類の無限チェックを始めた。人気人物とおすすめ関係者の全作品を事前に広く判定し、週次で対象を広げていく。Disney Channelのシットコムが配信ドラマと誤判定されて残っていたのを直し、ITやツイン・ピークス、Love & Deathみたいな映画クオリティのドラマは残る形にした',
     '人物ページを開いた時の既定を映画タブにした。今までは全部表示で、ドラマやアニメが映画に混ざって見えていた',
@@ -11742,7 +11743,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.167';
+const APP_VERSION='3.9.168';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
