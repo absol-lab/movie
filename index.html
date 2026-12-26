@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.178">
+<meta name="app-version" content="3.9.179">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1787,7 +1787,7 @@ let PZSEQ=0, PZCTX=null, PZSEL=0; const pzPreloaded={};
 /* v3.9.73 本人「ポスター選択、表示されるの遅い」: バリアント一覧は
    詳細を開いた時点で裏で先読みして端末に残す。拡大を開いた時は
    キャッシュから即出し、裏で新しい一覧に差し替える。 */
-const LS_PZVAR='movie.postervariants.v3'; /* v3: 被り落としをやめ全部を順番に並べた一覧（旧キャッシュ破棄） v3.9.178 */
+const LS_PZVAR='movie.postervariants.v4'; /* v4: 似たもの同士を隣に寄せるクラスタリング順（旧キャッシュ破棄） v3.9.179 */
 let pzVarCache=null;
 function pzVarLoad(){ if(!pzVarCache){ try{ pzVarCache=JSON.parse(storeGet(LS_PZVAR)||'{}')||{}; }catch(e){ pzVarCache={}; } } return pzVarCache; }
 function pzVarSave(){ try{ const c=pzVarLoad(), keys=Object.keys(c);
@@ -1949,6 +1949,49 @@ function pzFeatureDistance(a,b){
   for(let i=0;i<a.length;i++) sum+=Math.abs(a[i]-b[i]);
   return sum/a.length;
 }
+/* v3.9.179 本人スクショ付き「似たポスターを近くに並べてほしい。
+   似てるのにすごく離れたところにある」（CURE）:
+   v3.9.178の寄せは塊の代表1枚とだけ比べ、閾値も厳しかったため、
+   色違い・文字違い・反転っぽい版が離れて残った。直し方:
+   (1) 代表だけでなく塊の全員と比べる（鎖つなぎ。A似B、B似Cなら
+       AとCが直接似てなくても同じ塊）。複数塊に当たったら塊同士を合流
+   (2) 明るさの反転（白地⇔黒地）でも同じ絵と分かるよう反転版とも比べる
+   (3) 輪郭（勾配）の形でも比べる。色・明るさ・文字の有無が違っても
+       構図が同じなら近くなる
+   (4) 閾値を緩める。消す判定ではなく並び順だけなので、多少広く
+       寄せても害が小さい */
+function pzGradientGrid(g){
+  const out=new Float32Array(PZ_GRID_W*PZ_GRID_H);
+  for(let j=0;j<PZ_GRID_H;j++) for(let i=0;i<PZ_GRID_W;i++){
+    const x0=g[j*PZ_GRID_W+Math.max(0,i-1)], x1=g[j*PZ_GRID_W+Math.min(PZ_GRID_W-1,i+1)];
+    const y0=g[Math.max(0,j-1)*PZ_GRID_W+i], y1=g[Math.min(PZ_GRID_H-1,j+1)*PZ_GRID_W+i];
+    out[j*PZ_GRID_W+i]=Math.hypot(x1-x0,y1-y0);
+  }
+  return pzNormalizeGrid(out);
+}
+function pzNegGrid(g){
+  const out=new Float32Array(g.length);
+  for(let i=0;i<g.length;i++) out[i]=-g[i];
+  return out;
+}
+function pzSimilarPoster(a,b){
+  /* a,b は {g, feat, grad, gradFeat}。色は見ない */
+  if(!a || !b || !a.g || !b.g) return false;
+  /* まず軽い特徴量で候補を絞る（反転は特徴量を符号反転して比べる） */
+  const fd=pzFeatureDistance(a.feat,b.feat);
+  let fdNeg=Infinity;
+  if(a.feat && b.feat){
+    let sum=0;
+    for(let i=0;i<a.feat.length;i++) sum+=Math.abs(a.feat[i]+b.feat[i]);
+    fdNeg=sum/a.feat.length;
+  }
+  const gd=pzFeatureDistance(a.gradFeat,b.gradFeat);
+  if(Math.min(fd,fdNeg)>1.05 && gd>1.05) return false;
+  if(fd<=1.05 && pzGridDistance({ g:a.g }, { g:b.g })<0.62) return true;
+  if(fdNeg<=1.05 && pzGridDistance({ g:a.g }, { g:pzNegGrid(b.g) })<0.62) return true;
+  if(gd<=1.05 && pzGridDistance({ g:a.grad }, { g:b.grad })<0.68) return true;
+  return false;
+}
 async function groupPosterVariants(items){
   const list=(items||[]).filter(Boolean)
     .map(it=>typeof it==='string' ? { path:it } : it)
@@ -1966,26 +2009,32 @@ async function groupPosterVariants(items){
     })());
   }
   await Promise.all(workers);
-  /* 同じ絵（色違い・文字違い・拡大違い含む）を隣同士に寄せる。
-     塊の位置は一番いい1枚（並びの先頭）の場所、塊の中は元の順番。
-     色は見ない（色違いを離さない）。何も消さない。 */
-  const clusters=[]; /* {rep, feat, members:[path]} */
-  list.forEach((it,i)=>{
-    const g=grids[i];
-    const feat=g ? pzFeature(g) : null;
-    let target=null;
-    if(g){
-      for(const c of clusters){
-        if(!c.rep) continue;
-        if(pzFeatureDistance(feat,c.feat)>0.85) continue; /* 明らかに違う絵は精密判定を省く */
-        if(pzGridDistance({ g:g.g }, { g:c.rep.g })<0.50){ target=c; break; }
-      }
-    }
-    if(target) target.members.push(it.path);
-    else clusters.push({ rep:g, feat:feat, members:[it.path] });
+  const meta=grids.map(g=>{
+    if(!g) return null;
+    const grad=pzGradientGrid(g.g);
+    return { g:g.g, feat:pzFeature(g), grad:grad, gradFeat:pzFeature({ g:grad }) };
   });
+  /* 鎖つなぎクラスタリング: 塊の全員と比べ、当たった塊は全部合流する。
+     塊の位置は一番いい1枚（元の並びの先頭）の場所、塊の中は元の順
+     （いいやつ→原語→日本語→英語→その他、解像度・票順）。何も消さない。 */
+  let clusters=[]; /* {members:[index]} */
+  list.forEach((it,i)=>{
+    const hit=[];
+    if(meta[i]){
+      clusters.forEach(c=>{
+        if(c.members.some(m=>meta[m] && pzSimilarPoster(meta[i],meta[m]))) hit.push(c);
+      });
+    }
+    if(!hit.length){ clusters.push({ members:[i] }); return; }
+    const merged={ members:[i] };
+    hit.forEach(c=>{ merged.members=merged.members.concat(c.members); });
+    merged.members.sort((x,y)=>x-y);
+    clusters=clusters.filter(c=>hit.indexOf(c)<0);
+    clusters.push(merged);
+  });
+  clusters.sort((a,b)=>a.members[0]-b.members[0]);
   const out=[];
-  clusters.forEach(c=>c.members.forEach(path=>out.push(path)));
+  clusters.forEach(c=>c.members.forEach(i=>out.push(list[i].path)));
   return out;
 }
 function prefetchPosterVariants(ctx){
@@ -9132,6 +9181,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.179', d:'2026年12月27日', notes:['バリアントポスターで、似たもの同士が離れた所にあったのを直した。同じ絵柄の色違い・文字違い・白地黒地の違いでも隣り合うよう、似ている判定を強くして鎖つなぎで寄せる形にした。塊の中はいいやつ→原語版→日本語版→英語版の順'] },
   { v:'3.9.178', d:'2026年12月27日', notes:['バリアントポスターの被り落としをやめて、似たようなものも含めて全部出すようにした。その代わり順番をちゃんと並べる。いいやつ（文字なし）→原語版→日本語版→英語版→その他言語の順で、同じ階層では解像度と票の高い順。同じ絵の色違い・文字違いは隣同士に寄せて見やすくした'] },
   { v:'3.9.177', d:'2026年12月27日', notes:['どんでん返しと予測不能を、ネット上のランキングを全部調べて上から順に並べ替えた。どんでん返しは日本・海外18ランキング、予測不能は11ランキングを集計して、たくさん出てくる作品・上位の作品ほど前に来る。厳選はどんでん返し161本から203本、予測不能117本から173本に増えた（ピエロがお前を嘲笑う、コンフィデンスマンJP、鑑定士と顔のない依頼人、ホーリー・マウンテン、マルホランド・ドライブ、パプリカ、イレイザーヘッド等を追加）','セブンやミストみたいな衝撃ラストだけのものは、ランキング上位でもどんでん返しには入れていない'] },
   { v:'3.9.176', d:'2026年12月27日', notes:['ポスターを変えられるのは観たに入った作品だけにした。それ以外は分かりやすい商業用ポスターで固定し、拡大画面のバリアント一覧も出さない。前に選んだバリアントが観た以外に残っていても商業用に戻る'] },
@@ -12010,7 +12060,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.178';
+const APP_VERSION='3.9.179';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
