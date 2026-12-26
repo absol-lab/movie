@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.179">
+<meta name="app-version" content="3.9.180">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2147,7 +2147,7 @@ function selectPosterVariant(el){
      カード・詳細・壁で同じものを使う。自動の再取得で上書きしない。 */
   if(PZCTX && PZCTX.tmdbId){
     const _pk=(PZCTX.mediaType||'movie')+':'+PZCTX.tmdbId, _prev=posterCacheLoad()[_pk]||{};
-    posterCacheLoad()[_pk]={ path:(_prev.manualPath||_prev.manual)?path:(_prev.path||path), comPath:_prev.comPath||null, manualPath:path, at:Date.now(), manual:1, v:2 };
+    posterCacheLoad()[_pk]={ path:_prev.comPath||_prev.path||path, comPath:_prev.comPath||null, manualPath:path, at:Date.now(), manual:1, v:2 }; /* v3.9.180 商業用は残し、手動はmanualPath */
     schedulePosterCacheSave();
     const dimg=document.querySelector('.dposter img');
     if(dimg) dimg.src='https://image.tmdb.org/t/p/w342'+path;
@@ -7721,31 +7721,34 @@ function posterCacheLoad(){
   catch(e){ posterCache={}; }
   return posterCache;
 }
-/* v3.9.165 本人「まだなんもしてないやつが商業用で、見たリストに
-   入ったらいいやつの表示」: 観た作品だけいいやつ（文字なしアート
-   優先）。未見・観たいは商業用（題名が大きく何の映画か一発で
-   分かる。観たいはこれから見るので商業用のまま） */
+/* v3.9.180 本人「ポスター勝手に変わってるんだけど」「とりあえず
+   全て商業用広告でいい。一般的なやつね。見たに登録された時も。
+   ただし見たに登録されたやつだけバリアントポスターに変えられる」:
+   原因は v3.9.165 の自動切替（観たに入った瞬間にいいやつへ差し替え）。
+   いいやつ自動切替は廃止。既定は全作品、観た登録時も含めて商業用
+   （一般的な題名入り本ポスター）。観た作品だけバリアントに変えられ、
+   手動で選んだものはそのまま効く。観たを外したら商業用に戻る。 */
 function posterModeFor(tmdbId, mediaType){
-  if(!tmdbId || typeof DB==='undefined' || !DB.films) return 'commercial';
-  const f=DB.films.find(x=>effectiveTmdbId(x)===tmdbId);
-  return (f && f.status==='watched') ? 'art' : 'commercial';
+  return 'commercial'; /* v3.9.180 状態で勝手に切り替えない */
 }
-/* v3.9.176 本人「ポスターを変えれるのは見たに入ったやつだけでいいよ。
-   それ以外はわかりやすい商業広告でおねがい」: バリアント変更は
-   観た作品だけ。観た以外は商業用固定で、前に選んだ手動バリアントが
-   残っていても商業用に戻す（手動選択自体は残し、観たに戻れば効く） */
+function isWatchedFilm(tmdbId, mediaType){
+  if(!tmdbId || typeof DB==='undefined' || !DB.films) return false;
+  const f=DB.films.find(x=>effectiveTmdbId(x)===tmdbId);
+  return !!(f && f.status==='watched');
+}
+/* v3.9.176 本人「ポスターを変えれるのは見たに入ったやつだけでいいよ」 */
 function posterChangeAllowed(tmdbId, mediaType){
-  return posterModeFor(tmdbId, mediaType)==='art';
+  return isWatchedFilm(tmdbId, mediaType);
 }
 function bestPosterPath(tmdbId, mediaType){
   if(!tmdbId) return null;
   const e=posterCacheLoad()[(mediaType||'movie')+':'+tmdbId];
   if(!e) return null;
-  if(posterChangeAllowed(tmdbId, mediaType))
-    return e.manualPath || e.path; /* 観た: 手動バリアント最優先、無ければいいやつ */
-  /* 観た以外: 商業用固定。手動だけ残って商業用未取得なら null で
-     取り直させる（手動の絵を商業用の代わりに出さない） */
-  return e.comPath || ((e.manual||e.manualPath) ? null : e.path);
+  if(posterChangeAllowed(tmdbId, mediaType) && (e.manualPath || e.manual))
+    return e.manualPath || e.path; /* 観た＋手動選択だけバリアント */
+  /* 既定は全作品商業用。商業用未取得の旧キャッシュ（path=いいやつ）は
+     出さず null で取り直させる（後から勝手に変わる絵を出さない） */
+  return e.comPath || null;
 }
 function bestPosterUrl(tmdbId, mediaType, size){
   const path=bestPosterPath(tmdbId, mediaType);
@@ -7761,10 +7764,12 @@ function bestPosterUrl(tmdbId, mediaType, size){
 const posterShown={}; /* v3.9.105 一度出したポスターは覚えて、描き直しでプレートに戻さない（ちらつき防止） */
 function confirmedPosterUrl(tmdbId, mediaType, fallback, size){
   if(!tmdbId) return fallback||null;
-  const shown=posterShown[(mediaType||'movie')+':'+tmdbId+':'+posterModeFor(tmdbId, mediaType)];
-  if(shown) return shown.replace('/t/p/w185/','/t/p/'+(size||'w342')+'/');
+  /* v3.9.180 確定ポスター（商業用／観たの手動）が最優先。表示済みを
+     先に返すと、手動で選んだ後も古い絵が描き直しで復活していた */
   const best=bestPosterUrl(tmdbId, mediaType, size);
   if(best) return best;
+  const shown=posterShown[(mediaType||'movie')+':'+tmdbId];
+  if(shown) return shown.replace('/t/p/w185/','/t/p/'+(size||'w342')+'/');
   if(getTmdbToken()) return null;
   return fallback||null;
 }
@@ -7837,7 +7842,7 @@ function fetchBestPoster(tmdbId, mediaType, originLang, prio){
   if(cached && cached.manual && posterChangeAllowed(tmdbId, mediaType)) return Promise.resolve(cached.manualPath||cached.path); /* v3.9.176 手動は観ただけ */
   if(cached && cached.v===2 && (Date.now()-cached.at)<30*24*3600*1000 && cached.comPath) return Promise.resolve(bestPosterPath(tmdbId, mediaType)); /* v3.9.159 商業用未取得の旧キャッシュは取り直して両方確定する */ /* v3.9.72 手動選択は自動再取得で上書きしない */
   if(posterInflight[key]) return posterInflight[key];
-  if(!getTmdbToken()) return Promise.resolve(cached?cached.path:null);
+  if(!getTmdbToken()) return Promise.resolve(bestPosterPath(tmdbId, mediaType)); /* v3.9.180 旧キャッシュのいいやつを出さない */
   const pr=new Promise(resolve=>{
     posterQueue.push({ tmdbId:tmdbId, mediaType:mediaType||'movie', key:key, originLang:originLang||null, prio:prio||1, resolve:resolve });
     pumpPosterQueue();
@@ -7883,11 +7888,13 @@ function pumpPosterQueue(){
       const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
       return tmdbFetch(imgPath(langs)).then(j=>({ art:pickBestPoster(j && j.posters, origin), com:pickCommercialPoster(j && j.posters, origin) }));
     }).then(r=>{
-        const path=r && (posterModeFor(job.tmdbId, job.mediaType)==='commercial' ? (r.com||r.art) : r.art);
+        const manualPrev=posterCacheLoad()[job.key];
+        const manualKeep=manualPrev ? (manualPrev.manualPath||(manualPrev.manual?manualPrev.path:null)) : null;
+        const path=r && ((manualKeep && posterChangeAllowed(job.tmdbId, job.mediaType)) ? manualKeep : (r.com||r.art)); /* v3.9.180 既定は商業用、観たの手動だけ優先 */
         if(r && (r.art||r.com)){
           const prev=posterCacheLoad()[job.key];
           const manualPath=prev ? (prev.manualPath||(prev.manual?prev.path:null)) : null;
-          posterCacheLoad()[job.key]={ path:r.art||r.com, comPath:r.com||r.art, at:Date.now(), v:2 };
+          posterCacheLoad()[job.key]={ path:r.com||r.art, comPath:r.com||r.art, at:Date.now(), v:2 }; /* v3.9.180 pathも商業用に統一 */
           if(manualPath){ posterCacheLoad()[job.key].manualPath=manualPath; posterCacheLoad()[job.key].manual=1; }
           schedulePosterCacheSave();
         }
@@ -7925,7 +7932,7 @@ function scanPosterEl(el){
       const src=path ? 'https://image.tmdb.org/t/p/w185'+path
                      : (el.getAttribute('data-fallback')||el.getAttribute('data-poster')||'');
       if(!src) return;
-      posterShown[media+':'+id+':'+posterModeFor(id, media)]=src;
+      posterShown[media+':'+id]=src;
       const cur=box.querySelector('img');
       if(cur && cur.getAttribute('src')===src) return;
       /* v3.9.164 切り替えで新しいポスターが読み込めてから差し替える。
@@ -9181,6 +9188,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.180', d:'2026年12月27日', notes:['ポスターが勝手に変わっていたのを直した。観たに登録した時にいいやつポスターへ自動で切り替わる仕組みを廃止し、全作品、観た登録時も含めて一般的な商業用ポスターが既定。観たに登録された作品だけバリアントポスターに変えられ、自分で選んだものはそのまま効く'] },
   { v:'3.9.179', d:'2026年12月27日', notes:['バリアントポスターで、似たもの同士が離れた所にあったのを直した。同じ絵柄の色違い・文字違い・白地黒地の違いでも隣り合うよう、似ている判定を強くして鎖つなぎで寄せる形にした。塊の中はいいやつ→原語版→日本語版→英語版の順'] },
   { v:'3.9.178', d:'2026年12月27日', notes:['バリアントポスターの被り落としをやめて、似たようなものも含めて全部出すようにした。その代わり順番をちゃんと並べる。いいやつ（文字なし）→原語版→日本語版→英語版→その他言語の順で、同じ階層では解像度と票の高い順。同じ絵の色違い・文字違いは隣同士に寄せて見やすくした'] },
   { v:'3.9.177', d:'2026年12月27日', notes:['どんでん返しと予測不能を、ネット上のランキングを全部調べて上から順に並べ替えた。どんでん返しは日本・海外18ランキング、予測不能は11ランキングを集計して、たくさん出てくる作品・上位の作品ほど前に来る。厳選はどんでん返し161本から203本、予測不能117本から173本に増えた（ピエロがお前を嘲笑う、コンフィデンスマンJP、鑑定士と顔のない依頼人、ホーリー・マウンテン、マルホランド・ドライブ、パプリカ、イレイザーヘッド等を追加）','セブンやミストみたいな衝撃ラストだけのものは、ランキング上位でもどんでん返しには入れていない'] },
@@ -12060,7 +12068,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.179';
+const APP_VERSION='3.9.180';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
