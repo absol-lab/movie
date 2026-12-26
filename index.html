@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.172">
+<meta name="app-version" content="3.9.173">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -715,7 +715,8 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provpanel{ display:none; padding:7px 0 2px; }
 .provpanel.on{ display:block; }
 .provlogos{ display:flex; flex-wrap:wrap; gap:10px; }
-.provlogo{ width:52px; text-align:center; text-decoration:none; color:inherit; display:block; }
+.provlogo{ width:66px; text-align:center; text-decoration:none; color:inherit; display:block; }
+.provname{ display:block; margin-top:3px; font-size:10px; line-height:1.3; color:var(--sub); overflow-wrap:anywhere; } /* v3.9.173 本人「このサブスクはなに」: アイコンだけだと分からないので名前も出す */
 #lightbox .provlogo img{ width:44px; height:44px; max-width:none; max-height:none;
   border-radius:10px; object-fit:cover; display:block; margin:0 auto; border:1px solid var(--line); }
 .provnone{ color:var(--sub); font-size:13px; }
@@ -7319,7 +7320,7 @@ async function registerTmdb(i, status, ratingArg, quiet){
    Availability data comes only from TMDb's /watch/providers response
    (JustWatch-sourced). Nothing is hand-written per film. Results are
    cached per film in localStorage and stay fresh for 12 hours. */
-const LS_PROVIDERS='movie.providers.v3'; /* v3: チャンネル分離＋実機確認済み補正（旧キャッシュ破棄） v3.9.142 */
+const LS_PROVIDERS='movie.providers.v4'; /* v4: 日本で使える有名サービスだけに絞る（旧キャッシュ破棄） v3.9.173 */
 const PROVIDER_TTL=12*60*60*1000;
 let provCache=null;
 const provInflight={};
@@ -7355,6 +7356,29 @@ const PROV_NAME_ORDER=['Amazon Prime Video','HBO Max（Prime Video）','U-NEXT',
 function provNameRank(n){
   const i=PROV_NAME_ORDER.indexOf(String(n||'').replace(/（広告付き）$/,''));
   return i<0?99:i;
+}
+/* v3.9.173 本人「このサブスクはなに」: 詳細「観る」にArtify（アラビア語圏の
+   配信、JustWatch由来）のオレンジAアイコンが出ていた。検索のサブスクと
+   同じ線引きで、日本で普通に使える有名サービスだけ出す。Prime Video
+   チャンネル（〜Amazon Channel）は日本で契約できる別料金チャンネル
+   なので「チャンネル」区分に残す。見放題・チャンネル・レンタル・購入
+   全部に適用する。 */
+const PROV_JP_ALLOW=['Amazon Prime Video','Amazon Video','U-NEXT','Netflix',
+  'Disney Plus','Apple TV','Apple TV Store','Hulu','HBO Max on U-Next',
+  'HBO Max（Prime Video）','ABEMA','FOD','MUBI','Google Play Movies',
+  'YouTube','Rakuten TV','Lemino','dTV','WOWOW','WOWOW On Demand',
+  'TELASA','Crunchyroll','Paravi','TVer'];
+function provAllowedName(name){
+  const n=String(name||'').replace(/（広告付き）$/,'').trim();
+  if(!n) return false;
+  if(/Amazon Channel$/.test(n)) return true;
+  return PROV_JP_ALLOW.indexOf(n)>=0;
+}
+function provDisplayName(name){
+  const n=String(name||'').trim();
+  if(n==='Amazon Prime Video') return 'Prime Video';
+  if(n==='Disney Plus') return 'Disney+';
+  return n;
 }
 /* v3.9.141 本人「itのドラマっていまhboだよね？アマプラにあるでしょ？」
    「どこで配信してるかはマジでちゃんとしてほしい」:
@@ -7409,7 +7433,9 @@ function provFilterExcludes(media, tmdbId, selectedIds, svcTab){
 }
 function provNormalizeEntry(e, networks, media, tmdbId){
   if(!e) return e;
-  let flat=provItems(e.flatrate).slice();
+  let flat=provItems(e.flatrate).filter(x=>provAllowedName(x.name));
+  e.rent=provItems(e.rent).filter(x=>provAllowedName(x.name));
+  e.buy=provItems(e.buy).filter(x=>provAllowedName(x.name));
   const bad=provCorrection(media, tmdbId);
   if(bad) flat=flat.filter(x=>bad.indexOf(x.id)<0);
   const baseNames=flat.map(x=>String(x.name).replace(/（広告付き）$/,''));
@@ -7540,8 +7566,11 @@ async function fillLbProv(tmdbId){
           /* ロゴを押したらそのサービスの作品ページへ。TMDb watch/providers の
              link（JustWatchの作品ページ）を使う。個別直リンクが取れない場合は
              JustWatchリンクで着地（捏造URLは作らない）。 */
-          /* v3.9.67 本人「ここサブスクの名前の文字いらない」: アイコンだけ（名前はaria-labelに残す） */
-          const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'');
+          /* v3.9.173 本人「このサブスクはなに」: アイコンだけだと分からない
+             サービスがあるので、アイコン下に小さい名前も出す（v3.9.67の
+             アイコンだけ、をこの指摘で上書き） */
+          const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'')
+            +'<span class="provname">'+esc(provDisplayName(pv.name))+'</span>';
           /* v3.9.138 本人「サブスクのアイコン押したらそのアプリのその映画に
              飛んでほしい」「映画のカードの中の場合ね」: JustWatchではなく
              各サービスの作品検索へ直接飛ぶ（アプリが開く）。個別IDは
@@ -9047,6 +9076,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.173', d:'2026年12月27日', notes:['詳細「観る」の配信先を、日本で普通に使える有名サービスだけに絞った。Artifyみたいな海外のマイナーサービスは出さない。見放題・チャンネル・レンタル・購入の全部に適用','配信アイコンの下にサービス名も小さく出すようにした。アイコンだけだと何のサービスか分からないため'] },
   { v:'3.9.172', d:'2026年12月27日', notes:['ジャンル／タグで検索したら無限に出てくる形にした。通常タグは映画データのキーワード検索をページングして、スクロールするたび次の作品が続く。どんでん返し・予測不能は厳選を先頭に置いて、その先に関連作品が続く。ホラー・SF等の通常ジャンル検索も同じく無限スクロール'] },
   { v:'3.9.171', d:'2026年12月26日', notes:['ジャンル／タグに「予測不能」を作った。どんでん返しが中盤・最後で前提がひっくり返る衝撃作なのに対して、予測不能は全体を通して次に何が起きるか読めず、展開が常識を外れ続ける作品の厳選40本。パラサイト、オールド・ボーイ、ロスト・ハイウェイ、インランド・エンパイア、ロブスター、聖なる鹿殺し、哭声／コクソン、バーニング 劇場版、TITANE／チタン、ミッドサマー等。重なる作品には両方付く。タグ一覧・タグ検索・詳細のタグ・壁のジャンルで同じ形で使える'] },
   { v:'3.9.170', d:'2026年12月26日', notes:['選択肢が多い場所を、並び替えと同じホイール式選択（下シートを回して中央の金線の間が選択中、右上完了、背景タップで取消）にそろえた。壁のジャンルと年、検索と予告のジャンル・年・国、映画館検索の都道府県、キャスト一覧の国が対象。年は「◯年代すべて」と細かい年が1本のホイールに並ぶ','サブスクのアイコン（複数選べる・絵で選ぶ）、タグ一覧（眺めて発見する）、映画館の地域（主要地域と五十音で探す）、日付・上映時刻、星評価、ポスターのバリエーション、少数で見比べる切替（選抜・性別・年齢・役割・並び順・テーマ等）は、今の形の方が合うのでそのまま'] },
@@ -11878,7 +11908,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.172';
+const APP_VERSION='3.9.173';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
