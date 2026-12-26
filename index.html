@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.173">
+<meta name="app-version" content="3.9.174">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4399,9 +4399,12 @@ function yearWheelOptions(decades,fineFn,counts){
 /* v3.9.171 本人「ジャンルにどんでん返しとほぼ同じだけど、予測不能ってジャンルつくって」:
    どんでん返し=中盤・最後で前提がひっくり返る衝撃作。
    予測不能=最後の一撃でなく、全体を通して次に何が起きるか読めず、
-   展開が常識を外れ続ける作品。キーワード任せにせず厳選リストで持ち、
-   重なる作品は両方付く。IDはカタログ／どんでん返し厳選で照合済みのもの。 */
-const UNPREDICTABLE_IDS=[496243,670,419430,11075,54186,63311,638,793,1730,34647,507076,381283,254320,399057,38810,347031,97370,21484,36095,10494,293670,491584,517839,10234,32646,445,300668,220289,393519,630240,435615,667216,493922,530385,503919,780609,788929,181886,559907,626];
+   展開が常識を外れ続ける作品。重なる作品は両方付く。
+   v3.9.174 本人「どんでん返しなんてもっとたくさんあるはずなのに全然出ない」
+   「普通に存在するやつ全部ヒットするようにして欲しい」: 厳選を大幅拡充し、
+   その先はキーワード全網羅で無限に続ける（tagRelatedKwGroups）。
+   厳選IDは全件TMDb検索で題名・年を照合済み。 */
+const UNPREDICTABLE_IDS=[496243,670,419430,11075,54186,63311,638,793,1730,34647,507076,381283,254320,399057,38810,347031,97370,21484,36095,10494,293670,491584,517839,10234,32646,445,300668,220289,393519,630240,435615,667216,493922,530385,503919,780609,788929,181886,559907,626,545611,792307,933260,798286,762504,791177,819876,833339,593643,497828,424277,454527,539565,575776,539181,575774,548473,458305,475220,466565,437583,401898,340676,301365,310131,242224,252171,145197,116811,103328,62215,38368,17609,4960,14784,553,2757,492,141,1330686,33320,25623,41428,45649,582883,513302,125509,367181,474331,872709,560057,1029955,1745934,858017,948549,930564,807356,872497,511819,749004,643532,763329,558582,429200,398181,428449,270303,68722,8967,12573,13310,1417,9693,1807,8051,334,345];
 const SPH_GENRES=[
   ['all','すべて'],['want','観たい'],['名作','名作'],['傑作','傑作'],['予測不能','予測不能'],
   ['アクション','アクション'],['アドベンチャー','アドベンチャー'],
@@ -9076,6 +9079,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.174', d:'2026年12月27日', notes:['どんでん返しを大幅に増やした。厳選31本から161本にし、その先もキーワードを全部網羅して、普通に存在するどんでん返し作品が全部ヒットする形にした。強いキーワードから順に出るので、関係ない作品は下の方に沈む','予測不能も厳選40本から117本に増やし、同じくキーワード全網羅で無限に続く形にした','詳細画面でも、厳選に入っていない作品にキーワードでどんでん返し／予測不能のタグが付くようになった'] },
   { v:'3.9.173', d:'2026年12月27日', notes:['詳細「観る」の配信先を、日本で普通に使える有名サービスだけに絞った。Artifyみたいな海外のマイナーサービスは出さない。見放題・チャンネル・レンタル・購入の全部に適用','配信アイコンの下にサービス名も小さく出すようにした。アイコンだけだと何のサービスか分からないため'] },
   { v:'3.9.172', d:'2026年12月27日', notes:['ジャンル／タグで検索したら無限に出てくる形にした。通常タグは映画データのキーワード検索をページングして、スクロールするたび次の作品が続く。どんでん返し・予測不能は厳選を先頭に置いて、その先に関連作品が続く。ホラー・SF等の通常ジャンル検索も同じく無限スクロール'] },
   { v:'3.9.171', d:'2026年12月26日', notes:['ジャンル／タグに「予測不能」を作った。どんでん返しが中盤・最後で前提がひっくり返る衝撃作なのに対して、予測不能は全体を通して次に何が起きるか読めず、展開が常識を外れ続ける作品の厳選40本。パラサイト、オールド・ボーイ、ロスト・ハイウェイ、インランド・エンパイア、ロブスター、聖なる鹿殺し、哭声／コクソン、バーニング 劇場版、TITANE／チタン、ミッドサマー等。重なる作品には両方付く。タグ一覧・タグ検索・詳細のタグ・壁のジャンルで同じ形で使える'] },
@@ -10016,8 +10020,10 @@ const TAG_DEFS=[
 ];
 const TAG_BY_KW={};
 TAG_DEFS.forEach(d=>d[1].forEach(k=>{ if(!TAG_BY_KW[k]) TAG_BY_KW[k]=d[0]; }));
-/* 厳選どんでん返し: 中盤・最後で前提が全部ひっくり返るものだけ */
-const TWIST_IDS=[745,629,670,550,11324,1124,77,210577,496243,11075,2832,1592,426,539,827,46738,63311,206487,26466,419430,458723,22970,755,290098,513434,54186,345731,1933,2291,635,524251];
+/* 厳選どんでん返し（v3.9.174で31本→161本）: 中盤・最後で前提が全部
+   ひっくり返るものだけ。セブン／ミスト式の「衝撃ラストだが前提は覆らない」
+   ものは入れない。厳選の先はキーワード全網羅で普通に存在するもの全部が続く */
+const TWIST_IDS=[745,629,670,550,11324,1124,77,210577,496243,11075,2832,1592,426,539,827,46738,63311,206487,26466,419430,458723,22970,755,290098,513434,54186,345731,1933,2291,635,524251,1939,223,37257,1092,16372,16093,805,871,931,16307,12101,9277,829,592,32042,14412,11368,26719,11498,11386,2649,2118,29193,2666,37165,617,1073,603,1946,1090,9741,1018,1903,453,12149,10226,1954,176,4553,1586,6947,11096,9913,8066,186,1491,388,6537,4347,14139,9539,44214,45612,70670,59967,111083,75656,181886,146015,220289,284303,328425,264660,306947,333371,329865,381288,411088,529216,493922,546554,619264,17431,14337,430231,661374,4176,4886,346685,484247,489999,913290,619778,631843,298312,397243,534780,82825,86004,352173,412862,432139,1118224,18079,80184,10795,25376,890980,30018,575604,488623,380620,42341,29268,548,14537,10494,372058,33320,1050035,869886,359344,175041,537755,83899,241848,547565,1029281,1084199,401133,530254,29917,335866,13363,491584,293670,705996,530385,300668,435615];
 function curatedTagsOf(kwRaw, tmdbId){
   const byLabel={};
   (kwRaw||[]).forEach(k=>{
@@ -10028,9 +10034,14 @@ function curatedTagsOf(kwRaw, tmdbId){
     if(k.id && byLabel[label].ids.indexOf(k.id)<0) byLabel[label].ids.push(k.id);
   });
   const out=Object.keys(byLabel).map(l=>byLabel[l]).filter(t=>t.ids.length);
-  if(tmdbId && UNPREDICTABLE_IDS.indexOf(Number(tmdbId))>=0)
+  /* v3.9.174 厳選外でもキーワードで当たればタグが付く（全ヒット方向） */
+  const kwNames=(kwRaw||[]).map(k=>String((k&&k.name)||'').toLowerCase());
+  const hasKw=list=>list.some(n=>kwNames.indexOf(n)>=0);
+  if((tmdbId && UNPREDICTABLE_IDS.indexOf(Number(tmdbId))>=0)
+     || hasKw(['surreal','surrealism','absurdism','dreamlike','mind-bending','mind fuck']))
     out.unshift({ label:'予測不能', ids:['unpred'] });
-  if(tmdbId && TWIST_IDS.indexOf(Number(tmdbId))>=0)
+  if((tmdbId && TWIST_IDS.indexOf(Number(tmdbId))>=0)
+     || hasKw(['plot twist','twist ending','surprise ending','twist','unexpected ending','unreliable narrator']))
     out.unshift({ label:'どんでん返し', ids:['twist'] });
   return out;
 }
@@ -10040,7 +10051,7 @@ let tagQuery='', tagList=[], tagSel=null, tagMovies=[], tagMsg='', tagSeq=0, tag
    無限スクロールで続ける。厳選タグ（どんでん返し／予測不能）は厳選を先頭に置き、
    その先に関連キーワードの作品が続く。通常タグはキーワードdiscoverがそのまま続く。
    通常ジャンル（ホラー・SF等）の検索は既にdiscover無限スクロール。 */
-let tagPage=0, tagTotalPages=0, tagLoading=false, tagKwIds=null, tagMoreObserver=null;
+let tagPage=0, tagTotalPages=0, tagLoading=false, tagKwIds=null, tagKwGroups=null, tagGroupIdx=0, tagMoreObserver=null;
 const tagIdCache={};
 async function resolveTagIds(label){
   if(label==='どんでん返し') return ['twist'];
@@ -10071,37 +10082,58 @@ async function selectTagByLabel(label){
   const ids=await resolveTagIds(label);
   selectTag(ids, label);
 }
-async function tagRelatedKwIds(ids){
-  if(ids.indexOf('twist')>=0){
-    const out=[];
-    for(const name of ['plot twist','twist ending','surprise ending']){
-      if(tagIdCache[name]){ out.push(tagIdCache[name]); continue; }
-      try{
-        const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(name));
-        const hit=((j&&j.results)||[]).find(k=>String(k.name).toLowerCase()===name);
-        if(hit){ tagIdCache[name]=hit.id; out.push(hit.id); }
-      }catch(e){}
-    }
-    return out;
+/* v3.9.174 本人「普通に存在するやつ全部ヒットするようにして欲しい」:
+   キーワードは実在確認済みのものだけを、精度の高い順にグループ化して
+   全網羅する。強いキーワード（plot twist系）から順にページングし、
+   広いキーワード（whodunit等）は後ろに続くので、誤爆は下の方に沈む。
+   実測（2026-12-27）: plot twist単独でも144件あるのに票5以上だと31件
+   しか出ておらず、それが「全然出ない」の正体だった。強いグループは
+   票1以上まで拾う。 */
+const TAG_KW_GROUPS={
+  twist:[
+    { names:['plot twist','twist ending','surprise ending','twist','unexpected ending'], minVote:1 },
+    { names:['unreliable narrator','false identity','hidden identity','double identity','split personality','identity theft','impersonation'], minVote:1 },
+    { names:['mistaken identity','amnesia','nonlinear timeline'], minVote:5 },
+    { names:['deception','con artist','secret'], minVote:5 },
+    { names:['whodunit','murder mystery'], minVote:5 },
+  ],
+  unpred:[
+    { names:['surreal','surrealism','absurdism','dreamlike','mind-bending','mind fuck'], minVote:1 },
+    { names:['absurd','nightmare','hallucination','madness','paranoia'], minVote:5 },
+    { names:['psychological thriller','body horror','folk horror','existentialism'], minVote:5 },
+    { names:['parallel world','virtual reality','clone','metamorphosis','doppelganger','body swap'], minVote:5 },
+  ],
+};
+async function resolveKwNames(names){
+  const out=[];
+  for(const name of names){
+    if(tagIdCache[name]){ out.push(tagIdCache[name]); continue; }
+    try{
+      const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(name));
+      const hit=((j&&j.results)||[]).find(k=>String(k.name).toLowerCase()===name);
+      if(hit){ tagIdCache[name]=hit.id; out.push(hit.id); }
+    }catch(e){}
   }
-  if(ids.indexOf('unpred')>=0){
-    const out=[];
-    for(const name of ['surrealism','absurd','mind-bending','psychological thriller','cult film']){
-      if(tagIdCache[name]){ out.push(tagIdCache[name]); continue; }
-      try{
-        const j=await tmdbFetch('/search/keyword?query='+encodeURIComponent(name));
-        const hit=((j&&j.results)||[]).find(k=>String(k.name).toLowerCase()===name);
-        if(hit){ tagIdCache[name]=hit.id; out.push(hit.id); }
-      }catch(e){}
-    }
-    return out;
-  }
-  return ids.filter(x=>/^\d+$/.test(String(x)));
+  return out;
 }
-async function fetchTagPage(kwIds, pg){
-  if(!kwIds || !kwIds.length) return { results:[], total_pages:0 };
-  return tmdbFetch('/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=5'
-    +'&with_keywords='+kwIds.join('%7C')+'&page='+pg);
+async function tagRelatedKwGroups(ids){
+  const key=ids.indexOf('twist')>=0 ? 'twist' : ids.indexOf('unpred')>=0 ? 'unpred' : null;
+  if(!key){
+    const kw=ids.filter(x=>/^\d+$/.test(String(x)));
+    return kw.length ? [{ kwIds:kw, minVote:5 }] : [];
+  }
+  const groups=[];
+  for(const g of TAG_KW_GROUPS[key]){
+    const kwIds=await resolveKwNames(g.names);
+    if(kwIds.length) groups.push({ kwIds:kwIds, minVote:g.minVote });
+  }
+  return groups;
+}
+async function fetchTagPage(group, pg){
+  if(!group || !group.kwIds.length) return { results:[], total_pages:0 };
+  return tmdbFetch('/discover/movie?language=ja-JP&sort_by=popularity.desc'
+    +'&vote_count.gte='+(group.minVote!=null?group.minVote:5)
+    +'&with_keywords='+group.kwIds.join('%7C')+'&page='+pg);
 }
 function mergeTagMovies(list){
   const seen={}; tagMovies.forEach(m=>{ seen[m.id]=1; });
@@ -10113,29 +10145,35 @@ function mergeTagMovies(list){
 async function selectTag(ids, label){
   tagSel={ ids:ids, label:label };
   const seq=++tagSeq;
-  tagMsg='検索中…'; tagMovies=[]; tagPage=0; tagTotalPages=0; tagKwIds=null; tagLoading=false;
+  tagMsg='検索中…'; tagMovies=[]; tagPage=0; tagTotalPages=0; tagKwIds=null; tagKwGroups=null; tagGroupIdx=0; tagLoading=false;
   renderTagBody();
   if(!getTmdbToken()){ tagMsg=''; renderTagBody(); return; }
   try{
     const curated = ids.indexOf('twist')>=0 ? TWIST_IDS
       : ids.indexOf('unpred')>=0 ? UNPREDICTABLE_IDS : null;
     if(curated){
-      const settled=await Promise.allSettled(curated.map(id=>
-        tmdbFetch('/movie/'+id+'?language=ja-JP')));
+      /* 厳選は先頭に全部出す。件数が多いので48件ずつ取得して順に出す
+         （全部揃うまで待たない）。並びは厳選リスト順で安定させる */
+      tagMsg='';
+      for(let i=0;i<curated.length;i+=48){
+        const chunk=curated.slice(i,i+48);
+        const settled=await Promise.allSettled(chunk.map(id=>
+          tmdbFetch('/movie/'+id+'?language=ja-JP')));
+        if(seq!==tagSeq) return;
+        mergeTagMovies(settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
+          .filter(m=>m && m.id));
+        renderTagBody();
+      }
+      /* 厳選の先にキーワード全網羅が無限に続く */
+      tagKwGroups=await tagRelatedKwGroups(ids);
       if(seq!==tagSeq) return;
-      tagMovies=settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
-        .filter(m=>m && m.id)
-        .sort((a,b)=>(b.vote_average||0)-(a.vote_average||0));
-      tmdbResults=tagMovies; tagMsg='';
-      renderTagBody();
-      /* 厳選の先に関連作品が無限に続く */
-      tagKwIds=await tagRelatedKwIds(ids);
-      if(seq!==tagSeq) return;
+      tagKwIds=tagKwGroups.length ? tagKwGroups[0].kwIds : [];
       await loadMoreTag(seq);
       return;
     }
-    tagKwIds=await tagRelatedKwIds(ids);
+    tagKwGroups=await tagRelatedKwGroups(ids);
     if(seq!==tagSeq) return;
+    tagKwIds=tagKwGroups.length ? tagKwGroups[0].kwIds : [];
     tagMsg='';
     await loadMoreTag(seq);
   }catch(e){
@@ -10147,30 +10185,32 @@ async function selectTag(ids, label){
 async function loadMoreTag(seqArg){
   if(tagLoading || !tagSel) return;
   const seq=(seqArg!=null?seqArg:tagSeq);
-  if(tagPage>0 && tagTotalPages>0 && tagPage>=tagTotalPages) return;
-  if(!tagKwIds){
-    tagKwIds=await tagRelatedKwIds(tagSel.ids);
+  if(!tagKwGroups){
+    tagKwGroups=await tagRelatedKwGroups(tagSel.ids);
     if(seq!==tagSeq) return;
+    tagKwIds=tagKwGroups.length ? tagKwGroups[0].kwIds : [];
   }
-  if(!tagKwIds.length){ tagTotalPages=tagPage; renderTagBody(); return; }
+  if(tagGroupIdx>=tagKwGroups.length){ tagTotalPages=tagPage; renderTagBody(); return; }
   tagLoading=true; renderTagBody();
   try{
-    /* 最初は2ページまとめて、その後は1ページずつ無限に */
-    const start=tagPage+1;
-    const pages=tagPage===0 ? [start,start+1] : [start];
-    const settled=await Promise.allSettled(pages.map(pg=>fetchTagPage(tagKwIds,pg)));
-    if(seq!==tagSeq) return;
-    const ok=settled.filter(r=>r.status==='fulfilled').map(r=>r.value);
-    if(ok.length){
-      ok.forEach(j=>mergeTagMovies(j.results||[]));
-      tagPage=pages[pages.length-1];
-      tagTotalPages=Math.max.apply(null, ok.map(j=>j.total_pages||0).concat([tagPage]));
-    } else {
-      tagTotalPages=tagPage;
+    /* グループを精度順に最後までページングしてから次グループへ。
+       最初は2ページまとめて、その後は1ページずつ無限に */
+    let budget=tagPage===0 ? 2 : 1;
+    while(budget>0 && tagGroupIdx<tagKwGroups.length){
+      const group=tagKwGroups[tagGroupIdx];
+      const pg=tagPage+1;
+      let j=null;
+      try{ j=await fetchTagPage(group,pg); }catch(e){ j=null; }
+      if(seq!==tagSeq){ tagLoading=false; return; }
+      if(!j){ tagGroupIdx++; tagPage=0; tagTotalPages=0; continue; }
+      mergeTagMovies(j.results||[]);
+      tagPage=pg; tagTotalPages=j.total_pages||pg;
+      budget--;
+      if(tagPage>=tagTotalPages){ tagGroupIdx++; tagPage=0; tagTotalPages=0; }
     }
   }catch(e){
-    if(seq!==tagSeq) return;
-    tagTotalPages=tagPage;
+    if(seq!==tagSeq){ tagLoading=false; return; }
+    tagGroupIdx=tagKwGroups.length;
   }
   tagLoading=false;
   if(seq===tagSeq) renderTagBody();
@@ -10209,7 +10249,7 @@ function renderTagBody(){
     h+='<div class="secttl">'+esc(tagSel.label)+'</div>';
     if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
     if(tagMovies.length) h+=gridHTML(tagMovies.map((m,i)=>tmdbRowHTML(m,i)).join(''));
-    if(tagKwIds===null || tagPage<tagTotalPages || tagLoading)
+    if(tagKwGroups===null || tagGroupIdx<(tagKwGroups||[]).length || tagLoading)
       h+='<div id="tagmore" style="height:1px"></div>'+(tagLoading?'<div class="note">読み込み中…</div>':'');
   } else if(tagQuery.trim()){
     if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
@@ -11908,7 +11948,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.173';
+const APP_VERSION='3.9.174';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
