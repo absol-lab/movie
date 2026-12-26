@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.177">
+<meta name="app-version" content="3.9.178">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1787,47 +1787,60 @@ let PZSEQ=0, PZCTX=null, PZSEL=0; const pzPreloaded={};
 /* v3.9.73 本人「ポスター選択、表示されるの遅い」: バリアント一覧は
    詳細を開いた時点で裏で先読みして端末に残す。拡大を開いた時は
    キャッシュから即出し、裏で新しい一覧に差し替える。 */
-const LS_PZVAR='movie.postervariants.v2'; /* v2: 見た目が被る分を落とした一覧（旧キャッシュ破棄） v3.9.149 */
+const LS_PZVAR='movie.postervariants.v3'; /* v3: 被り落としをやめ全部を順番に並べた一覧（旧キャッシュ破棄） v3.9.178 */
 let pzVarCache=null;
 function pzVarLoad(){ if(!pzVarCache){ try{ pzVarCache=JSON.parse(storeGet(LS_PZVAR)||'{}')||{}; }catch(e){ pzVarCache={}; } } return pzVarCache; }
 function pzVarSave(){ try{ const c=pzVarLoad(), keys=Object.keys(c);
   if(keys.length>120){ keys.sort((a,b)=>(c[a].at||0)-(c[b].at||0)); keys.slice(0,keys.length-120).forEach(k=>delete c[k]); }
   storeSet(LS_PZVAR, JSON.stringify(c)); }catch(e){} }
-function fetchPosterVariants(ctx, onList){ /* v3.9.167 本人「バリポスない」「時間経ったら出てきた。すぐ出して」: 被り判定60枚の完了を待たず、手持ち一覧を即出して被り落としは後から差し替える */
+/* v3.9.178 本人「似たようなポスター消してって言ったけど、やっぱ
+   消さないで！その代わり順番をちゃんと並べてほしい」:
+   被り落とし（v3.9.149）と最大40枚をやめ、全部出す。順番は
+   いいやつ（文字なしアート）→原語版→日本語版→英語版→その他言語、
+   同じ階層では解像度→票数→評価の高い順。その上で同じ絵の
+   色違い・文字違い・拡大違いは隣同士に寄せて見やすくする
+   （groupPosterVariants、消すことはしない）。 */
+function sortPosterVariants(posters, originLang){
+  const origin=(originLang||'').toLowerCase()||null;
+  const tier=p=>{
+    const l=p.iso_639_1||null;
+    if(l===null) return 0;                 /* いいやつ（文字なし） */
+    if(origin && l===origin) return 1;     /* 原語版 */
+    if(l==='ja') return 2;                 /* 日本語版 */
+    if(l==='en') return 3;                 /* 英語版 */
+    return 4;                              /* その他言語 */
+  };
+  const px=p=>(p.width||0)*(p.height||0);
+  return (posters||[]).filter(p=>p && p.file_path).slice()
+    .sort((a,b)=>(tier(a)-tier(b))
+      || (px(b)-px(a))
+      || ((b.vote_count||0)-(a.vote_count||0))
+      || ((b.vote_average||0)-(a.vote_average||0)));
+}
+function fetchPosterVariants(ctx, onList){ /* v3.9.167 本人「すぐ出して」: 並べ替え（同じ絵寄せ）の完了を待たず、手持ち一覧を即出して後から差し替える */
   const base=(ctx.mediaType==='tv'||ctx.mediaType==='anime')?'tv':'movie';
   const originP=ctx.originLang ? Promise.resolve(ctx.originLang)
     : tmdbFetch('/'+base+'/'+ctx.tmdbId+'?language=ja-JP')
         .then(d=>(d && (d.original_language||null)) || null).catch(()=>null);
   return originP.then(origin=>{
-    const langs=['ja',origin,'null','en'].filter((v,i,a)=>v && a.indexOf(v)===i);
+    /* その他言語も全部出すため、主要言語を一括で取る */
+    const langs=['null',origin,'ja','en','fr','de','es','it','ko','zh','pt','ru','hi','ar','nl','sv','da','no','fi','pl','tr','th','id','vi','cs','hu','el','he','uk','ro','bg','hr','sr','sk','sl','et','lv','lt','fa','ur','bn','ta','te','ml','kn','mr','pa','ms','tl']
+      .filter((v,i,a)=>v && a.indexOf(v)===i);
     return tmdbFetch('/'+base+'/'+ctx.tmdbId+'/images?include_image_language='+langs.join(','))
       .then(j=>{ const seen={}, list=[];
-        sortPosters((j && j.posters)||[], origin).forEach(pp=>{
+        sortPosterVariants((j && j.posters)||[], origin).forEach(pp=>{
           if(seen[pp.file_path]) return; seen[pp.file_path]=1;
-          /* 残す1枚の良さ: 言語の階層（原語＞文字なし＞日本語＞英語）
-             を先に、同じ階層では解像度、次に評価。サイズ違いだけの
-             被りでは一番大きい（きれいな）版が残る */
-          const px=Math.min(pp.width||0,2000)*Math.min(pp.height||0,3000);
-          list.push({ path:pp.file_path,
-            q:-(pp._tier||0)*10000000 + px/100 + (pp._score||0)*1000 }); });
-        /* v3.9.149 本人「バリアントポスター似たようなやつたくさんある
-           から被ってるようなやつ消して」「サイズや拡大が違うだけみたい
-           なやつ結構ある」「ちゃんと画像として違うバリアントポスターを
-           並べてほしい」: 同じ絵の解像度違い・拡大／切り取り違い・
-           文字だけ違いが何枚も並んでいた。候補を多めに取り、見た目
-           （小さい灰色グリッドの近さ、拡大・ずれも許容）で被る分を
-           落として、画像として違うものだけ最大40枚残す。優先順は
-           並びは sortPosters の優先順のまま、被った中では一番いい
-           1枚（言語の階層→解像度→評価）を残す（本人「残すやつは
-           同じやつの中でも一番いいやつにしてね」）。 */
-        if(onList && list.length) onList(list.slice(0,40).map(x=>x.path));
-        return dedupePosterVariants(list.slice(0,60)).then(out=>out.slice(0,40)); });
+          list.push({ path:pp.file_path });
+        });
+        if(onList && list.length) onList(list.map(x=>x.path));
+        return groupPosterVariants(list); });
   });
 }
-/* バリアントの見た目重複落とし（v3.9.149）: w92サムネを32x48の
-   灰色グリッドに落とし、明るさを正規化して比べる。拡大・切り取り
-   違いにも当たるよう、中心基準の倍率と少しのずれを試して一番近い
-   距離を取る。読めなかった画像は落とさず残す（誤って消さない）。 */
+/* 同じ絵寄せ（v3.9.178、旧v3.9.149の被り落としを転用）: w92サムネを
+   32x48の灰色グリッドに落とし、明るさを正規化して比べる。拡大・
+   切り取り違いにも当たるよう倍率とずれを試す。色違いも同じ絵として
+   隣に寄せるため色は見ない。読めなかった画像はそのままの位置に残す。
+   何も消さない。順番を整えるだけ。 */
 const PZ_GRID_W=32, PZ_GRID_H=48;
 function pzNormalizeGrid(grid){
   const n=grid.length; let mean=0;
@@ -1921,9 +1934,24 @@ function pzLoadGrid(path){
     img.src='https://image.tmdb.org/t/p/w92'+path;
   });
 }
-async function dedupePosterVariants(items){
+function pzFeature(grid){
+  /* 12x18に落とした比較用ベクトル（候補の絞り込み用） */
+  const g=grid && grid.g ? grid.g : grid;
+  if(!g) return null;
+  const out=new Float32Array(12*18);
+  for(let j=0;j<18;j++) for(let i=0;i<12;i++)
+    out[j*12+i]=pzSampleGrid(g,(i+0.5)/12,(j+0.5)/18);
+  return out;
+}
+function pzFeatureDistance(a,b){
+  if(!a || !b) return Infinity;
+  let sum=0;
+  for(let i=0;i<a.length;i++) sum+=Math.abs(a[i]-b[i]);
+  return sum/a.length;
+}
+async function groupPosterVariants(items){
   const list=(items||[]).filter(Boolean)
-    .map(it=>typeof it==='string' ? { path:it, q:0 } : it)
+    .map(it=>typeof it==='string' ? { path:it } : it)
     .filter(it=>it.path);
   if(list.length<2) return list.map(it=>it.path);
   const grids=new Array(list.length).fill(null);
@@ -1938,18 +1966,27 @@ async function dedupePosterVariants(items){
     })());
   }
   await Promise.all(workers);
-  const kept=[]; /* {path,q,grid} 並びは優先順のまま */
+  /* 同じ絵（色違い・文字違い・拡大違い含む）を隣同士に寄せる。
+     塊の位置は一番いい1枚（並びの先頭）の場所、塊の中は元の順番。
+     色は見ない（色違いを離さない）。何も消さない。 */
+  const clusters=[]; /* {rep, feat, members:[path]} */
   list.forEach((it,i)=>{
     const g=grids[i];
-    const dupIdx=g ? kept.findIndex(k=>k.grid && pzIsDuplicatePoster(k.grid,g)) : -1;
-    if(dupIdx>=0){
-      /* 被りの中では一番いい1枚を残す。場所はそのまま、中身だけ差し替え */
-      if((it.q||0)>(kept[dupIdx].q||0)) kept[dupIdx]={ path:it.path, q:it.q||0, grid:g };
-      return;
+    const feat=g ? pzFeature(g) : null;
+    let target=null;
+    if(g){
+      for(const c of clusters){
+        if(!c.rep) continue;
+        if(pzFeatureDistance(feat,c.feat)>0.85) continue; /* 明らかに違う絵は精密判定を省く */
+        if(pzGridDistance({ g:g.g }, { g:c.rep.g })<0.50){ target=c; break; }
+      }
     }
-    kept.push({ path:it.path, q:it.q||0, grid:g });
+    if(target) target.members.push(it.path);
+    else clusters.push({ rep:g, feat:feat, members:[it.path] });
   });
-  return kept.map(k=>k.path);
+  const out=[];
+  clusters.forEach(c=>c.members.forEach(path=>out.push(path)));
+  return out;
 }
 function prefetchPosterVariants(ctx){
   if(!ctx || !ctx.tmdbId || ctx.adult || !getTmdbToken()) return;
@@ -1957,7 +1994,7 @@ function prefetchPosterVariants(ctx){
   const key=(ctx.mediaType||'movie')+':'+ctx.tmdbId;
   const c=pzVarLoad()[key];
   if(c && Date.now()-(c.at||0)<7*24*3600*1000) return;
-  /* v3.9.153: 詳細を開いた瞬間に候補60枚の被り判定を始めると、表示中の
+  /* v3.9.153: 詳細を開いた瞬間に全候補の同じ絵寄せを始めると、表示中の
      ポスター・似ている作品と回線を取り合って表示が遅くなる。少し遅らせ、
      その間に拡大を開いたらそちら（fetchPosterVariants直接）が優先される */
   setTimeout(()=>{
@@ -1968,18 +2005,17 @@ function prefetchPosterVariants(ctx){
 }
 function renderPzRow(row, list, curPath){
   const paths=list.slice();
-  /* 現在の1枚が一覧に無いのは、被りとして落とされた（より良い版が
-     残っている）か候補外。ここで足し戻すと被りが復活するので、
-     一覧が空の時だけ出す（v3.9.149） */
-  if(curPath && !paths.length) paths.unshift(curPath);
-  row.innerHTML=paths.slice(0,40).map((path,i)=>
+  /* v3.9.178 全部出す。現在の1枚が一覧に無い時（取得範囲外等）も
+     先頭に足して、選んでいる1枚が見える形にする */
+  if(curPath && paths.indexOf(curPath)<0) paths.unshift(curPath);
+  row.innerHTML=paths.map((path,i)=>
     '<button type="button" class="pzthumb'+(path===curPath?' on':'')+'" data-path="'+escA(path)+'" onclick="selectPosterVariant(this)" onpointerdown="preloadPosterVariant(this)" aria-label="このポスターを拡大"><img src="https://image.tmdb.org/t/p/w92'+escA(path)+'" alt="" decoding="async" '+(i<10?'':'loading="lazy" ')+'onerror="this.parentNode.remove()"></button>'
   ).join('');
   const on=row.querySelector('.pzthumb.on');
   if(on && on.scrollIntoView) on.scrollIntoView({ block:'nearest', inline:'center' });
   /* v3.9.133 本人「バリアントポスター選んでから表示されるまでが遅い」:
      選ぶ前に、見えている範囲の大きい版(w500)を低優先で先読みしておく。
-     全部(最大40枚)を一斉に取ると逆に遅くなるので先頭12枚と現在地の
+     全部を一斉に取ると逆に遅くなるので先頭12枚と現在地の
      前後だけ。指が触れた分は onpointerdown で先読みする */
   const idx=Math.max(0, paths.indexOf(curPath));
   paths.forEach((path,i)=>{ if(i<6 || Math.abs(i-idx)<=2) preloadPosterPath(path); });
@@ -9096,6 +9132,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.178', d:'2026年12月27日', notes:['バリアントポスターの被り落としをやめて、似たようなものも含めて全部出すようにした。その代わり順番をちゃんと並べる。いいやつ（文字なし）→原語版→日本語版→英語版→その他言語の順で、同じ階層では解像度と票の高い順。同じ絵の色違い・文字違いは隣同士に寄せて見やすくした'] },
   { v:'3.9.177', d:'2026年12月27日', notes:['どんでん返しと予測不能を、ネット上のランキングを全部調べて上から順に並べ替えた。どんでん返しは日本・海外18ランキング、予測不能は11ランキングを集計して、たくさん出てくる作品・上位の作品ほど前に来る。厳選はどんでん返し161本から203本、予測不能117本から173本に増えた（ピエロがお前を嘲笑う、コンフィデンスマンJP、鑑定士と顔のない依頼人、ホーリー・マウンテン、マルホランド・ドライブ、パプリカ、イレイザーヘッド等を追加）','セブンやミストみたいな衝撃ラストだけのものは、ランキング上位でもどんでん返しには入れていない'] },
   { v:'3.9.176', d:'2026年12月27日', notes:['ポスターを変えられるのは観たに入った作品だけにした。それ以外は分かりやすい商業用ポスターで固定し、拡大画面のバリアント一覧も出さない。前に選んだバリアントが観た以外に残っていても商業用に戻る'] },
   { v:'3.9.175', d:'2026年12月27日', notes:['詳細「観る」のサービス名が生成りの地に薄い金文字で読めなかったのを、濃い茶に直した'] },
@@ -11973,7 +12010,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.177';
+const APP_VERSION='3.9.178';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
