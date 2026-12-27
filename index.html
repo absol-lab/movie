@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.181">
+<meta name="app-version" content="3.9.182">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2346,7 +2346,7 @@ function lbToggleStatus(status){
     paintDetailStars(lib.rating); /* v3.9.163 評価欄を作り直さない */
     (typeof refreshFilmPosters==='function'&&refreshFilmPosters(lib)); /* v3.9.165 観た状態でポスター自動切替 */
     if(status==='watched' && isWatched(lib)) openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
-    scheduleRenderAll();
+    paintBandsAfterToggle(); /* v3.9.182 一覧を作り直さずトップへ飛ばさない */
     return;
   }
   lbAdd(status);
@@ -2445,7 +2445,7 @@ function lbAdd(status){
   if(!LB) return;
   const ctx=LB, rating=lbRatingVal();
   closeLightbox();
-  const quiet=(status==='watched'); /* v3.9.73 シートを開く前に描き直して点滅させない */
+  const quiet='band'; /* v3.9.182 詳細から入れても一覧を作り直さない（トップへ飛ばない） */
   if(ctx.kind==='catalog' && ctx.key) addCatalogFilm(ctx.key, status, status==='watched'?rating:null, quiet);
   else if(ctx.kind==='tmdb') registerTmdb(ctx.idx, status, rating, quiet);
   else if(ctx.kind==='personwork') addPersonWork(ctx.idx, status, rating, quiet);
@@ -2464,7 +2464,7 @@ async function addTvFilm(ctx, status, rating, quiet){
     mediaType:ctx.mediaType||'tv', title:ctx.title||'', titleOrig:ctx.titleOrig||'',
     year:ctx.year||null, director:'', runtime:null, poster:ctx.poster||null,
     status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null });
-  touch(); if(quiet) scheduleRenderAll(); else renderAll();
+  touch(); afterAddFilm(quiet);
 }
 async function addTmdbFilmById(ctx, status, rating, quiet){
   if(filmByTmdbId(ctx.tmdbId)) return;
@@ -2476,7 +2476,7 @@ async function addTmdbFilmById(ctx, status, rating, quiet){
     mediaType:ctx.mediaType||'movie',
     status:status, rating:(status==='watched'?rating:null), memo:null, watchedDate:null };
   DB.films.push(film);
-  touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(film)); if(quiet) scheduleRenderAll(); else renderAll();
+  touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(film)); afterAddFilm(quiet);
   try{
     const d=await tmdbFetch('/movie/'+ctx.tmdbId+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -3840,6 +3840,26 @@ function scheduleRenderAll(){
     renderAll();
   }, 400);
 }
+/* v3.9.182 本人「映画のカードの中みてて見たいリストとか見たリストに
+   入れたら勝手にトップに戻るのやめてー」: 原因は帯トグルのたびに
+   scheduleRenderAll() で400ms後に今の一覧全体を作り直していたこと。
+   作り直しの間に高さが崩れてスクロールが先頭へ飛ぶ。帯はその場で
+   塗り替えるだけにし、一覧は作り直さない。他画面は dataRev が進む
+   ので、開いた時に描き直される。記録の件数だけその場で合わせる。 */
+function paintBandsAfterToggle(){
+  if(typeof paintBandsInPlace==='function') paintBandsInPlace();
+  const tabs=document.querySelectorAll('.mytab .myn');
+  if(tabs.length===3 && typeof DB!=='undefined' && DB){
+    tabs[0].textContent=DB.films.filter(f=>isWatched(f)).length;
+    tabs[1].textContent=DB.films.filter(f=>isWant(f)).length;
+    tabs[2].textContent=(DB.fans||[]).length;
+  }
+}
+function afterAddFilm(quiet){
+  if(quiet==='band') paintBandsAfterToggle(); /* 一覧を作り直さない */
+  else if(quiet) scheduleRenderAll();
+  else renderAll();
+}
 function bandPaint(ev, kind, on, lib){
   const btn=ev&&ev.currentTarget; if(!btn) return;
   const band=btn.closest?btn.closest('.fmband'):null; if(!band) return;
@@ -3857,16 +3877,16 @@ function bandToggle(ev, kind, id){
   if(lib){
     toggleFilmStatus(lib, kind);
     bandPaint(ev, kind, kind==='watched'?isWatched(lib):isWant(lib), lib);
-    touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(lib)); scheduleRenderAll();
+    touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(lib)); paintBandsAfterToggle();
     if(kind==='watched' && isWatched(lib)) openRateSheet(lib);
     return;
   }
   bandPaint(ev, kind, true);
-  if(m.catalogKey) addCatalogFilm(m.catalogKey, kind, null, true);
+  if(m.catalogKey) addCatalogFilm(m.catalogKey, kind, null, 'band');
   else if(m.tmdbId){
     addTmdbFilmById({ tmdbId:m.tmdbId, title:m.title||'', titleOrig:m.titleOrig||'',
       year:m.year||null, poster:m.poster||null, director:m.director||'', runtime:m.runtime||null,
-      mediaType:m.mediaType||'movie' }, kind, null, true);
+      mediaType:m.mediaType||'movie' }, kind, null, 'band');
   }
   (typeof refreshFilmPosters==='function'&&refreshFilmPosters(bandLibOf(m))); /* v3.9.165 */
   if(kind==='watched'){ const f=bandLibOf(m); if(f) openRateSheet(f); }
@@ -3884,11 +3904,11 @@ function bandRate(ev, id){
   const m=BANDREG[id]; if(!m) return;
   const lib=bandLibOf(m);
   if(lib){ openRateSheet(lib); return; }
-  if(m.catalogKey) addCatalogFilm(m.catalogKey, 'watched', null, true);
+  if(m.catalogKey) addCatalogFilm(m.catalogKey, 'watched', null, 'band');
   else if(m.tmdbId){
     addTmdbFilmById({ tmdbId:m.tmdbId, title:m.title||'', titleOrig:m.titleOrig||'',
       year:m.year||null, poster:m.poster||null, director:m.director||'', runtime:m.runtime||null,
-      mediaType:m.mediaType||'movie' }, 'watched', null, true);
+      mediaType:m.mediaType||'movie' }, 'watched', null, 'band');
   } else return;
   const f=bandLibOf(m); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(f)); if(f) openRateSheet(f);
 }
@@ -4255,9 +4275,9 @@ function axisBarsHTML(detail){
 function addCatalogFilm(key, status, rating, quiet){
   const c=CATALOG_BY_KEY[key]; if(!c) return;
   const ex=filmByCatalogKey(key);
-  if(ex){ addFilmStatus(ex,status); if(typeof rating==='number') ex.rating=rating; touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(ex)); if(quiet) scheduleRenderAll(); else renderAll(); return; }
+  if(ex){ addFilmStatus(ex,status); if(typeof rating==='number') ex.rating=rating; touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(ex)); afterAddFilm(quiet); return; }
   DB.films.push({ id:genId(), catalogKey:key, tmdbId:c.tmdbId||null, title:c.title, titleOrig:c.titleOrig, year:c.year, director:c.director, runtime:null, poster:null, status:status, rating:(typeof rating==='number')?rating:null, memo:null, watchedDate:null });
-  touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(filmByCatalogKey(key))); if(quiet) scheduleRenderAll(); else renderAll();
+  touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(filmByCatalogKey(key))); afterAddFilm(quiet);
 }
 
 /* ================= view: ホーム（おすすめ＋RECENT） ================= */
@@ -5849,7 +5869,7 @@ async function sphereAdd(status){
     /* 登録済みでも無言で戻らない。カード帯・詳細と同じトグル:
        同じ状態をもう一度で外れ、もう一方で切り替わる。 */
     toggleFilmStatus(ex, status);
-    touch(); sphereKeepWall(); spherePaintActions(it); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(ex));
+    touch(); sphereKeepWall(); spherePaintActions(it); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(ex)); paintBandsAfterToggle();
     if(status==='watched' && isWatched(ex)) openRateSheet(ex);
     return;
   }
@@ -5866,7 +5886,7 @@ async function sphereAdd(status){
       status:status, rating:null, memo:null, watchedDate:null };
   } else return;
   DB.films.push(film);
-  touch(); sphereKeepWall(); spherePaintActions(it); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(film));
+  touch(); sphereKeepWall(); spherePaintActions(it); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(film)); paintBandsAfterToggle();
   if(status==='watched') openRateSheet(film);
   if(it.key || !it.tmdbId) return;
   /* v3.9.71: 先に登録してから監督/時間を裏で補う（観たの星ポップアップを即出すため） */
@@ -6802,7 +6822,7 @@ function onCatalogRegister(key, status){
     const sel=$('cat-rating-'+key);
     if(sel && sel.value) rating=parseFloat(sel.value);
   }
-  addCatalogFilm(key, status, rating);
+  addCatalogFilm(key, status, rating, 'band');
 }
 
 /* ================= 検索コア（Arcanum v5.82.308 から移植） =================
@@ -7400,7 +7420,7 @@ async function registerTmdb(i, status, ratingArg, quiet){
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
     status:(status==='want'?'want':'watched'), rating:(status==='want'?null:rating), memo:null, watchedDate:null };
   DB.films.push(film);
-  touch(); if(quiet) scheduleRenderAll(); else renderAll();
+  touch(); afterAddFilm(quiet);
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -8586,7 +8606,7 @@ async function addPersonWork(i, status, rating, quiet){
     poster: m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : null,
     status:status, rating:(status==='watched'&&typeof rating==='number')?rating:null, memo:null, watchedDate:null };
   DB.films.push(film);
-  touch(); if(quiet) scheduleRenderAll(); else renderAll();
+  touch(); afterAddFilm(quiet);
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -8763,7 +8783,7 @@ async function addCastWork(i, status, rating, quiet){
     status:status, rating:(status==='watched'&&typeof rating==='number')?rating:null, memo:null, watchedDate:null };
   DB.films.push(film);
   castWorks=castWorks.filter(x=>x.id!==m.id);
-  touch(); if(quiet) scheduleRenderAll(); else renderAll();
+  touch(); afterAddFilm(quiet);
   try{
     const d=await tmdbFetch('/movie/'+m.id+'?language=ja-JP&append_to_response=credits');
     let changed=false;
@@ -9188,6 +9208,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.182', d:'2026年12月27日', notes:['映画のカードで観たい・観たに入れた時に、勝手にトップへ戻るのを直した。帯のボタンはその場で塗り替えるだけで一覧を作り直さないので、見ていた場所のまま続けられる。検索・人物・記録・おすすめ・壁・タグ一覧・詳細、全部の入口で同じ'] },
   { v:'3.9.181', d:'2026年12月27日', notes:['アプリを開いている間は勝手に更新しないようにした。更新の確認と適用はアプリを開いた時だけで、画面復帰や確認が遅れて返ってきた場合も再読み込みしない。落として開き直した時に新しい版になる'] },
   { v:'3.9.180', d:'2026年12月27日', notes:['ポスターが勝手に変わっていたのを直した。観たに登録した時にいいやつポスターへ自動で切り替わる仕組みを廃止し、全作品、観た登録時も含めて一般的な商業用ポスターが既定。観たに登録された作品だけバリアントポスターに変えられ、自分で選んだものはそのまま効く'] },
   { v:'3.9.179', d:'2026年12月27日', notes:['バリアントポスターで、似たもの同士が離れた所にあったのを直した。同じ絵柄の色違い・文字違い・白地黒地の違いでも隣り合うよう、似ている判定を強くして鎖つなぎで寄せる形にした。塊の中はいいやつ→原語版→日本語版→英語版の順'] },
@@ -11592,7 +11613,7 @@ function trailerToggle(i,status){
       mediaType:(m._kind==='anime'?'anime':m._kind==='drama'?'tv':'movie'), status:status, rating:null, memo:null, watchedDate:null };
     DB.films.push(lib);
   }
-  touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(lib));
+  touch(); (typeof refreshFilmPosters==='function'&&refreshFilmPosters(lib)); paintBandsAfterToggle();
   const slide=document.querySelector('.trailerslide[data-tri="'+i+'"]');
   if(slide){
     const btns=slide.querySelectorAll('.trrail button');
@@ -12069,7 +12090,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.181';
+const APP_VERSION='3.9.182';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
