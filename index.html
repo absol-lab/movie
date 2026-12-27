@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.180">
+<meta name="app-version" content="3.9.181">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9188,6 +9188,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.181', d:'2026年12月27日', notes:['アプリを開いている間は勝手に更新しないようにした。更新の確認と適用はアプリを開いた時だけで、画面復帰や確認が遅れて返ってきた場合も再読み込みしない。落として開き直した時に新しい版になる'] },
   { v:'3.9.180', d:'2026年12月27日', notes:['ポスターが勝手に変わっていたのを直した。観たに登録した時にいいやつポスターへ自動で切り替わる仕組みを廃止し、全作品、観た登録時も含めて一般的な商業用ポスターが既定。観たに登録された作品だけバリアントポスターに変えられ、自分で選んだものはそのまま効く'] },
   { v:'3.9.179', d:'2026年12月27日', notes:['バリアントポスターで、似たもの同士が離れた所にあったのを直した。同じ絵柄の色違い・文字違い・白地黒地の違いでも隣り合うよう、似ている判定を強くして鎖つなぎで寄せる形にした。塊の中はいいやつ→原語版→日本語版→英語版の順'] },
   { v:'3.9.178', d:'2026年12月27日', notes:['バリアントポスターの被り落としをやめて、似たようなものも含めて全部出すようにした。その代わり順番をちゃんと並べる。いいやつ（文字なし）→原語版→日本語版→英語版→その他言語の順で、同じ階層では解像度と票の高い順。同じ絵の色違い・文字違いは隣同士に寄せて見やすくした'] },
@@ -12068,7 +12069,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.180';
+const APP_VERSION='3.9.181';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
@@ -12088,6 +12089,7 @@ function updEditing(){
   return !!(sp && sp.classList.contains('open'));
 }
 let updLastCheck=0, updProbeUsed=false;
+const updBootAt=Date.now(); /* v3.9.181 起動時刻。開いている間は更新しない */
 function checkForUpdate(force){
   const now=Date.now();
   if(!force && now-updLastCheck<15000) return; /* 戻り際の連打で確認が重ならないよう15秒に1回まで */
@@ -12102,7 +12104,12 @@ function checkForUpdate(force){
       if(latest===APP_VERSION){ try{ sessionStorage.removeItem('movie.updTo'); sessionStorage.removeItem('movie.updTry'); sessionStorage.removeItem('movie.updAt'); }catch(e){} }
       splashGo(); return;
     }
-    if(updEditing()){ splashGo(); return; } /* 入力中・設定パネル表示中は再読み込みしない（次の確認で拾う） */
+    if(updEditing()){ splashGo(); return; } /* 入力中・設定パネル表示中は再読み込みしない */
+    /* v3.9.181 本人「アプリ落とさないとアプデされないようにして」:
+       確認が遅れて返ってきた場合も、起動直後（15秒以内）でなければ
+       再読み込みしない。開いている間は勝手に更新せず、次にアプリを
+       落として開き直した時に拾う */
+    if(Date.now()-updBootAt>15000){ splashGo(); return; }
     /* v3.9.79 本人「開いた時に新しい版を確認して1回だけ読み直す」:
        目標版を記録し、キャッシュを避けるURLで1回だけ取り直す。
        掴み損ねたらこのセッションでは繰り返さず、次の起動で拾う。 */
@@ -12114,11 +12121,10 @@ function checkForUpdate(force){
     location.replace(location.pathname+'?uv='+latest+'&u='+now);
   }).catch(()=>{ splashGo(); });
 }
-/* v3.9.73 本人「アプデはアプリ開いた時にして」: 新版の確認と取り直しは
-   アプリを開いた時（起動時＋bfcache復帰）だけ。使っている途中の
-   定期確認・画面復帰での再読み込みは画面が点滅するのでやめる
-   （v3.9.34の「すぐにアプデ」は開いた時の即取り直しで満たす）。 */
-window.addEventListener('pageshow', e=>{ if(e.persisted) checkForUpdate(true); });
+/* v3.9.181 本人「アプリ落とさないとアプデされないようにして」:
+   新版の確認と取り直しはアプリを開いた時（起動時）だけ。
+   bfcache復帰（pageshow persisted）・画面復帰・定期確認では
+   一切確認も再読み込みもしない。開いている間はその版のまま。 */
 /* iOS :active support */
 document.addEventListener('touchstart', function(){}, { passive:true });
 
