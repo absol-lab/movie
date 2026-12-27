@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.182">
+<meta name="app-version" content="3.9.183">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -779,6 +779,18 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .searchcancel{ flex:none; background:none; border:none; color:var(--tx); font:inherit;
   font-size:14.5px; font-weight:700; cursor:pointer; padding:4px 2px;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+/* v3.9.183 本人「検索タブにバツつけて」: 入力がある時だけ検索欄の中に
+   ×を出す。地は入力欄（生成り）なので文字は生成りの面の副文字色。
+   ブラウザ標準のクリアは二重になるので消す */
+.searchfield{ position:relative; flex:1; min-width:0; display:flex; }
+.searchfield .textin{ padding-right:38px; }
+#searchq::-webkit-search-cancel-button{ -webkit-appearance:none; appearance:none; }
+.searchclear{ position:absolute; right:4px; top:50%; transform:translateY(-50%);
+  width:30px; height:30px; display:flex; align-items:center; justify-content:center;
+  background:none; border:none; color:var(--wfacesub,#5A4A3A); font:inherit;
+  font-size:20px; line-height:1; cursor:pointer; padding:0;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.searchclear[hidden]{ display:none; }
 .svctabs{ display:flex; gap:16px; margin-top:6px; }
 .svctab{ background:none; border:none; font:inherit; font-size:13px; font-weight:700;
   color:var(--sub); padding:4px 1px 5px; cursor:pointer; border-bottom:2px solid transparent;
@@ -9208,6 +9220,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.183', d:'2026年12月27日', notes:['検索欄に×（クリア）ボタンを付けた。入力がある時だけ検索欄の中に出て、押すと入力が消えて検索トップに戻る'] },
   { v:'3.9.182', d:'2026年12月27日', notes:['映画のカードで観たい・観たに入れた時に、勝手にトップへ戻るのを直した。帯のボタンはその場で塗り替えるだけで一覧を作り直さないので、見ていた場所のまま続けられる。検索・人物・記録・おすすめ・壁・タグ一覧・詳細、全部の入口で同じ'] },
   { v:'3.9.181', d:'2026年12月27日', notes:['アプリを開いている間は勝手に更新しないようにした。更新の確認と適用はアプリを開いた時だけで、画面復帰や確認が遅れて返ってきた場合も再読み込みしない。落として開き直した時に新しい版になる'] },
   { v:'3.9.180', d:'2026年12月27日', notes:['ポスターが勝手に変わっていたのを直した。観たに登録した時にいいやつポスターへ自動で切り替わる仕組みを廃止し、全作品、観た登録時も含めて一般的な商業用ポスターが既定。観たに登録された作品だけバリアントポスターに変えられ、自分で選んだものはそのまま効く'] },
@@ -10505,6 +10518,13 @@ function cancelSearchInput(){
   renderSearch(); loadTmdbInitial();
   try{ window.scrollTo(0,0); }catch(e){}
 }
+/* v3.9.183 本人「検索タブにバツつけて」: ×は入力がある時だけ。
+   押すと入力が消えて検索トップに戻る（キャンセルと同じ着地）。
+   出し入れは入力欄を作り直さず hidden だけ切り替える（IME合成を壊さない） */
+function syncSearchClear(v){
+  const b=$('searchclear'); if(b) b.hidden=!String(v||'').length;
+}
+function clearSearchInput(){ cancelSearchInput(); }
 function setSearchSvcTab(t){
   if(t!=='flatrate' && t!=='rentbuy') return;
   searchSvcTab=t;
@@ -10653,11 +10673,13 @@ function renderSearchHead(){
   const q=searchQueryOf();
   let h='';
   if(searchMode==='input'){
-    h+='<div class="searchrow"><input class="textin" id="searchq" type="search" placeholder="作品名・人物名・タグ" value="'
+    h+='<div class="searchrow"><div class="searchfield"><input class="textin" id="searchq" type="search" placeholder="作品名・人物名・タグ" value="'
       +escA(q||'')+'" oninput="onSearchQueryInput(this.value)"'
       +' oncompositionstart="searchComposing=true"'
       +' oncompositionend="searchComposing=false;renderSearchHeadKeepFocus(this.value)"'
       +' onkeydown="if(event.key===\'Enter\'&&!searchComposing)doSearchSubmit()">'
+      +'<button type="button" class="searchclear" id="searchclear" aria-label="入力を消して検索トップに戻る"'
+      +(String(q||'').length?'':' hidden')+' onclick="clearSearchInput()">×</button></div>'
       +'<button type="button" class="searchcancel" onclick="cancelSearchInput()">キャンセル</button></div>';
   } else {
     h+=searchFakeHTML();
@@ -10751,6 +10773,7 @@ function renderSearchHeadKeepFocus(v){
      差し替えるとIME合成が壊れる。履歴の入れ物の中身だけをその場で
      切り替え、入力欄には触れない。題名が入れば履歴は消え、消して
      空に戻れば入力画面の履歴が戻る（Filmarks形 v3.9.47）。 */
+  syncSearchClear(v); /* v3.9.183 ×の出し入れ（合成中も出す） */
   if(searchComposing) return;
   syncSearchHistInline();
   /* 入力画面で題名の有無が変わったら本体の表示/非表示も合わせる */
@@ -12090,7 +12113,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.182';
+const APP_VERSION='3.9.183';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
