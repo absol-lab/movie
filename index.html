@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.192">
+<meta name="app-version" content="3.9.193">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9524,6 +9524,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.193', d:'2026年12月28日', notes:['予告をスクロールしたら次の予告は再生されるのに音が出ず、押さないと音が出なかったのを直した。動画の差し替え中に出る一時停止の知らせを「音あり再生が止められた」と読み違えて無音に落としていた。差し替え直後は無音に落とさず、再生が始まった瞬間にも音を主張し直すので、スクロールで着いた次の予告がそのまま音ありで始まる'] },
   { v:'3.9.192', d:'2026年12月28日', notes:['予告でスクロールができなくなる・戻れなくなるのを直した。スライドへの吸着が強すぎたのと、今いる位置の判定が2か所にあって戻る時に行き来し、動画の差し替えとキャスト取得が連発して固まっていた。吸着を緩めて判定を1本にし、スクロール中の先読みも前後1本までにした','壁がフリーズする重さを根本から軽くした。761件分の配置計算・ジャンル件数の全走査・ポスター8並列読み込み・アトラス更新・母集団と分類の取得が重なっていた。配置は使い回し、件数は1回で数えて覚え、ポスターは3並列で壁を見ていない間は止め、描画の画素とアトラスも落とした。見た目と動きは変えていない','ドラマ・アニメの予告が流れなかったのを直した。日本語の動画が無い時の取り直しが映画専用の住所になっていて、ドラマ・アニメはほぼ全部予告なし判定になっていた。同じ媒体で取り直す形にした','予告の「表示」に観たいリストを追加した。選ぶと自分の観たい登録の予告だけが流れる（観た＋観たい同時の作品も含む）。「選抜」という名前は「表示」に変えた'] },
   { v:'3.9.191', d:'2026年12月28日', notes:['予告の動きを滑らかにした。動画だけ画面中央に固定されていたため、スクロール中に題名・キャストとずれて動いて見えていた。動画を今のスライドに追従させ、切り替えは画面の外で起きる形にした。読み込み中はポスターが出て、再生が始まったら動画がふわっと出る','予告のキャストカードに俳優名が出ていなかったのを直した。カードの高さが画面の下で切れていたため、顔写真を少し詰めて名前・役名が下端に収まる形にした。キャストの先読みも広げた'] },
   { v:'3.9.190', d:'2026年12月28日', notes:['下シートは全部、引っ張って閉じられるようにした。つまみや見出しを下へ引っ張るか、背景をタップすれば閉じるので、閉じるボタンは消した（星評価・予告の詳細・予告の選抜）。ホイールの「完了」は選択の確定なので残す','ホイール式選択は規則性のあるものだけにした。年と並び替えはホイールのまま。ジャンル・国・都道府県みたいに名前で探すものは、一覧から押して選ぶ形に戻した（壁のジャンル、検索と予告のジャンル・国、映画館検索の都道府県、キャスト一覧の国）'] },
@@ -11304,7 +11305,7 @@ function openTvDetail(i){
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false, playerKey:null, playerReady:false,
+  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false, playerKey:null, playerReady:false, loadAt:0, /* v3.9.193 loadAt: 動画差し替え開始時刻（遷移中の一時停止通知と音あり開始の遮断を見分ける） */
   filter:{ source:'all', genre:'all', year:'all', country:'all' }, filterOpen:null,
   kind:'movie', svcTab:'flatrate', providers:[] }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理。v3.9.125 filter: 予告の上の選抜・ジャンル・年・国 */
 /* v3.9.125 選抜: 今までの候補の源（公開中・公開予定・人気・高評価）を
@@ -11863,7 +11864,7 @@ function trailerSyncCurrent(){
   host.classList.add('trloading'); /* v3.9.191 読み込み中はポスター、再生開始で出す */
   const unmuted=TR.everSound || TR.appTouched
     || (navigator.userActivation && navigator.userActivation.hasBeenActive);
-  TR.startedUnmuted=!!unmuted; TR.playedOnce=false;
+  TR.startedUnmuted=!!unmuted; TR.playedOnce=false; TR.loadAt=Date.now(); /* v3.9.193 */
   TR.playing=false; TR.soundOn=false; TR.unmuteAt=0; TR.state=-1;
   audioSessionSet(unmuted ? 'playback' : 'ambient');
   TR.playerKey=m._trailerKey;
@@ -11872,10 +11873,21 @@ function trailerSyncCurrent(){
        タッチの流れの外だが、許可済みプレイヤーなのでタップなしで
        音あり自動再生が始まる（広告対策の本体セッションもそのまま） */
     trailerCmd('loadVideoById',[m._trailerKey]);
-    if(unmuted){ trailerCmd('unMute'); trailerCmd('setVolume',[100]); }
-    else trailerCmd('mute');
     trailerCmd('playVideo');
     const key=m._trailerKey;
+    if(unmuted){
+      /* v3.9.193 本人「次は予告再生されるけど押さないと音が出ない」:
+         loadVideoById 直後の unMute は新しい動画の読み込み完了で
+         上書きされ、無音のまま再生が始まっていた。読み込みが進んだ
+         後にも音を主張し直す（同じ許可済みプレイヤーなので安全） */
+      trailerCmd('unMute'); trailerCmd('setVolume',[100]);
+      [400,1000,2000].forEach(ms=>setTimeout(()=>{
+        if(currentView==='trailer' && TR.playerKey===key && TR.startedUnmuted){
+          trailerCmd('unMute'); trailerCmd('setVolume',[100]);
+          if(!TR.playing) trailerCmd('playVideo');
+        }
+      },ms));
+    } else trailerCmd('mute');
     setTimeout(()=>{ if(currentView==='trailer' && TR.playerKey===key && !TR.playing) trailerCmd('playVideo'); },500);
     setTimeout(()=>{ if(currentView==='trailer' && TR.playerKey===key && !TR.playing) trailerCmd('playVideo'); },1500);
     trailerWatchdog(); return;
@@ -11935,7 +11947,9 @@ function trailerCmd(func,args){
   if(fr&&fr.contentWindow){ try{ fr.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[]}),'*'); }catch(e){} }
 }
 function trailerUnmute(){
-  if(TR.soundOn || !TR.playing) return;
+  /* v3.9.193 soundOn は再生開始通知で楽観的に立つため、実際は無音でも
+     true になり得る。タップ時は必ず unMute を送り直す（冪等） */
+  if(!TR.playing) return;
   TR.soundOn=true; TR.everSound=true; TR.unmuteAt=Date.now();
   audioSessionSet('playback'); /* 音を出す瞬間だけplayback */
   trailerCmd('unMute'); trailerCmd('setVolume',[100]);
@@ -11956,10 +11970,18 @@ window.addEventListener('message',function(e){
     if(st===1){
       TR.activated=true; TR.playing=true; TR.playedOnce=true;
       const _host=$('trplayer'); if(_host) _host.classList.remove('trloading'); /* v3.9.191 */
-      if(TR.startedUnmuted){ TR.soundOn=true; TR.everSound=true; audioSessionSet('playback'); }
-      /* v3.9.124: 再生開始後に遅れて unMute しない（iOSが止めて
-         一時停止アイコンが出る根本原因）。無音開始の1本は、
-         本人が触った瞬間（pointerdown）にだけ音を出す */
+      if(TR.startedUnmuted){
+        TR.soundOn=true; TR.everSound=true; audioSessionSet('playback');
+        /* v3.9.193 差し替え直後は読み込み完了で無音に戻されることが
+           ある。音ありで始めた1本は再生開始の瞬間に音を主張し直す。
+           既に音が出たことのある同じプレイヤーなので、v3.9.124で
+           問題になった「無音開始の1本へ遅れて unMute して止まる」
+           形とは別（無音開始 startedUnmuted=false では送らない） */
+        trailerCmd('unMute'); trailerCmd('setVolume',[100]);
+      }
+      /* v3.9.124: 無音開始の1本は再生開始後に遅れて unMute しない
+         （iOSが止めて一時停止アイコンが出る根本原因）。本人が触った
+         瞬間（pointerdown）にだけ音を出す */
     } else if(st===0){
       /* v3.9.107: 終了画面(おすすめ等)を出さず頭から繰り返す */
       trailerCmd('seekTo',[0,true]); trailerCmd('playVideo');
@@ -11971,6 +11993,17 @@ window.addEventListener('message',function(e){
          する。旧版は音出し直後以外は再開せず止まったままだった */
       TR.playing=false;
       if(TR.startedUnmuted && !TR.playedOnce){
+        if(TR.everSound && Date.now()-TR.loadAt<3500){
+          /* v3.9.193 本人「次は予告再生されるけど押さないと音が出ない」:
+             loadVideoById の遷移中にも一時停止（state=2）通知が来る。
+             それを「音あり開始が止められた」と誤判定して mute して
+             いたため、次が無音で始まりタップまで音が出なかった。
+             既に音が出たプレイヤーの差し替え直後は無音に落とさず、
+             音ありのまま再生し直す。本当に止められ続けた場合は
+             見張り（trailerWatchdog）が猶予後に無音へ落とす */
+          trailerCmd('unMute'); trailerCmd('setVolume',[100]); trailerCmd('playVideo');
+          return;
+        }
         /* 音あり開始が止められた: プレイヤーは作り直さず無音で再生し直し、
            一時停止アイコンを残さない。音は次のタッチで出す（v3.9.189） */
         TR.startedUnmuted=false; TR.soundBlocked=true; audioSessionSet('ambient');
@@ -12000,6 +12033,13 @@ document.addEventListener('pointerdown',function(){
   if(TR.playing) trailerUnmute();
   else { const fr=trailerPlayerFrame(); if(fr&&fr._trKick) fr._trKick(); }
 },{passive:true});
+/* v3.9.193 スクロールで指を離した瞬間も本人の操作。次の予告へ
+   着いた後なら、その場で音を出す（押さないと音が出ない対策） */
+document.addEventListener('pointerup',function(){
+  TR.appTouched=true; TR.wantSound=true;
+  if(typeof currentView==='undefined' || currentView!=='trailer') return;
+  if(TR.playing) trailerUnmute();
+},{passive:true});
 /* v3.9.116: 一時停止のまま取り残されない見張り。止まっている
    （playerState=2）間だけ再生し直す。バッファ中・広告判定中は触らない */
 function trailerWatchdog(){
@@ -12008,7 +12048,15 @@ function trailerWatchdog(){
     if(typeof currentView==='undefined' || currentView!=='trailer' || document.hidden) return;
     if(!trailerPlayerFrame()) return;
     if(!TR.playing && TR.state===2){
-      if(TR.soundBlocked || !TR.soundOn) trailerCmd('mute');
+      if(TR.startedUnmuted && !TR.playedOnce && TR.everSound && Date.now()-TR.loadAt>=3500){
+        /* v3.9.193 差し替えの猶予を過ぎても音ありで始まらない時だけ
+           無音へ落として再生を続ける（一時停止アイコンを残さない） */
+        TR.startedUnmuted=false; TR.soundBlocked=true; audioSessionSet('ambient');
+        trailerCmd('mute'); trailerCmd('playVideo'); return;
+      }
+      /* v3.9.193 差し替え直後（猶予内）は見張りも無音に落とさない */
+      if((TR.soundBlocked || !TR.soundOn) && !(TR.startedUnmuted && TR.everSound)) trailerCmd('mute');
+      if(TR.startedUnmuted && TR.everSound){ trailerCmd('unMute'); trailerCmd('setVolume',[100]); }
       trailerCmd('playVideo');
     }
   },700);
@@ -12522,7 +12570,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.192';
+const APP_VERSION='3.9.193';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
