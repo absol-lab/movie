@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.189">
+<meta name="app-version" content="3.9.190">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -542,6 +542,9 @@ figure.work .nm{ font-size:11.5px; line-height:1.3; }
 .recpick{ position:absolute; left:0; right:0; bottom:0; background:#ECE0CC; color:#26324E; border-top:3px solid #D99A16; border-radius:18px 18px 0 0; padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); max-height:78dvh; overflow-y:auto; animation:recpickup .24s ease-out; transition:transform .16s ease; }
 @keyframes recpickup{ from{ transform:translateY(46px); } to{ transform:none; } } /* v3.9.163 透明度で入らない（点滅防止） */
 .recpick .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
+/* v3.9.190 本人全アプリ点検「下シートは引っ張って閉じられること、閉じるボタンは不要」: つまみ・見出しは引っ張り閉じの掴み所（スクロールに横取りされないよう touch-action:none）。シート本体も一番上から下へ引っ張れば閉じる */
+.recpick .rpgrab,.recpick .rphead,#lightbox.trsheet .rpgrab,#lightbox.trsheet .rphead{ touch-action:none; }
+.recpick{ overscroll-behavior:contain; }
 .recpick h3{ margin:2px 0 4px; font-size:14px; } /* v3.9.25 本人「これもデカい」並び替え/表示設定シートをコンパクトに */
 .recpick .rpchips{ display:flex; flex-wrap:wrap; gap:6px; padding:4px 0 2px; }
 .recpick .rpchip{ background:#fff8ea; color:#26324E; border:1.5px solid rgba(38,50,78,.35); border-radius:999px; font:inherit; font-size:12.5px; font-weight:700; padding:6px 11px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
@@ -950,7 +953,6 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 #lightbox.trsheet .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
 #lightbox.trsheet .rphead{ display:flex; align-items:center; justify-content:space-between; }
 #lightbox.trsheet .rphead h3{ margin:2px 0 4px; font-size:14px; }
-#lightbox.trsheet .rpdone{ background:none; border:none; font:inherit; font-size:14px; font-weight:800; color:#8A5E00; cursor:pointer; padding:4px 2px; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 #lightbox.trsheet .dttl{ padding-right:0; }
 #lightbox.trsheet .dmeta1, #lightbox.trsheet .dphead{ color:rgba(38,50,78,.65); }
 #lightbox.trsheet .dprow{ background:rgba(38,50,78,.08); color:#26324E; }
@@ -3056,7 +3058,7 @@ function cinemaSetTab(tab){
 }
 function cinemaOpenPrefSheet(){ if(CINEMA){ CINEMA.prefSheet=true; renderCinema(); } }
 function cinemaClosePrefSheet(){ pickWheel=null; if(CINEMA){ CINEMA.prefSheet=false; renderCinema(); } }
-function doneCinemaPrefWheel(v){ cinemaSetPref(v); }
+function pickCinemaPref(v){ cinemaSetPref(v); } /* v3.9.190 一覧から押して即確定 */
 function cinemaSetPref(pref){
   if(!CINEMA) return;
   CINEMA.prefSheet=false;
@@ -3273,10 +3275,10 @@ function renderCinema(){
     const prefName=(CINEMA_PREFS.find(p=>p[1]===c.pref)||['東京都'])[0];
     h+='<button type="button" class="cineprefbtn" onclick="cinemaOpenPrefSheet()">'+esc(prefName)+' ▾</button>';
     if(c.prefSheet){
-      /* v3.9.170 都道府県47はホイール式（生成りシート・完了・背景タップ取消） */
-      h+=pickWheelHTML('cineprefwheel','都道府県',
+      /* v3.9.190 都道府県は名前で探すものなのでホイールをやめ一覧選択へ */
+      h+=pickListHTML('都道府県',
         CINEMA_PREFS.map(p=>[String(p[1]),p[0]]),String(c.pref),
-        'doneCinemaPrefWheel','cinemaClosePrefSheet','pickwheelwrap');
+        'pickCinemaPref','cinemaClosePrefSheet','pickwheelwrap');
     }
   } else if(c.tab==='region' && c.area){
     h+='<div class="btnrow" style="margin:0 0 10px"><button type="button" class="btn small" onclick="cinemaBackToAreas()">‹ 地域一覧</button></div>'
@@ -3293,7 +3295,7 @@ function renderCinema(){
     else h+=cinemaResultsHTML();
   }
   setHTMLKeepImgs(body,h);
-  bindPickWheel(); /* v3.9.170 都道府県ホイール */
+  bindPickWheel(); /* 年ホイール用（都道府県は一覧選択 v3.9.190） */
 }
 function renderDetail(){
   const ctx=LB; if(!ctx) return;
@@ -3305,7 +3307,8 @@ function renderDetail(){
        あるから」: タイトル・公開日・キャストは外の予告画面にあるので
        シート内は紹介文だけ */
     const ovHtml=detailSynopsisHTML(ctx,null);
-    $('lbbody').innerHTML='<div class="rpgrab"></div><div class="rphead"><h3>詳細</h3><button type="button" class="rpdone" onclick="closeLightbox()">完了</button></div>'
+    /* v3.9.190 閉じるだけの「完了」は消す。背景タップ・引っ張りで閉じる */
+    $('lbbody').innerHTML='<div class="rpgrab"></div><div class="rphead"><h3>詳細</h3></div>'
       +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
     if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
     return;
@@ -4043,10 +4046,10 @@ function renderRateSheet(){
       : (rating!=null && rating>=i-0.5) ? 'half' : '';
     stars+='<button type="button" class="'+cls+'" aria-label="星'+i+'" onclick="rateStarTap('+i+',event)">★</button>';
   }
-  el.innerHTML='<div class="recpickwrap ratesheetwrap" onclick="if(event.target===this)closeRateSheet()">'
+  /* v3.9.190 閉じるだけの「完了」は消す。背景タップ・引っ張りで閉じる */
+  el.innerHTML='<div class="recpickwrap ratesheetwrap" data-sheet-close="closeRateSheet" onclick="if(event.target===this)closeRateSheet()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
-    +'<div class="rphead"><h3 class="ratetitle">'+esc(f.title||'')+'</h3>'
-    +'<button type="button" class="rpdone" onclick="closeRateSheet()">完了</button></div>'
+    +'<div class="rphead"><h3 class="ratetitle">'+esc(f.title||'')+'</h3></div>'
     +'<div class="ratestars" role="radiogroup" aria-label="自分の評価" onpointerdown="rateDrag(event)" onpointermove="rateDrag(event)">'+stars+'</div>'
     +'<div class="rateval">'+(rating!=null ? '★ '+fmt1(rating) : '')+'</div>'
     +'</div></div>';
@@ -4532,7 +4535,7 @@ function pickWheelHTML(id,title,opts,sel,doneFn,closeFn,wrapClass){
   /* 開いている間に裏の描き直しが来ても、回した位置（選択中）を巻き戻さない */
   const keep=(pickWheel && pickWheel.id===id) ? pickWheel.sel : String(sel);
   pickWheel={ id:id, opts:opts, sel:keep, done:doneFn };
-  return '<div class="recpickwrap'+(wrapClass?' '+wrapClass:'')+'" onclick="if(event.target===this)'+closeFn+'()">'
+  return '<div class="recpickwrap'+(wrapClass?' '+wrapClass:'')+'" data-sheet-close="'+closeFn+'" onclick="if(event.target===this)'+closeFn+'()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
     +'<div class="rphead"><h3>'+esc(title)+'</h3><button type="button" class="rpdone" onclick="donePickWheel()">完了</button></div>'
     +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="'+id+'">'
@@ -4559,6 +4562,104 @@ function donePickWheel(){
   const sel=pickWheel.sel, done=pickWheel.done; pickWheel=null;
   if(typeof window[done]==='function') window[done](sel);
 }
+/* v3.9.190 本人全アプリ点検「ホイール式は規則性のある選択肢だけ。
+   規則性のない選択肢には使わない」: ジャンル名・国名・都道府県名
+   みたいに名前で探すものはホイールをやめ、一覧（3列グリッド）から
+   押して選ぶ形に戻す。年（年度の並び）と並び替え（順序のある
+   並び替え）だけホイールのまま。opts=[[値,ラベル,件数?],...]。
+   押したら pickFn(値) で即確定、背景タップ・引っ張りで closeFn()。
+   閉じるボタンは置かない。 */
+function pickListHTML(title,opts,sel,pickFn,closeFn,wrapClass){
+  return '<div class="recpickwrap'+(wrapClass?' '+wrapClass:'')+'" data-sheet-close="'+closeFn+'" onclick="if(event.target===this)'+closeFn+'()">'
+    +'<div class="recpick"><div class="rpgrab"></div>'
+    +'<div class="rphead"><h3>'+esc(title)+'</h3></div>'
+    +'<div class="rpgenregrid">'
+    +opts.map(o=>'<button type="button" class="rpchip'+(String(sel)===String(o[0])?' on':'')
+      +'" data-pick="'+pickFn+'" data-v="'+escA(String(o[0]))+'" onclick="pickListTap(this)"><span>'+esc(o[1])+'</span>'
+      +(o[2]!=null?'<span class="gcount">'+o[2]+'</span>':'')+'</button>').join('')
+    +'</div></div></div>';
+}
+function pickListTap(el){
+  const fn=el && el.dataset ? el.dataset.pick : null;
+  if(fn && typeof window[fn]==='function') window[fn](el.dataset.v);
+}
+/* v3.9.190 下シートの引っ張り閉じ（全シート共通）: つまみ・見出しを
+   下へ引っ張る、またはシートが一番上にある時に本体を下へ引っ張ると
+   シートが指に追従し、64pxを超えたら閉じる（背景タップと同じ
+   取消＝closeFn）。足りなければ元の位置へ戻る。ホイール・星・
+   ボタン・入力欄の上では始めない（それぞれの操作を横取りしない）。
+   対象は .recpickwrap の下シート全部と予告詳細シート（trsheet）。 */
+(function(){
+  let d=null, suppressClickUntil=0;
+  function sheetOf(e){
+    const t=e.target;
+    if(!t || !t.closest) return null;
+    const wrap=t.closest('.recpickwrap');
+    if(wrap){
+      const sheet=wrap.querySelector('.recpick');
+      if(sheet && t.closest('.recpick')===sheet)
+        return { sheet:sheet, close:wrap.dataset.sheetClose||null };
+      return null;
+    }
+    const lb=t.closest('#lightbox.trsheet');
+    if(lb){
+      const card=lb.querySelector('.lbcard');
+      if(card && t.closest('.lbcard')===card)
+        return { sheet:card, close:'closeLightbox' };
+    }
+    return null;
+  }
+  document.addEventListener('pointerdown', e=>{
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    if(e.target && e.target.closest
+       && e.target.closest('button,input,textarea,select,a,.rpwheel,.ratestars')) return;
+    const hit=sheetOf(e);
+    if(!hit || !hit.close) return;
+    const grabZone=!!(e.target.closest && e.target.closest('.rpgrab,.rphead'));
+    if(!grabZone && hit.sheet.scrollTop>0) return;
+    d={ id:e.pointerId, y0:e.clientY, x0:e.clientX, sheet:hit.sheet,
+        close:hit.close, grabZone:grabZone, dragging:false, dy:0 };
+  }, true);
+  document.addEventListener('pointermove', e=>{
+    if(!d || e.pointerId!==d.id) return;
+    const dy=e.clientY-d.y0, dx=e.clientX-d.x0;
+    if(!d.dragging){
+      if(dy>8 && dy>Math.abs(dx)*1.2){
+        d.dragging=true;
+        d.sheet.style.transition='none';
+        try{ d.sheet.setPointerCapture(e.pointerId); }catch(_){}
+      } else if(Math.abs(dx)>10 || dy<-10){ d=null; return; }
+      else return;
+    }
+    d.dy=Math.max(0,dy);
+    d.sheet.style.transform='translateY('+d.dy+'px)';
+    if(e.cancelable) e.preventDefault();
+  }, { capture:true, passive:false });
+  function fin(e){
+    if(!d || e.pointerId!==d.id) return;
+    const was=d.dragging, dy=d.dy, sheet=d.sheet, close=d.close;
+    d=null;
+    if(!was) return;
+    suppressClickUntil=Date.now()+350;
+    if(dy>64){
+      sheet.style.transition='transform .18s ease';
+      sheet.style.transform='translateY(110%)';
+      setTimeout(()=>{
+        sheet.style.transition=''; sheet.style.transform='';
+        if(typeof window[close]==='function') window[close]();
+      }, 185);
+    } else {
+      sheet.style.transition='transform .2s cubic-bezier(.3,.9,.3,1)';
+      sheet.style.transform='';
+      setTimeout(()=>{ sheet.style.transition=''; }, 210);
+    }
+  }
+  document.addEventListener('pointerup', fin, true);
+  document.addEventListener('pointercancel', fin, true);
+  document.addEventListener('click', e=>{
+    if(Date.now()<suppressClickUntil){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
+})();
 /* 年ホイールの並び: すべて→年代すべて→その年代の細かい年（新しい順）→次の年代…。
    decades は「すべて」を含まない年代一覧、fineFn(年代キー)=細かい年一覧 */
 function yearWheelOptions(decades,fineFn,counts){
@@ -4895,7 +4996,7 @@ function sphereGenreBar(){
   const bar=$('spheregenrebar'); if(!bar) return;
   /* v3.9.170 ホイールを開いている間は、読み込み進捗の描き直しで
      回転を巻き戻さない（シートが画面を覆っているので裏は古くてよい） */
-  if(SPH.genreOpen && $('wallgenrewheel')) return;
+  if(SPH.genreOpen && document.querySelector('.recpickwrap[data-sheet-close="closeWallGenre"]')) return; /* v3.9.190 一覧シートを開いている間は描き直さない */
   if(SPH.yearOpen && $('wallyearwheel')) return;
   const counts=sphereGenreCounts();
   const cur=SPH_GENRES.find(g=>g[0]===(SPH.genre||'all'))||SPH_GENRES[0];
@@ -4915,8 +5016,8 @@ function sphereGenreBar(){
     +'" onclick="toggleWallWant()">'+FM_CLIP+'</button>'; /* 本人「見たいリストのマークのボタンでいいよ」: 文字ではなく観たいマーク */
   h+=wallSvcRowHTML();
   if(SPH.genreOpen){
-    /* v3.9.170 ジャンル26種はホイール式（件数付き） */
-    h+=pickWheelHTML('wallgenrewheel','ジャンル',
+    /* v3.9.190 ジャンルは名前で探すものなので一覧選択（件数付き） */
+    h+=pickListHTML('ジャンル',
       SPH_GENRES.map(g=>[g[0],g[1],counts[g[0]]||0]),
       SPH.genre||'all','setWallGenre','closeWallGenre');
   }
@@ -6183,7 +6284,7 @@ function renderRecFloat(){
     +'<button type="button" class="rfbtn" aria-label="並び替え" onclick="openRecPick(\'sort\')">'+RF_SORT+'</button>'
     +'</div>';
   if(recPick){
-    h+='<div class="recpickwrap" onclick="if(event.target===this)closeRecPick()"><div class="recpick"><div class="rpgrab"></div>';
+    h+='<div class="recpickwrap" data-sheet-close="closeRecPick" onclick="if(event.target===this)closeRecPick()"><div class="recpick"><div class="rpgrab"></div>';
     if(recPick==='sort'){
       /* v3.9.25 本人「こういうふうにできない。」Filmarksと同じ
          ホイールピッカー（下から出る回転ドラム、中央が選択中、
@@ -6604,15 +6705,20 @@ function searchFilterBarHTML(){
       ? '<button type="button" class="tagchip" onclick="clearSearchFilter()">絞り込みを消す</button>' : '')
     +'</div>';
   if(searchFilterOpen){
-    /* v3.9.170 ジャンル・年・国はホイール式 */
+    /* v3.9.190 年だけホイール（年度の並び）。ジャンル・国は名前で探すので一覧選択 */
     const key=searchFilterOpen;
     const title={genre:'ジャンル',year:'年',country:'国'}[key];
-    const opts= key==='genre'
-      ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
-      : key==='year' ? yearWheelOptions(searchYearDecades(),searchYearFine,null)
-      : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
-    h+=pickWheelHTML('searchfilterwheel',title,opts,searchFilter[key],
-      'doneSearchFilterWheel','closeSearchFilter');
+    if(key==='year'){
+      h+=pickWheelHTML('searchfilterwheel',title,
+        yearWheelOptions(searchYearDecades(),searchYearFine,null),searchFilter[key],
+        'doneSearchFilterWheel','closeSearchFilter');
+    } else {
+      const opts= key==='genre'
+        ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
+        : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
+      h+=pickListHTML(title,opts,searchFilter[key],
+        'pickSearchFilter','closeSearchFilter');
+    }
   }
   return h;
 }
@@ -6622,6 +6728,7 @@ function openSearchFilter(key){
 }
 function closeSearchFilter(){ hideSearchHist(); searchFilterOpen=null; pickWheel=null; renderSearchHead(); }
 function doneSearchFilterWheel(val){ if(searchFilterOpen) setSearchFilter(searchFilterOpen,val); }
+function pickSearchFilter(val){ if(searchFilterOpen) setSearchFilter(searchFilterOpen,val); } /* v3.9.190 一覧から押して即確定 */
 function setSearchFilter(key,val){
   hideSearchHist();
   if(!Object.prototype.hasOwnProperty.call(searchFilter,key)) return;
@@ -8720,7 +8827,7 @@ function personDetailHTML(kind){
       +'</span></div>';
     if(personSortOpen){
       const sel=personWheelSel||personWorksSort;
-      h+='<div class="recpickwrap" onclick="if(event.target===this)closePersonSort()"><div class="recpick"><div class="rpgrab"></div>'
+      h+='<div class="recpickwrap" data-sheet-close="closePersonSort" onclick="if(event.target===this)closePersonSort()"><div class="recpick"><div class="rpgrab"></div>'
         +'<div class="rphead"><h3>並び替え</h3><button type="button" class="rpdone" onclick="donePersonWheel()">完了</button></div>'
         +'<div class="rpwheelwrap"><div class="rpband"></div><div class="rpwheel" id="personwheel">'
         +PERSON_WORKS_SORTS.map(x=>'<div class="rpwitem'+(sel===x[0]?' on':'')+'" data-k="'+x[0]+'" onclick="tapPersonWheel(\''+x[0]+'\')">'+x[1]+'</div>').join('')
@@ -9086,7 +9193,7 @@ function castFilterHTML(stats){
     +chip('gender','2','男性',castGender)+chip('gender','0','不明',castGender)
     +chip('role','all','役割すべて',castRole)+chip('role','cast','出演',castRole)+chip('role','director','監督',castRole)
     +'</div>';
-  /* v3.9.170 国は選択肢が多いのでホイール式（性別・役割・年齢・並び順は少数で見比べるチップのまま） */
+  /* v3.9.190 国は名前で探すものなので一覧選択（性別・役割・年齢・並び順は少数で見比べるチップのまま） */
   h+='<div class="chiprow"><button type="button" class="tagchip'+(castCountry!=='all'?' on':'')
     +'" aria-label="国で絞り込む" onclick="openCastCountry()">国：'
     +esc(castCountry==='all'?'すべて':castCountry)+' ▾</button>'
@@ -9098,15 +9205,15 @@ function castFilterHTML(stats){
     +chip('sort','count','本数順',castListSort)+chip('sort','name','名前順',castListSort)+chip('sort','pop','人気順',castListSort)
     +'</div>';
   if(castCountryOpen){
-    h+=pickWheelHTML('castcountrywheel','国',
+    h+=pickListHTML('国',
       [['all','すべて']].concat(countryList.map(c=>[c,c,countries[c]])),
-      castCountry,'doneCastCountryWheel','closeCastCountry');
+      castCountry,'pickCastCountry','closeCastCountry');
   }
   return h;
 }
 function openCastCountry(){ castCountryOpen=true; renderCast(); }
 function closeCastCountry(){ castCountryOpen=false; pickWheel=null; renderCast(); }
-function doneCastCountryWheel(v){ castCountryOpen=false; setCastFilter('country',v); }
+function pickCastCountry(v){ castCountryOpen=false; setCastFilter('country',v); } /* v3.9.190 一覧から押して即確定 */
 function applyCastFilters(list){
   let out=list.filter(p=>{
     if(castRole==='cast' && !p.castFilms.length) return false;
@@ -9189,7 +9296,7 @@ function renderCast(){
   scanProviders();
   wireCardMarqueesIn(body);
   bindPersonWheel();
-  bindPickWheel(); /* v3.9.170 国ホイール */
+  bindPickWheel(); /* 年ホイール用（国は一覧選択 v3.9.190） */
   ensureCastData();
 }
 
@@ -9359,6 +9466,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.190', d:'2026年12月28日', notes:['下シートは全部、引っ張って閉じられるようにした。つまみや見出しを下へ引っ張るか、背景をタップすれば閉じるので、閉じるボタンは消した（星評価・予告の詳細・予告の選抜）。ホイールの「完了」は選択の確定なので残す','ホイール式選択は規則性のあるものだけにした。年と並び替えはホイールのまま。ジャンル・国・都道府県みたいに名前で探すものは、一覧から押して選ぶ形に戻した（壁のジャンル、検索と予告のジャンル・国、映画館検索の都道府県、キャスト一覧の国）'] },
   { v:'3.9.189', d:'2026年12月28日', notes:['予告を縦スクロールしたら、次の予告がタップなしで自動で始まるようにした。スライドごとにプレイヤーを作り直していたため、音あり再生の許可が毎回切れて止まっていた。プレイヤーを1つに固定し、スクロールで動画だけを差し替える形にした'] },
   { v:'3.9.188', d:'2026年12月28日', notes:['壁が真っ黒で固まるのを直した。761件全部のポスター確定取得が一斉に走り、手持ちのポスターまで消して待っていたのが原因。手持ちの一般的なポスターをすぐ出し、確定の取り直しは中心付近だけにした。壁の母集団取得も一度に全部ではなく少しずつ取る形にして、通信が詰まっても固まらないようにした'] },
   { v:'3.9.187', d:'2026年12月28日', notes:['検索履歴の文字が見にくかったのを直した。履歴は赤い地に直接乗る形なのに、文字色が生成りの面用の黒・濃い茶のままで沈んでいた。履歴項目は生成り、右の「映画 ›」は金、「履歴削除」は生成りの面に黒文字にした。同型で赤い地に濃い茶が乗っていた映画館検索の空表示・統計のラベル・サブスク絞り込み表示も、文字色と地の色をセットで直した'] },
@@ -11235,19 +11343,22 @@ function toggleTrailerProvider(id){
 function trailerFilterSheetHTML(){
   const key=TR.filterOpen; if(!key) return '';
   const title={source:'選抜',genre:'ジャンル',year:'年',country:'国'}[key];
-  /* v3.9.170 ジャンル・年・国はホイール式。選抜は5つで一目見比べられるのでグリッドのまま */
+  /* v3.9.190 年だけホイール。ジャンル・国・選抜は名前で探すので一覧選択。閉じるボタンは置かない */
+  if(key==='year'){
+    return pickWheelHTML('trfilterwheel',title,
+      yearWheelOptions(searchYearDecades(),searchYearFine,null),TR.filter[key],
+      'doneTrailerFilterWheel','closeTrailerFilter');
+  }
   if(key!=='source'){
     const opts= key==='genre'
       ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
-      : key==='year' ? yearWheelOptions(searchYearDecades(),searchYearFine,null)
       : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
-    return pickWheelHTML('trfilterwheel',title,opts,TR.filter[key],
-      'doneTrailerFilterWheel','closeTrailerFilter');
+    return pickListHTML(title,opts,TR.filter[key],
+      'pickTrailerFilter','closeTrailerFilter');
   }
-  return '<div class="recpickwrap" onclick="if(event.target===this)closeTrailerFilter()">'
+  return '<div class="recpickwrap" data-sheet-close="closeTrailerFilter" onclick="if(event.target===this)closeTrailerFilter()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
-    +'<div class="rphead"><h3>'+title+'</h3>'
-    +'<button type="button" class="rpdone" onclick="closeTrailerFilter()">閉じる</button></div>'
+    +'<div class="rphead"><h3>'+title+'</h3></div>'
     +'<div class="rpgenregrid">'
     +TR_SOURCES.map(o=>'<button type="button" class="rpchip'+(TR.filter[key]===o[0]?' on':'')
       +'" onclick="setTrailerFilter(\''+key+'\',\''+o[0]+'\')"><span>'+esc(o[1])+'</span></button>').join('')
@@ -11267,6 +11378,7 @@ function openTrailerFilter(key){
 }
 function closeTrailerFilter(){ TR.filterOpen=null; pickWheel=null; trailerFilterRefresh(); }
 function doneTrailerFilterWheel(val){ if(TR.filterOpen) setTrailerFilter(TR.filterOpen,val); }
+function pickTrailerFilter(val){ if(TR.filterOpen) setTrailerFilter(TR.filterOpen,val); } /* v3.9.190 一覧から押して即確定 */
 function setTrailerFilter(key,val){
   if(!Object.prototype.hasOwnProperty.call(TR.filter,key)) return;
   if(TR.filter[key]===val){ closeTrailerFilter(); return; }
@@ -12241,7 +12353,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.189';
+const APP_VERSION='3.9.190';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
