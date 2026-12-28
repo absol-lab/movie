@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.186">
+<meta name="app-version" content="3.9.187">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -819,7 +819,7 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 #searchhist.histinline .histhead{ display:flex; align-items:center; padding:2px 2px 6px; }
 #searchhist.histinline .histhead .ht{ font-size:14.5px; font-weight:700; }
 #searchhist.histinline .histdel{ margin-left:auto; background:var(--panel); border:1px solid var(--line);
-  border-radius:8px; padding:5px 12px; font-size:12.5px; opacity:1; }
+  border-radius:8px; padding:5px 12px; font-size:12.5px; opacity:1; color:var(--wfacetx,#14100C); } /* v3.9.187 生成りの面に生成り文字で読めなかった。地と文字色はセット */
 #searchhist.histinline .histrow{ padding:12px 6px; font-size:14.5px; }
 #searchhist.histinline .histrow .hgo{ color:var(--sub); font-size:17px; flex:none; }
 .provchiprow{ display:flex; align-items:center; gap:8px; margin:8px 0 2px; }
@@ -999,9 +999,16 @@ body.win95[data-wtheme="1"] .view.on, body.win95[data-wtheme="1"] .view.swiping{
 }
 body.win95[data-wtheme="1"] #v-trailer.on{ background:#000; }
 body.win95[data-wtheme="1"] .searchfake{ color:#5A4A3A; }
-body.win95[data-wtheme="1"] #searchhist .histrow{ color:#14100C; }
-body.win95[data-wtheme="1"] #searchhist .histrow .hk,
-body.win95[data-wtheme="1"] #searchhist .histrow .hgo{ color:#5A4A3A; }
+body.win95[data-wtheme="1"] #searchhist:not(.histinline) .histrow{ color:#14100C; }
+body.win95[data-wtheme="1"] #searchhist:not(.histinline) .histrow .hk,
+body.win95[data-wtheme="1"] #searchhist:not(.histinline) .histrow .hgo{ color:#5A4A3A; }
+/* v3.9.187 本人「見にくいから履歴の字の色変えて」: 入力画面の履歴は
+   地なしで赤い地に直接乗る（.histinline）。生成りの面用の黒・濃い茶が
+   赤に沈んでいた。赤い地は生成り＋金、区切り線も地に合わせる */
+body.win95[data-wtheme="1"] #searchhist.histinline .histrow{ color:#F5EDD8; border-bottom-color:rgba(245,237,216,.28); }
+body.win95[data-wtheme="1"] #searchhist.histinline .histrow .hk,
+body.win95[data-wtheme="1"] #searchhist.histinline .histrow .hgo{ color:#E8C87A; }
+body.win95[data-wtheme="1"] #searchhist.histinline .histdel{ color:#14100C; }
 body.win95[data-wtheme="1"] .nowuptab{ color:#5A4A3A; }
 body.win95[data-wtheme="1"] .nowuptab.on{ color:#F5EDD8; }
 body.win95[data-wtheme="1"] .ostmeta{ color:#5A4A3A; }
@@ -1048,15 +1055,14 @@ body.win95[data-wtheme="1"] .setrow .srchev,
 body.win95[data-wtheme="1"] .setrow .sric,
 body.win95[data-wtheme="1"] .calwd,
 body.win95[data-wtheme="1"] .calcell .cald,
-body.win95[data-wtheme="1"] .statnum .l,
-body.win95[data-wtheme="1"] .bignum .bl,
 body.win95[data-wtheme="1"] .fieldrow label,
 body.win95[data-wtheme="1"] .formgrid label,
 body.win95[data-wtheme="1"] .syncstat,
-body.win95[data-wtheme="1"] .provchiprow .pcm,
-body.win95[data-wtheme="1"] .cinefmt,
-body.win95[data-wtheme="1"] .cineempty,
 body.win95[data-wtheme="1"] .poster .pfb{ color:#3D2E1F; }
+/* v3.9.187 同型点検: 統計ラベル・サブスク絞り込み・映画館検索の
+   空表示／形式は生成りの面でなく赤い地に直接乗るので、上の濃い茶
+   リストから外した（地用の金 --sub に戻る）。生成りの面のもの
+   （.empty・.histd・設定行・カレンダー・カード内ラベル等）は濃い茶のまま */
 /* v3.9.140 本人「アイコンがない」: 上の濃い茶がON（赤地）にも効いて
    目／クリップと文字が赤に沈んでいた。ONは生成りに戻す（地と文字色はセット） */
 body.win95[data-wtheme="1"] #lightbox .lbcard .dtoggle button.on{ color:#FFF3D6; }
@@ -9310,6 +9316,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.187', d:'2026年12月28日', notes:['検索履歴の文字が見にくかったのを直した。履歴は赤い地に直接乗る形なのに、文字色が生成りの面用の黒・濃い茶のままで沈んでいた。履歴項目は生成り、右の「映画 ›」は金、「履歴削除」は生成りの面に黒文字にした。同型で赤い地に濃い茶が乗っていた映画館検索の空表示・統計のラベル・サブスク絞り込み表示も、文字色と地の色をセットで直した'] },
   { v:'3.9.186', d:'2026年12月28日', notes:['詳細「関連（特典・メイキング）」に無関係な作品が並んでいたのを直した。今までは似ている作品の中の票の少ないドキュメンタリー等を、その映画の特典とみなして拾っていた。関連に入るのは、元の映画名を題名に含み、ドキュメンタリー／メイキング／特典の形が明確なものだけにした'] },
   { v:'3.9.185', d:'2026年12月28日', notes:['詳細「自分の評価」の星が4つしか見えなかったのを直した。星5つと鑑賞日の幅の合計が画面を超えて、5つ目が鑑賞日の入力欄に隠れていた。星の列が残りの幅に収まる形にして、5つ全部見えて、なぞり評価も5つ目まで届く'] },
   { v:'3.9.184', d:'2026年12月28日', notes:['検索の題名一致を直した。「night house」で『The Night House』が先頭に来るように、the・a・anの有無は両方向で同じ題名として扱う。複数語の検索では全ての語が題名に揃う作品を、1語だけ当たる作品や人気度より上に置く'] },
@@ -12206,7 +12213,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.186';
+const APP_VERSION='3.9.187';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
