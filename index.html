@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.195">
+<meta name="app-version" content="3.9.196">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9656,6 +9656,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.196', d:'2026年12月28日', notes:['映画詳細も横スライドで閉じられるようにした。左へ払っても右へ払っても指に追従してそのまま閉じる（速く払えば短くても閉じる）。人物・キャスト・監督の詳細、検索入力、設定・履歴・映画館検索、ポスター拡大も同じ形にした。似ている作品みたいな横スクロール行と、星のなぞり評価は横取りしない'] },
   { v:'3.9.195', d:'2026年12月28日', notes:['予告をスクロールするとスライドが重なって題名・キャストが二重に見え、中途半端な位置で止まって動画とずれていたのを直した。スライドへの吸着を緩めていたため止まる位置が定まらず、スライドの高さの小数誤差も吸着位置をずらしていた。吸着を戻してスライド高を実測で固定し、止まったら必ず1枚に綺麗に収まる形にした。スクロールで次の予告が音ありで始まる形はそのまま','サイズボックス列の一番右端に、目に斜線のアイコンで観た作品を非表示にするトグルを付けた。押すと観たリストに入っている作品がカード一覧から消え、もう一度押すと戻る。検索・タグ・ジャンル・人物・記録・おすすめの全部に効いて、選択は次回も残る','予告タブから別のタブへ移動しても予告が流れっぱなしだったのを直した。止めた通知を受けて再生し直す仕組みが、タブを離れた時の停止まで拾って即再開していた。タブを離れたら音も止まり、戻ったら再開する'] },
   { v:'3.9.194', d:'2026年12月28日', notes:['壁が真っ黒で固まったり何も表示されなかったのを根本から直した。開いた直後は中心ポスターが開いておらず点群だけだったこと、全756件のポスター読み込みとデコード済み画像の保持でメモリが圧迫されて描画が落ちていたこと、描画が落ちた時の受け皿が同じキャンバス前提で一度も描けなかったことが原因。開いたらすぐ中心ポスターがせり出し、読み込むのは中心付近だけにしてアトラスへ入れた画像は解放し、受け皿は別キャンバスで中心ポスターを必ず出す形にした。題名が消えたまま止まる形も見張りで描き直す','予告の詳細があらすじだけだったのを、いつもの詳細全部が出る形にした。ポスター・監督・脚本・原作・キャスト・評価・観た／観たい・観る（配信）・あらすじ・タグ・似ている作品まで、下シートの中でスクロールして見られる'] },
   { v:'3.9.193', d:'2026年12月28日', notes:['予告をスクロールしたら次の予告は再生されるのに音が出ず、押さないと音が出なかったのを直した。動画の差し替え中に出る一時停止の知らせを「音あり再生が止められた」と読み違えて無音に落としていた。差し替え直後は無音に落とさず、再生が始まった瞬間にも音を主張し直すので、スクロールで着いた次の予告がそのまま音ありで始まる'] },
@@ -12425,25 +12426,41 @@ window.addEventListener('resize', ()=>{ moveInd(); pinNav(); if(currentView==='r
 window.addEventListener('scroll', ()=>{ if(navHealTimer) clearTimeout(navHealTimer); navHealTimer=setTimeout(healNav, 160); }, { passive:true });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) sphereStop(); else setTimeout(healNav, 60); });
 /* ================= swipe back (Pointer Events + direction lock + capture; template v1.2 pattern) ================= */
+/* v3.9.196 本人「こういうのも横スライドで閉じれるようにして」
+   （映画詳細スクショ付き）: 詳細系は左へ払っても右へ払っても
+   指に追従して閉じる。従来は右ドラッグだけだった。
+   横スクロール行・星なぞり・ホイールの上では始めない。 */
+const SWIPE_NO_START='.dsimrow,.trcastrow,.svcrow,.nowuppager,.searchkinds,.searchfilters,.pzrow,.cinedates,.dstars,.ratestars,.rpwheel';
+function swipeFlickDir(d, e){
+  if(!d || !d.pts || !d.pts.length) return 0;
+  const now=performance.now(), p0=d.pts[0];
+  const dt=now-p0.t; if(dt<16 || dt>220) return 0;
+  const v=(e.clientX-p0.x)/dt, dx=e.clientX-d.x0;
+  if(Math.abs(v)>0.45 && Math.abs(dx)>28 && Math.sign(v)===Math.sign(dx)) return Math.sign(v);
+  return 0;
+}
 function swipeBack(el, followEl, underEl, onBack, canStart){
   if(!el || !followEl) return;
-  let d=null;
+  let d=null, suppressClickUntil=0;
   const ue=()=> (typeof underEl==='function') ? underEl() : underEl;
+  el.addEventListener('click', e=>{
+    if(Date.now()<suppressClickUntil){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
   el.addEventListener('pointerdown', e=>{
     if(e.pointerType==='mouse') return;
     if(e.target && e.target.closest && e.target.closest('input,textarea,select')) return;
-    /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
-       行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
-       横スクロール行の上ではスワイプバックを始めない。 */
-    if(e.target && e.target.closest && e.target.closest('.dsimrow,.trcastrow')) return;
+    if(e.target && e.target.closest && e.target.closest(SWIPE_NO_START)) return;
     if(canStart && !canStart(e)) return;
-    d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe' };
+    d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe',
+        pts:[{ x:e.clientX, t:performance.now() }] };
   });
   el.addEventListener('pointermove', e=>{
     if(!d || e.pointerId!==d.id) return;
     const dx=e.clientX-d.x0, dy=e.clientY-d.y0;
+    d.pts.push({ x:e.clientX, t:performance.now() });
+    while(d.pts.length>6) d.pts.shift();
     if(d.state==='maybe'){
-      if(dx>10 && Math.abs(dx)>1.4*Math.abs(dy)){
+      if(Math.abs(dx)>10 && Math.abs(dx)>1.4*Math.abs(dy)){
         d.state='drag';
         try{ el.setPointerCapture(e.pointerId); }catch(_){}
         followEl.style.transition='none';
@@ -12452,12 +12469,11 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
       } else if(Math.abs(dy)>10 && Math.abs(dy)>=Math.abs(dx)){ d=null; }
       return;
     }
-    const dd=Math.max(0,dx);
-    followEl.style.transform='translateX('+dd+'px)';
+    followEl.style.transform='translateX('+dx+'px)';
     const u=ue();
     if(u){
       const w=followEl.offsetWidth||window.innerWidth;
-      const p=Math.min(1, dd/Math.max(w,1));
+      const p=Math.min(1, Math.abs(dx)/Math.max(w,1));
       u.style.transform='translateX('+(-26*(1-p))+'%)';
       u.style.opacity='1';
     }
@@ -12466,12 +12482,15 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
     if(!d) return;
     const wasDrag=d.state==='drag';
     const dx=e.clientX-d.x0;
+    const flick=wasDrag ? swipeFlickDir(d,e) : 0;
     d=null;
     if(!wasDrag) return;
+    suppressClickUntil=Date.now()+350; /* ドラッグ直後のclickで中のボタンを誤爆させない */
     const u=ue();
-    if(dx>80){
+    const dir=Math.abs(dx)>80 ? Math.sign(dx) : flick;
+    if(dir){
       followEl.style.transition='transform .19s cubic-bezier(.3,.9,.3,1)';
-      followEl.style.transform='translateX(100%)';
+      followEl.style.transform='translateX('+(dir*100)+'%)';
       if(u){ u.style.transition='transform .19s ease, opacity .19s ease'; u.style.transform=''; u.style.opacity=''; }
       setTimeout(()=>{ followEl.style.transition=''; followEl.style.transform=''; if(u) u.style.transition=''; onBack(); }, 195);
     } else {
@@ -12487,20 +12506,27 @@ function swipeBack(el, followEl, underEl, onBack, canStart){
   el.addEventListener('pointerup', fin);
   el.addEventListener('pointercancel', fin);
 }
-/* detail views: settings panel and history panel swipe right anywhere to go back */
+/* detail views: settings / history / cinema panels swipe either way to go back (v3.9.196) */
 swipeBack($('settingspanel'), $('settingspanel'), ()=>$('settingsmain'), ()=>{ closePanel(); }, ()=>!!panelKey);
 swipeBack($('histpanel'), $('histpanel'), null, ()=>{ closeHist(); }, ()=>histOpen);
 swipeBack($('cinemapanel'), $('cinemapanel'), null, ()=>{ closeCinemaSearch(); }, ()=>!!CINEMA);
-/* film detail (lightbox): drag the card right to close */
+/* film detail (lightbox, incl. trailer detail sheet): drag the card
+   left or right to close (v3.9.196 本人「横スライドで閉じれるように」) */
 swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>{ closeLightbox(); },
   e=>!!(e.target.closest && e.target.closest('.lbcard')) && $('lightbox').classList.contains('open'));
+/* poster zoom: swipe either way to close (variant row keeps its own scroll) */
+swipeBack($('posterzoom'), $('posterzoom'), null, ()=>{ closePosterZoom(); },
+  ()=>$('posterzoom').classList.contains('open'));
 /* tab views: left-edge swipe goes back to the previous screen
    (v3.9.77: 実際の履歴。タブの並び順で一つ左ではない),
    finger-follow with parallax */
 (function(){
   const mainEl=document.querySelector('main');
   if(!mainEl) return;
-  let d=null;
+  let d=null, suppressClickUntil=0;
+  mainEl.addEventListener('click', e=>{
+    if(Date.now()<suppressClickUntil){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
   /* 戻り先: 検索の中の画面（人物詳細・入力画面）が先、その次に
      実際にいた前の画面。どちらも無ければスワイプでは動かない
      （並び順の左隣へ勝手に飛ばない）。 */
@@ -12533,21 +12559,23 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     /* v3.9.40 本人「似ている作品左にスクロールできなくなった」:
        行を左へ戻す右ドラッグをスワイプバックが横取りしていた。
        横スクロール行の上ではスワイプバックを始めない。 */
-    if(e.target && e.target.closest && e.target.closest('.dsimrow,.trcastrow')) return;
-    /* v3.9.51: 公開予定ページから右へ戻す横スライドをタブ戻りが横取りしない */
-    if(e.target && e.target.closest && e.target.closest('.nowuppager,.svcrow,.searchkinds,.searchfilters')) return;
+    if(e.target && e.target.closest && e.target.closest(SWIPE_NO_START)) return;
     const tgt=backTarget();
     if(!tgt) return;
     if(!tgt.pushed && e.clientX>28) return; /* タブトップは左端からだけ */
     const cur=$('v-'+currentView), prev=tgt.view ? $('v-'+tgt.view) : null;
     if(!cur || (tgt.view && !prev)) return;
-    d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe', tgt:tgt, cur:cur, prev:prev };
+    d={ id:e.pointerId, x0:e.clientX, y0:e.clientY, state:'maybe', tgt:tgt, cur:cur, prev:prev, pts:[{ x:e.clientX, t:performance.now() }] };
   });
   mainEl.addEventListener('pointermove', e=>{
     if(!d || e.pointerId!==d.id) return;
     const dx=e.clientX-d.x0, dy=e.clientY-d.y0;
+    d.pts.push({ x:e.clientX, t:performance.now() });
+    while(d.pts.length>6) d.pts.shift();
     if(d.state==='maybe'){
-      if(dx>10 && Math.abs(dx)>1.4*Math.abs(dy)){
+      /* v3.9.196 一つ中に入った詳細系（人物・キャスト・監督・検索入力・
+         記録の内側）は左へ払っても閉じる。タブトップは左端から右へだけ */
+      if((dx>10 || (d.tgt.pushed && dx<-10)) && Math.abs(dx)>1.4*Math.abs(dy)){
         d.state='drag';
         try{ mainEl.setPointerCapture(e.pointerId); }catch(_){}
         if(d.prev) renderView(d.tgt.view);
@@ -12562,9 +12590,9 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
       } else if(Math.abs(dy)>10 && Math.abs(dy)>=Math.abs(dx)){ d=null; }
       return;
     }
-    const dd=Math.max(0,dx);
+    const dd=d.tgt.pushed ? dx : Math.max(0,dx);
     const w=d.cur.offsetWidth||window.innerWidth;
-    const p=Math.min(1, dd/Math.max(w,1));
+    const p=Math.min(1, Math.abs(dd)/Math.max(w,1));
     d.cur.style.transform='translateX('+dd+'px)';
     if(d.prev){
       d.prev.style.transform='translateX('+(-26*(1-p))+'%)';
@@ -12575,12 +12603,16 @@ swipeBack($('lightbox'), document.querySelector('#lightbox .lbcard'), null, ()=>
     if(!d) return;
     const wasDrag=d.state==='drag';
     const dx=e.clientX-d.x0;
+    const flick=wasDrag ? swipeFlickDir(d,e) : 0;
     const cur=d.cur, prev=d.prev, tgt=d.tgt;
     d=null;
     if(!wasDrag) return;
-    if(dx>80){
+    suppressClickUntil=Date.now()+350;
+    const dir=(dx>80 || (tgt.pushed && dx<-80)) ? Math.sign(dx)
+      : ((flick>0 || (tgt.pushed && flick<0)) ? flick : 0);
+    if(dir){
       cur.style.transition='transform .19s cubic-bezier(.3,.9,.3,1)';
-      cur.style.transform='translateX(100%)';
+      cur.style.transform='translateX('+(dir*100)+'%)';
       if(prev){
         prev.style.transition='transform .19s ease, opacity .19s ease';
         prev.style.transform=''; prev.style.opacity='';
@@ -12768,7 +12800,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.195';
+const APP_VERSION='3.9.196';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
