@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.191">
+<meta name="app-version" content="3.9.192">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -870,7 +870,12 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 #v-trailer img{ -webkit-user-drag:none; }
 #v-trailer.on{ background:#000; }
 .trailerfeed{ flex:1 1 auto; min-height:300px; overflow-y:auto; overflow-x:hidden;
-  scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  /* v3.9.192 本人「スクロールができなくなる。特に戻ることができない」:
+     mandatory＋snap-stop:always は iOS で戻る方向に強く引き戻して
+     止まることがある。proximity に緩め、止まる位置は今まで通り
+     スライド先頭に吸着するが、指の動き自体は止めない */
+  scroll-snap-type:y proximity; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  touch-action:pan-y; overflow-anchor:none;
   background:#000; margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px));
   overscroll-behavior:contain; }
 .trailerfeed::-webkit-scrollbar{ display:none; }
@@ -886,15 +891,15 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trailerfeedwrap .trailerfeed{ margin-bottom:0; }
 #trplayer{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
   width:100%; aspect-ratio:16/9; background:#000; overflow:hidden; z-index:2; pointer-events:none;
-  transition:opacity .25s ease; will-change:transform,opacity; }
+  transition:opacity .25s ease; } /* v3.9.192 will-changeの常駐レイヤーはスクロール面の上に重なって iOS で引っかかるので外す */
 /* v3.9.191 本人「動きおかしくない？」: 動画だけ中央固定で題名・キャストと
    ずれて動いていた。プレイヤーは今のスライドの動画枠に追従させ
    （trailerPlayerFollow）、切り替えは画面外で起きる。読み込み中は
    透明にして下のポスターを見せ、再生開始でふわっと出す */
 #trplayer.trloading{ opacity:0; }
 #trplayer iframe{ position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; width:100%; height:220%; border:0; display:block; background:#000; pointer-events:none; }
-.trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
-  overflow:hidden; background:#000; color:#fff; } /* v3.9.60 本人「動画単体の中心が画面の真ん中に来るように」: 塊の中央ではなく動画そのものを中央に置く */
+.trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start;
+  overflow:hidden; background:#000; color:#fff; touch-action:pan-y; contain:layout paint; } /* v3.9.192 snap-stop:always廃止（戻れない原因）。containで画面外スライドの描画コストを切る */ /* v3.9.60 本人「動画単体の中心が画面の真ん中に来るように」: 塊の中央ではなく動画そのものを中央に置く */
 /* v3.9.57 本人「映画のタイトルとなんとかジャンルのやつ予告動画の
    下に詰めて、それと紹介文の間にキャストのカード横並びで出せる？」
    「キャストカードは横スクロールで見れる感じで」: 動画→題名・
@@ -913,7 +918,7 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trmeta .trsub{ font-size:12.5px; opacity:.85; margin-top:3px; }
 .trcastrow{ flex:none; display:flex; gap:10px; overflow-x:auto; overflow-y:hidden;
   padding:4px 76px 2px 14px; margin-top:auto; scrollbar-width:none; /* v3.9.191 顔64+名前2行+役名が下端に収まる高さ */
-  -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
+  -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; overscroll-behavior-x:contain; }
 .trcastrow::-webkit-scrollbar{ display:none; }
 .trcastrow.empty{ display:none; }
 .trcast{ flex:none; width:64px; padding:0; border:0; background:none; color:#fff;
@@ -4868,20 +4873,46 @@ function sphereSourceFor(key){
   }
   return key==='want' ? sphereWantItems() : (SPH.allItems||[]);
 }
+let sphereCountsCache=null;
 function sphereGenreCounts(){
+  /* v3.9.192 ジャンル24種×母集団1000件の全走査を毎回やっていた。
+     1回の走査で全部数え、母集団・年・サブスク・分類が変わるまで使い回す */
+  const provKey=(SPH.providers||[]).map(pr=>pr.id).join(',');
+  const clsN=(SPH.allItems||[]).reduce((a,it)=>a+(it.cls?1:0),0);
+  const sig=[(SPH.allItems||[]).length,SPH.year,provKey,clsN,
+    DB.films.filter(f=>isWant(f)).length,
+    Object.keys(SPH.providerItems||{}).map(k=>(SPH.providerItems[k]||[]).length).join(',')].join('|');
+  if(sphereCountsCache && sphereCountsCache.sig===sig) return sphereCountsCache.counts;
   const counts={};
-  SPH_GENRES.forEach(g=>{
-    counts[g[0]]=sphereSourceFor(g[0]).filter(it=>
-      sphereItemInGenre(it,g[0]) && sphereItemInYear(it,SPH.year)).length;
-  });
+  SPH_GENRES.forEach(g=>{ counts[g[0]]=0; });
+  const tally=(src,onlyKey)=>{
+    (src||[]).forEach(it=>{
+      if(!sphereItemInYear(it,SPH.year)) return;
+      SPH_GENRES.forEach(g=>{
+        if(onlyKey && g[0]!==onlyKey) return;
+        if(sphereItemInGenre(it,g[0])) counts[g[0]]++;
+      });
+    });
+  };
+  if(SPH.providers && SPH.providers.length){
+    tally(sphereSourceFor('all'),null);
+    counts.want=0; tally(sphereSourceFor('want'),'want');
+  } else {
+    tally(SPH.allItems||[],null);
+    counts.want=0; tally(sphereWantItems(),'want');
+  }
+  sphereCountsCache={ sig:sig, counts:counts };
   return counts;
 }
 function sphereYearCounts(list){
+  /* v3.9.192 年代×母集団の全走査を1回に */
   const counts={};
   const src=sphereSourceFor(SPH.genre||'all');
-  (list||SPH_DECADES).forEach(y=>{
-    counts[y[0]]=src.filter(it=>
-      sphereItemInGenre(it,SPH.genre||'all') && sphereItemInYear(it,y[0])).length;
+  const years=list||SPH_DECADES;
+  years.forEach(y=>{ counts[y[0]]=0; });
+  (src||[]).forEach(it=>{
+    if(!sphereItemInGenre(it,SPH.genre||'all')) return;
+    years.forEach(y=>{ if(sphereItemInYear(it,y[0])) counts[y[0]]++; });
   });
   return counts;
 }
@@ -4956,10 +4987,16 @@ async function sphereFetchProvider(pr){
   try{
     /* そのサブスク（見放題・JP）で観られる映画を人気順に取る */
     const pages=[]; for(let pg=1;pg<=15;pg++) pages.push(pg);
-    const settled=await Promise.allSettled(pages.map(pg=>tmdbFetch(
-      '/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=50'
-      +'&with_watch_providers='+pr.id+'&watch_region=JP'
-      +'&with_watch_monetization_types=flatrate&page='+pg)));
+    /* v3.9.192 15ページ一斉発射をやめ同時4件まで */
+    const settled=new Array(pages.length);
+    let nextPg=0;
+    const pgWorker=async()=>{ while(nextPg<pages.length){ const pi=nextPg++;
+      try{ settled[pi]={status:'fulfilled',value:await tmdbFetch(
+        '/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=50'
+        +'&with_watch_providers='+pr.id+'&watch_region=JP'
+        +'&with_watch_monetization_types=flatrate&page='+pages[pi])}; }
+      catch(e){ settled[pi]={status:'rejected',reason:e}; } } };
+    await Promise.all(Array.from({length:Math.min(4,pages.length)},pgWorker));
     const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
     const byId=new Map();
     (SPH.allItems||[]).forEach(it=>{ if(it.tmdbId) byId.set(it.tmdbId,it); });
@@ -5138,7 +5175,7 @@ function sphereCatalogItems(){
     titleOrig:p.film.titleOrig||'', year:p.film.year||null, director:p.film.director||'',
     genres:p.film.genres||[], poster:p.film.poster||null, score:p.score }));
 }
-function sphereBuildPoints(){ SPH.layout=null; SPH.center=-1; SPH.centerCand=-1; SPH.atlasReset=true; SPH.atlasDirtyQ=[]; SPH.hiIdx=-1; SPH.hiLoading=-1; }
+function sphereBuildPoints(){ /* v3.9.192 配置は件数・寸法が同じなら使い回す（毎回5460セルの再計算で固まらない） */ SPH.center=-1; SPH.centerCand=-1; SPH.atlasReset=true; SPH.atlasDirtyQ=[]; SPH.hiIdx=-1; SPH.hiLoading=-1; }
 /* v3.7.2 壁ビュー（GPT協議4回目＋本人「飛び出しもっとゆっくり」）:
    球体でも独立カードの山積みでもなく、中心の四角いポスターが手前に
    せり出し、その周りが圧縮される膜レンズ。拡大中心は格子交点ではなく
@@ -5264,8 +5301,9 @@ function sphereLayout(w,h){
   cells.forEach((c,rank)=>{
     let chosen=-1;
     for(const r of [minDist,minDist*0.7,minDist*0.45,0]){
-      for(let k=0;k<n;k++){
-        const item=(rank+k)%n;
+      /* v3.9.192 候補走査は96件まで（全件走査の二乗を切る。見つからなければ距離を緩める） */
+      for(let k=0;k<Math.min(n,96);k++){
+        const item=(rank+k*37)%n; /* 候補を散らして少ない走査で離れた作品を見つける */
         if(farEnough(item,c.i,c.j,r)){ chosen=item; break; }
       }
       if(chosen>=0) break;
@@ -5375,7 +5413,7 @@ async function sphereFetchTmdbInner(gen){
     const worker=async()=>{ while(nextReq<reqs.length){ const i=nextReq++;
       try{ settled[i]={status:'fulfilled',value:await tmdbFetch(reqs[i].url)}; }
       catch(e){ settled[i]={status:'rejected',reason:e}; } } };
-    await Promise.all(Array.from({length:Math.min(8,reqs.length)},worker));
+    await Promise.all(Array.from({length:Math.min(4,reqs.length)},worker)); /* v3.9.192 同時4件まで */
   }catch(e){ return; }
   if(gen!==SPH.fetchGen) return;
   const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
@@ -5439,9 +5477,14 @@ async function sphereFetchTmdbInner(gen){
   const clsPool=chosen.filter(it=>it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]).slice(0,160)
     .concat(chosen.filter(it=>!it.clsCand && !SPH_CLS_EXCLUDE[it.tmdbId]
       && (it.genres||[]).some(g=>['ホラー','スリラー','SF','ファンタジー','アクション','コメディ'].indexOf(g)>=0)).slice(0,80));
-  for(let i=0;i<clsPool.length;i+=8){
+  for(let i=0;i<clsPool.length;i+=4){
     if(gen!==SPH.fetchGen) return;
-    const batch=clsPool.slice(i,i+8);
+    /* v3.9.192 壁を見ていない間は分類取得を止める（予告等を重くしない） */
+    while(typeof currentView!=='undefined' && currentView!=='rec'){
+      await new Promise(r=>setTimeout(r,1000));
+      if(gen!==SPH.fetchGen) return;
+    }
+    const batch=clsPool.slice(i,i+4);
     const details=await Promise.allSettled(batch.map(it=>
       tmdbFetch('/movie/'+it.tmdbId+'?language=ja-JP&append_to_response=keywords,release_dates')));
     details.forEach((r,j)=>{
@@ -5505,11 +5548,17 @@ function sphereMarkAtlasDirty(item){
   if(i>=0 && SPH.atlasDirtyQ.indexOf(i)<0) SPH.atlasDirtyQ.push(i);
 }
 function spherePumpImgs(){
-  while(SPH.imgInflight<8 && SPH.imgQueue.length){
+  /* v3.9.192 本人「フリーズするなぁ。重いのかな」: 761件のポスターを
+     8並列で読み続けると通信・デコード・アトラス更新で固まる。
+     3並列に落とし、壁を見ていない間は止める（戻ったら再開） */
+  if(typeof currentView!=='undefined' && currentView!=='rec') return;
+  if(typeof document!=='undefined' && document.hidden) return;
+  while(SPH.imgInflight<3 && SPH.imgQueue.length){
     const item=SPH.imgQueue.shift();
     if(item._imgState!=='queued') continue;
     item._imgState='loading'; SPH.imgInflight++;
     const img=new Image();
+    img.decoding='async';
     img.crossOrigin='anonymous';
     img.onload=()=>{
       item._img=img; item._imgState='done'; SPH.imgInflight--;
@@ -5632,7 +5681,7 @@ function sphereLensStep(dt){
     || Math.hypot(SPH.snap.tx-SPH.snap.x,SPH.snap.ty-SPH.snap.y)>0.3;
 }
 /* ポスターアトラス: 最大1000枚を64x96スロット32x32に敷く */
-const SPH_ATLAS_COLS=32, SPH_SLOT_W=64, SPH_SLOT_H=96;
+const SPH_ATLAS_COLS=32, SPH_SLOT_W=48, SPH_SLOT_H=72; /* v3.9.192 アトラスを軽く（中心は高解像度タイル別） */
 function sphereAtlasSlot(item,idx){
   if(!SPH.atlasCanvas){
     SPH.atlasCanvas=document.createElement('canvas');
@@ -5823,7 +5872,7 @@ function sphereLoadHi(idx){
   img.onerror=()=>{ if(SPH.hiLoading===idx) SPH.hiLoading=-1; };
   img.src=it.poster.replace('/t/p/w185/','/t/p/w342/').replace('/t/p/w92/','/t/p/w342/');
 }
-function sphereDpr(){ return Math.min(SPH.moving?1.0:1.5,window.devicePixelRatio||1); } /* v3.9.33 軽量化: 動いている間は画素を落とし、止まったら1.5で描き直す */
+function sphereDpr(){ return Math.min(SPH.moving?0.85:1.25,window.devicePixelRatio||1); } /* v3.9.192 画素を落として軽く（見た目の形・動きは同じ） */ /* v3.9.33 軽量化: 動いている間は画素を落とし、止まったら1.5で描き直す */
 function sphereDrawGL(cv,w,h,L,lens,q){
   const st=sphereGL(cv);
   if(!st || st.fail) return false;
@@ -5858,7 +5907,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
     }
     const tctx=SPH.atlasTmp.getContext('2d');
     let n=0;
-    while(SPH.atlasDirtyQ.length && n<24){
+    while(SPH.atlasDirtyQ.length && n<8){ /* v3.9.192 1フレームの部分更新を8枚まで */
       const i=SPH.atlasDirtyQ.shift(); n++;
       const it=SPH.items[i]; if(!it) continue;
       sphereAtlasSlot(it,i);
@@ -5866,7 +5915,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
       tctx.drawImage(SPH.atlasCanvas,x,y,SPH_SLOT_W,SPH_SLOT_H,0,0,SPH_SLOT_W,SPH_SLOT_H);
       gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,SPH.atlasTmp);
     }
-    if(SPH.atlasDirtyQ.length) sphereStart(); /* 残りは次のフレームですぐ描く（120ms待ちで溜めない） */
+    if(SPH.atlasDirtyQ.length) sphereDrawSoon(); /* v3.9.192 残りは間引いて描く（毎フレーム回し続けない） */
   }
   /* 中心ポスターの高解像度タイル */
   if(SPH.hiImg && st.hiUploadedIdx!==SPH.hiIdx){
@@ -6217,6 +6266,7 @@ function sphereMount(){
     });
   }
   sphereEnsureFetch();
+  spherePumpImgs(); /* v3.9.192 壁に戻ったらポスター読み込み再開 */
   sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
@@ -6231,6 +6281,7 @@ function sphereResume(){
   if(recViewMode()!=='sphere') return;
   if(SPH.builtRev!==dataRev || SPH.pending || !$('spherecv')){ delete renderedRev.rec; renderRec(); return; }
   sphereEnsureFetch();
+  spherePumpImgs(); /* v3.9.192 */
   sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
@@ -8147,7 +8198,7 @@ function schedulePosterCacheSave(){
   },2000);
 }
 function pumpPosterQueue(){
-  while(posterActive<10 && posterQueue.length){
+  while(posterActive<5 && posterQueue.length){ /* v3.9.192 同時5件まで（壁の確定取得で詰まらせない） */
     let bi=0;
     for(let i=1;i<posterQueue.length;i++)
       if((posterQueue[i].prio||0)>(posterQueue[bi].prio||0)) bi=i;
@@ -9473,6 +9524,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.192', d:'2026年12月28日', notes:['予告でスクロールができなくなる・戻れなくなるのを直した。スライドへの吸着が強すぎたのと、今いる位置の判定が2か所にあって戻る時に行き来し、動画の差し替えとキャスト取得が連発して固まっていた。吸着を緩めて判定を1本にし、スクロール中の先読みも前後1本までにした','壁がフリーズする重さを根本から軽くした。761件分の配置計算・ジャンル件数の全走査・ポスター8並列読み込み・アトラス更新・母集団と分類の取得が重なっていた。配置は使い回し、件数は1回で数えて覚え、ポスターは3並列で壁を見ていない間は止め、描画の画素とアトラスも落とした。見た目と動きは変えていない','ドラマ・アニメの予告が流れなかったのを直した。日本語の動画が無い時の取り直しが映画専用の住所になっていて、ドラマ・アニメはほぼ全部予告なし判定になっていた。同じ媒体で取り直す形にした','予告の「表示」に観たいリストを追加した。選ぶと自分の観たい登録の予告だけが流れる（観た＋観たい同時の作品も含む）。「選抜」という名前は「表示」に変えた'] },
   { v:'3.9.191', d:'2026年12月28日', notes:['予告の動きを滑らかにした。動画だけ画面中央に固定されていたため、スクロール中に題名・キャストとずれて動いて見えていた。動画を今のスライドに追従させ、切り替えは画面の外で起きる形にした。読み込み中はポスターが出て、再生が始まったら動画がふわっと出る','予告のキャストカードに俳優名が出ていなかったのを直した。カードの高さが画面の下で切れていたため、顔写真を少し詰めて名前・役名が下端に収まる形にした。キャストの先読みも広げた'] },
   { v:'3.9.190', d:'2026年12月28日', notes:['下シートは全部、引っ張って閉じられるようにした。つまみや見出しを下へ引っ張るか、背景をタップすれば閉じるので、閉じるボタンは消した（星評価・予告の詳細・予告の選抜）。ホイールの「完了」は選択の確定なので残す','ホイール式選択は規則性のあるものだけにした。年と並び替えはホイールのまま。ジャンル・国・都道府県みたいに名前で探すものは、一覧から押して選ぶ形に戻した（壁のジャンル、検索と予告のジャンル・国、映画館検索の都道府県、キャスト一覧の国）'] },
   { v:'3.9.189', d:'2026年12月28日', notes:['予告を縦スクロールしたら、次の予告がタップなしで自動で始まるようにした。スライドごとにプレイヤーを作り直していたため、音あり再生の許可が毎回切れて止まっていた。プレイヤーを1つに固定し、スクロールで動画だけを差し替える形にした'] },
@@ -11259,7 +11311,7 @@ const TR={ items:[], queue:[], idx:0, loading:false, started:false,
    選べるようにする。ジャンル・年・国は検索と同じ選択肢
    （TMDB_GENRES / searchYearOptions / SEARCH_COUNTRIES）を流用する */
 const TR_SOURCES=[['all','すべて'],['now','今公開中'],['soon','公開予定'],
-  ['popular','人気'],['top','高評価']];
+  ['popular','人気'],['top','高評価'],['want','観たいリスト']]; /* v3.9.192 本人「選抜の中に見たいリスト追加しといて」 */
 function trailerFilterActive(){
   const f=TR.filter;
   return f.source!=='all' || f.genre!=='all' || f.year!=='all' || f.country!=='all'
@@ -11291,7 +11343,7 @@ function trailerFilterBarHTML(){
       '<button type="button" class="tagchip'+(TR.kind===k[0]?' on':'')
       +'" onclick="setTrailerKind(\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div>'
     +'<div class="searchfilters">'
-    +btn('source','選抜')+btn('genre','ジャンル')+btn('year','年')+btn('country','国')
+    +btn('source','表示')+btn('genre','ジャンル')+btn('year','年')+btn('country','国') /* v3.9.192 本人「選抜って名前違和感あるな」→「表示」 */
     +(trailerFilterActive()
       ? '<button type="button" class="tagchip" onclick="clearTrailerFilter()">絞り込みを消す</button>' : '')
     +'</div>'
@@ -11350,7 +11402,7 @@ function toggleTrailerProvider(id){
 }
 function trailerFilterSheetHTML(){
   const key=TR.filterOpen; if(!key) return '';
-  const title={source:'選抜',genre:'ジャンル',year:'年',country:'国'}[key];
+  const title={source:'表示',genre:'ジャンル',year:'年',country:'国'}[key]; /* v3.9.192 選抜→表示 */
   /* v3.9.190 年だけホイール。ジャンル・国・選抜は名前で探すので一覧選択。閉じるボタンは置かない */
   if(key==='year'){
     return pickWheelHTML('trfilterwheel',title,
@@ -11419,6 +11471,7 @@ function trailerFeedPaths(f, todayStr, kind, providers, svcTab){
   const needDiscover = f.genre!=='all' || f.year!=='all' || f.country!=='all'
     || providers.length>0 || kind==='anime'
     || (kind==='drama' && f.source==='soon');
+  if(f.source==='want') return []; /* v3.9.192 観たいリストは自分の記録から作る（loadTrailerFeed） */
   if(needDiscover){
     const p=['language=ja-JP','include_adult=false'];
     if(f.source==='top'){ p.push('sort_by=vote_average.desc','vote_count.gte='+(media==='movie'?100:50)); }
@@ -11517,15 +11570,18 @@ function trailerPickKey(vids){
 }
 async function trailerFetchKey(id, media){
   media=media||'movie';
-  try{
-    const j=await tmdbFetch('/'+media+'/'+id+'/videos?language=ja-JP');
-    const k=trailerPickKey(j&&j.results);
-    if(k) return k;
-  }catch(e){}
-  try{
-    const j=await tmdbFetch('/movie/'+id+'/videos?language=en-US');
-    return trailerPickKey(j&&j.results);
-  }catch(e){ return null; }
+  /* v3.9.192 本人「ドラマとかアニメの予告流れない」: 日本語で動画が
+     無い時の取り直しが /movie/ 固定で、ドラマ・アニメ（tv）のIDを
+     映画として引いていたため、ほぼ全部予告なし判定になっていた。
+     同じ媒体で英語→言語指定なしの順に取り直す */
+  for(const q of ['?language=ja-JP','?language=en-US','']){
+    try{
+      const j=await tmdbFetch('/'+media+'/'+id+'/videos'+q);
+      const k=trailerPickKey(j&&j.results);
+      if(k) return k;
+    }catch(e){}
+  }
+  return null;
 }
 function renderTrailer(){
   const wrap=$('trailerwrap'); if(!wrap) return;
@@ -11565,7 +11621,7 @@ function trailerSlideHTML(m,i){
   const poster=m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:null;
   return '<section class="trailerslide" data-tri="'+i+'">'
     +'<div class="trvideo" id="trvideo-'+i+'">'
-    +(poster?'<img class="trposter" src="'+poster+'" alt="">':'')+'</div>'
+    +(poster?'<img class="trposter" src="'+poster+'" alt="" loading="lazy" decoding="async">':'')+'</div>'
     +'<div class="trbelow"><div class="trmeta"><div class="trttl">'+esc(title)+'</div>'
     +'<div class="trsub">'+esc([year,genres,(typeof m.vote_average==='number'&&m.vote_average>0)?'★'+(m.vote_average/2).toFixed(1):''].filter(Boolean).join('　'))+'</div></div>'
     +'<div class="trcastrow" id="trcast-'+i+'">'+trailerCastHTML(m)+'</div></div>' /* v3.9.66 本人「この画面はあらすじどうせ読めないからいらないかな」: 予告画面のあらすじは削除。詳細ポップアップのあらすじは残す */
@@ -11606,11 +11662,92 @@ function trailerOpenCast(id,name,profile){
   searchKind='cast'; showView('search');
   openPersonDetail('cast', id, name||'', profile||'', false, returnTo);
 }
+/* v3.9.192 表示「観たいリスト」: 自分の観たい登録（観た＋観たい同時も含む）
+   だけを候補にする。今の種類（映画／ドラマ／アニメ）に合うものだけ。
+   ジャンル・年は手持ち情報で判定し、国・サブスクが選ばれている時だけ
+   詳細を取りに行って判定する（判定できないものは出さない）。 */
+function trailerWantQueue(){
+  const wantMedia=TR.kind==='anime'?'anime':TR.kind==='drama'?'tv':'movie';
+  const genreIdByName={};
+  Object.keys(TMDB_GENRES).forEach(id=>{ genreIdByName[TMDB_GENRES[id]]=parseInt(id,10); });
+  const seen={}, queue=[];
+  DB.films.forEach(f=>{
+    if(!isWant(f)) return;
+    if((f.mediaType||'movie')!==wantMedia) return;
+    const id=effectiveTmdbId(f); if(!id || seen[id]) return;
+    seen[id]=1;
+    const cat=f.catalogKey?CATALOG_BY_KEY[f.catalogKey]:null;
+    const genreIds=cat&&Array.isArray(cat.genres)
+      ? cat.genres.map(g=>genreIdByName[g]).filter(Boolean) : [];
+    const poster=f.poster||(cat?cat.poster:null);
+    const pm=poster?String(poster).match(/\/t\/p\/w\d+(\/[^?#]+)/):null;
+    const m={ id:id, title:f.title||'', original_title:f.titleOrig||'',
+      release_date:f.year?String(f.year):'', genre_ids:genreIds,
+      poster_path:pm?pm[1]:null, vote_average:null, overview:'',
+      original_language:null, _kind:TR.kind,
+      _media:TR.kind==='movie'?'movie':'tv' };
+    if(!trailerMatchesFilter(m)) return;
+    queue.push(m);
+  });
+  return queue;
+}
+async function trailerWantFilterRemote(queue, seq){
+  const needCountry=TR.filter.country!=='all';
+  const needProv=TR.providers.length>0;
+  if(!needCountry && !needProv) return queue;
+  const out=[];
+  for(let i=0;i<queue.length;i+=4){
+    if(seq!==TR.seq) return out;
+    const batch=queue.slice(i,i+4);
+    const details=await Promise.allSettled(batch.map(m=>
+      tmdbFetch('/'+m._media+'/'+m.id+'?language=ja-JP&append_to_response=watch/providers')));
+    details.forEach((r,j)=>{
+      if(r.status!=='fulfilled' || !r.value) return;
+      const m=batch[j], d=r.value;
+      if(needCountry){
+        const cs=(d.origin_country||[]).concat((d.production_countries||[]).map(c=>c.iso_3166_1));
+        if(cs.indexOf(TR.filter.country)<0) return;
+      }
+      if(needProv){
+        const jp=d['watch/providers'] && d['watch/providers'].results
+          && d['watch/providers'].results.JP;
+        const types=TR.svcTab==='flatrate'?['flatrate']:['rent','buy'];
+        const ids=new Set();
+        types.forEach(t=>((jp&&jp[t])||[]).forEach(pr=>ids.add(pr.provider_id)));
+        if(!TR.providers.some(pr=>ids.has(pr.id))) return;
+        if(provFilterExcludes(m._media,m.id,TR.providers.map(pr=>pr.id),TR.svcTab)) return;
+      }
+      if(d.poster_path) m.poster_path=d.poster_path;
+      if(d.release_date||d.first_air_date) m.release_date=d.release_date||d.first_air_date;
+      if(typeof d.vote_average==='number') m.vote_average=d.vote_average;
+      if(d.overview) m.overview=d.overview;
+      if(d.original_language) m.original_language=d.original_language;
+      if(Array.isArray(d.genres) && d.genres.length) m.genre_ids=d.genres.map(g=>g.id);
+      out.push(m);
+    });
+  }
+  return out;
+}
 async function loadTrailerFeed(){
   if(TR.loading) return;
   TR.loading=true;
   const seq=++TR.seq;
   try{
+    if(TR.filter.source==='want'){
+      let queue=trailerWantQueue();
+      queue=await trailerWantFilterRemote(queue, seq);
+      if(seq!==TR.seq) return;
+      TR.queue=trailerShuffleQueue(queue);
+      while(TR.items.length<10 && TR.queue.length && seq===TR.seq)
+        await loadTrailerBatch(10);
+      if(!TR.items.length)
+        TR.msg=queue.length?'観たいリストに予告編がありません':'観たいリストが空です';
+      if(seq===TR.seq){
+        TR.loading=false;
+        if(currentView==='trailer') renderTrailer();
+      }
+      return;
+    }
     const paths=trailerFeedPaths();
     const settled=await Promise.allSettled(paths.map(p=>tmdbFetch(p)));
     if(seq!==TR.seq) return;
@@ -11663,34 +11800,36 @@ async function loadTrailerBatch(n){
   if(feed) trailerWireObserver();
 }
 function trailerWireObserver(){
-  const feed=$('trailerfeed'); if(!feed) return;
-  if(TR.observer) TR.observer.disconnect();
-  if(typeof IntersectionObserver!=='function') return;
-  TR.observer=new IntersectionObserver(entries=>{
-    entries.forEach(en=>{
-      if(en.isIntersecting && en.intersectionRatio>=0.6)
-        setTrailerCurrent(Number(en.target.dataset.tri)||0);
-    });
-  },{ root:feed, threshold:[0.6] });
-  feed.querySelectorAll('.trailerslide').forEach(el=>TR.observer.observe(el));
+  /* v3.9.192 本人「スクロールができなくなる。特に戻ることができない」:
+     現在位置の判定が onscroll（半分）と IntersectionObserver（60%）の
+     二重権威で、戻る時に idx が行き来して動画の差し替え・キャスト
+     取得が連発し、スクロールが止まったように固まっていた。
+     判定は onscroll の1本に統一する */
+  if(TR.observer){ TR.observer.disconnect(); TR.observer=null; }
 }
+let trScrollRaf=0;
 function onTrailerScroll(el){
-  if(!el || !el.clientHeight) return;
-  const i=Math.max(0,Math.min(TR.items.length-1,Math.round(el.scrollTop/el.clientHeight)));
-  if(i!==TR.idx) setTrailerCurrent(i);
-  trailerPlayerFollow(); /* v3.9.191 スクロールのたび動画枠へ追従 */
+  if(!el || !el.clientHeight || trScrollRaf) return;
+  /* v3.9.192 スクロールイベントごとに重い処理をしない。1フレームに1回だけ判定する */
+  trScrollRaf=requestAnimationFrame(()=>{
+    trScrollRaf=0;
+    const feed=$('trailerfeed'); if(!feed || !feed.clientHeight) return;
+    const i=Math.max(0,Math.min(TR.items.length-1,Math.round(feed.scrollTop/feed.clientHeight)));
+    if(i!==TR.idx) setTrailerCurrent(i);
+    trailerPlayerFollow(); /* v3.9.191 スクロールのたび動画枠へ追従 */
+  });
 }
 function setTrailerCurrent(i){
   if(i<0 || i>=TR.items.length) return;
   TR.idx=i;
   trailerSyncCurrent();
   trailerPlayerFollow();
-  /* v3.9.191 名前が遅れて出ないよう先読みを広げる */
+  /* v3.9.192 先読みは前後1本まで（+3まで広げるとスクロール中に
+     通信と画像が連発して固まる。名前は現在・次で足りる） */
   trailerEnsureCast(i-1); trailerEnsureCast(i); trailerEnsureCast(i+1);
-  trailerEnsureCast(i+2); trailerEnsureCast(i+3);
-  if(i>=TR.items.length-3 && TR.queue.length && !TR.loading){
+  if(i>=TR.items.length-5 && TR.queue.length && !TR.loading){
     TR.loading=true;
-    loadTrailerBatch(10).then(()=>{ TR.loading=false; });
+    loadTrailerBatch(6).then(()=>{ TR.loading=false; });
   }
 }
 function trailerPlayerFrame(){ const host=$('trplayer'); return host?host.querySelector('iframe'):null; }
@@ -12383,7 +12522,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.191';
+const APP_VERSION='3.9.192';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
