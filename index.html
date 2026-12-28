@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.188">
+<meta name="app-version" content="3.9.189">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -871,6 +871,19 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   background:#000; margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px));
   overscroll-behavior:contain; }
 .trailerfeed::-webkit-scrollbar{ display:none; }
+/* v3.9.189 本人「次の予告編が画面タップしないと始まらない。予告を
+   縦スクロールした時にそのタップの反応を聞かせられたら、次の予告
+   自動で始まるようにならない」: スライドごとにiframeを作り直すと
+   音あり再生の許可が毎回切れ、スクロール到達（タッチの流れの外）で
+   作った次の1本が止まった。プレイヤーは画面中央に1つだけ固定し、
+   スクロールでは loadVideoById で動画だけ差し替える。許可済みの
+   同じプレイヤーなのでタップなしで音あり自動再生が続く */
+.trailerfeedwrap{ position:relative; flex:1 1 auto; min-height:300px; display:flex; flex-direction:column;
+  margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px)); }
+.trailerfeedwrap .trailerfeed{ margin-bottom:0; }
+#trplayer{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
+  width:100%; aspect-ratio:16/9; background:#000; overflow:hidden; z-index:2; pointer-events:none; }
+#trplayer iframe{ position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; width:100%; height:220%; border:0; display:block; background:#000; pointer-events:none; }
 .trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
   overflow:hidden; background:#000; color:#fff; } /* v3.9.60 本人「動画単体の中心が画面の真ん中に来るように」: 塊の中央ではなく動画そのものを中央に置く */
 /* v3.9.57 本人「映画のタイトルとなんとかジャンルのやつ予告動画の
@@ -9346,6 +9359,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.189', d:'2026年12月28日', notes:['予告を縦スクロールしたら、次の予告がタップなしで自動で始まるようにした。スライドごとにプレイヤーを作り直していたため、音あり再生の許可が毎回切れて止まっていた。プレイヤーを1つに固定し、スクロールで動画だけを差し替える形にした'] },
   { v:'3.9.188', d:'2026年12月28日', notes:['壁が真っ黒で固まるのを直した。761件全部のポスター確定取得が一斉に走り、手持ちのポスターまで消して待っていたのが原因。手持ちの一般的なポスターをすぐ出し、確定の取り直しは中心付近だけにした。壁の母集団取得も一度に全部ではなく少しずつ取る形にして、通信が詰まっても固まらないようにした'] },
   { v:'3.9.187', d:'2026年12月28日', notes:['検索履歴の文字が見にくかったのを直した。履歴は赤い地に直接乗る形なのに、文字色が生成りの面用の黒・濃い茶のままで沈んでいた。履歴項目は生成り、右の「映画 ›」は金、「履歴削除」は生成りの面に黒文字にした。同型で赤い地に濃い茶が乗っていた映画館検索の空表示・統計のラベル・サブスク絞り込み表示も、文字色と地の色をセットで直した'] },
   { v:'3.9.186', d:'2026年12月28日', notes:['詳細「関連（特典・メイキング）」に無関係な作品が並んでいたのを直した。今までは似ている作品の中の票の少ないドキュメンタリー等を、その映画の特典とみなして拾っていた。関連に入るのは、元の映画名を題名に含み、ドキュメンタリー／メイキング／特典の形が明確なものだけにした'] },
@@ -11122,7 +11136,7 @@ function openTvDetail(i){
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false,
+  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false, playerKey:null, playerReady:false,
   filter:{ source:'all', genre:'all', year:'all', country:'all' }, filterOpen:null,
   kind:'movie', svcTab:'flatrate', providers:[] }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理。v3.9.125 filter: 予告の上の選抜・ジャンル・年・国 */
 /* v3.9.125 選抜: 今までの候補の源（公開中・公開予定・人気・高評価）を
@@ -11411,8 +11425,8 @@ function renderTrailer(){
     return;
   }
   wrap.innerHTML=trailerFilterBarHTML()
-    +'<div class="trailerfeed" id="trailerfeed" onscroll="onTrailerScroll(this)">'
-    +TR.items.map((m,i)=>trailerSlideHTML(m,i)).join('')+'</div>';
+    +'<div class="trailerfeedwrap"><div class="trailerfeed" id="trailerfeed" onscroll="onTrailerScroll(this)">'
+    +TR.items.map((m,i)=>trailerSlideHTML(m,i)).join('')+'</div><div id="trplayer"></div></div>'; /* v3.9.189 プレイヤーは1つ固定 */
   trailerFilterRefresh();
   trailerWireObserver();
   const feed=$('trailerfeed');
@@ -11554,59 +11568,54 @@ function setTrailerCurrent(i){
     loadTrailerBatch(10).then(()=>{ TR.loading=false; });
   }
 }
+function trailerPlayerFrame(){ const host=$('trplayer'); return host?host.querySelector('iframe'):null; }
 function trailerSyncCurrent(){
-  TR.items.forEach((m,i)=>{
-    const slot=$('trvideo-'+i); if(!slot) return;
-    if(i===TR.idx && currentView==='trailer'){
-      /* v3.9.132: 予告画面にいるだけでplaybackにしない。実際に
-         音ありで始める／鳴っている時だけplayback、無音開始や
-         音が止められた時はambientのまま（Apple Musicを止めない） */
-      audioSessionSet((TR.soundOn || TR.startedUnmuted) ? 'playback' : 'ambient');
-      if(!slot.querySelector('iframe')){
-        /* v3.9.124 本人「まだ一時停止ボタン出てるし画面触るまで音出ない。
-           根本から直す」: 根本原因は「無音で始めてから、触っていない
-           タイミングで unMute する」こと。iOSはその音出しを止めて
-           一時停止状態にし、真ん中に一時停止アイコンが出る。音は
-           止まったまま無音に戻るので、画面を触るまで音が出なかった。
-           直し方: 音出しは後からしない。予告タブを押す操作（本人の
-           タッチ）の中で、最初から音ありで埋め込みを作る。そのため
-           候補は起動後に裏で読み込んでおき、タブを押した瞬間に
-           同期で作れるようにする。スクロールで次の1本へ行く時も
-           タッチの流れなので音ありで始める。音あり開始が止められた
-           場合だけ、その1本は無音開始に作り直してアイコンを残さず、
-           次のタッチで音を出す */
-        const unmuted=TR.everSound || TR.appTouched
-          || (navigator.userActivation && navigator.userActivation.hasBeenActive);
-        TR.startedUnmuted=!!unmuted; TR.playedOnce=false;
-        audioSessionSet(unmuted ? 'playback' : 'ambient');
-        slot.innerHTML=trailerIframeHTML(m, unmuted);
-        TR.playing=false; TR.soundOn=false; TR.unmuteAt=0; TR.state=-1; trailerWatchdog();
-        const fr=slot.querySelector('iframe');
-        if(fr){
-          /* v3.9.99 本人映像（11:53）: v3.9.98でも各スライドが再生
-             ボタンで止まっていた。原因は kick が再生開始前に unMute
-             していたこと（activated後）。iOSは音あり自動再生を止める
-             ため、mute=1で出しても開始前に音を出すと止まる。
-             順序を固定する: まず mute+playVideo で無音再生を始め、
-             playerState=1（再生中）を確認してからだけ音を出す。
-             音を出して止まったら無音再生へ戻し、次のタッチまで待つ。 */
-          const kick=()=>{ try{
-            fr.contentWindow.postMessage(JSON.stringify({event:'listening',id:'popcorn-trailer'}),'https://www.youtube.com');
-            if(TR.startedUnmuted){
-              fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
-              fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
-            } else if(!TR.soundOn) fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
-            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
-          }catch(e){} };
-          fr._trKick=kick;
-          fr.addEventListener('load',()=>{ kick(); setTimeout(kick,600); setTimeout(kick,1500); setTimeout(kick,3000); });
-        }
-      }
-    } else if(slot.querySelector('iframe')){
-      slot.innerHTML=m.poster_path
-        ? '<img class="trposter" src="https://image.tmdb.org/t/p/w342'+m.poster_path+'" alt="">' : '';
-    }
-  });
+  const m=TR.items[TR.idx]; const host=$('trplayer');
+  if(!m || !host || currentView!=='trailer') return;
+  /* v3.9.132: 予告画面にいるだけでplaybackにしない。実際に
+     音ありで始める／鳴っている時だけplayback、無音開始や
+     音が止められた時はambientのまま（Apple Musicを止めない） */
+  audioSessionSet((TR.soundOn || TR.startedUnmuted) ? 'playback' : 'ambient');
+  const fr=host.querySelector('iframe');
+  if(fr && TR.playerKey===m._trailerKey){
+    if(!TR.playing){ if(fr._trKick) fr._trKick(); else trailerCmd('playVideo'); }
+    trailerWatchdog(); return;
+  }
+  const unmuted=TR.everSound || TR.appTouched
+    || (navigator.userActivation && navigator.userActivation.hasBeenActive);
+  TR.startedUnmuted=!!unmuted; TR.playedOnce=false;
+  TR.playing=false; TR.soundOn=false; TR.unmuteAt=0; TR.state=-1;
+  audioSessionSet(unmuted ? 'playback' : 'ambient');
+  TR.playerKey=m._trailerKey;
+  if(fr && TR.playerReady){
+    /* v3.9.189 同じプレイヤーで動画だけ差し替える。スクロール到達は
+       タッチの流れの外だが、許可済みプレイヤーなのでタップなしで
+       音あり自動再生が始まる（広告対策の本体セッションもそのまま） */
+    trailerCmd('loadVideoById',[m._trailerKey]);
+    if(unmuted){ trailerCmd('unMute'); trailerCmd('setVolume',[100]); }
+    else trailerCmd('mute');
+    trailerCmd('playVideo');
+    const key=m._trailerKey;
+    setTimeout(()=>{ if(currentView==='trailer' && TR.playerKey===key && !TR.playing) trailerCmd('playVideo'); },500);
+    setTimeout(()=>{ if(currentView==='trailer' && TR.playerKey===key && !TR.playing) trailerCmd('playVideo'); },1500);
+    trailerWatchdog(); return;
+  }
+  TR.playerReady=false;
+  host.innerHTML=trailerIframeHTML(m, unmuted);
+  trailerWatchdog();
+  const nfr=host.querySelector('iframe');
+  if(nfr){
+    const kick=()=>{ try{
+      nfr.contentWindow.postMessage(JSON.stringify({event:'listening',id:'popcorn-trailer'}),'https://www.youtube.com');
+      if(TR.startedUnmuted){
+        nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');
+        nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
+      } else if(!TR.soundOn) nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
+      nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
+    }catch(e){} };
+    nfr._trKick=kick;
+    nfr.addEventListener('load',()=>{ TR.playerReady=true; kick(); setTimeout(kick,600); setTimeout(kick,1500); setTimeout(kick,3000); });
+  }
 }
 function trailerIframeHTML(m, unmuted){
   /* v3.9.82 本人「広告出る」（v3.9.81でも）。Arcanum playViewerVideo・
@@ -11642,7 +11651,7 @@ function trailerIframeHTML(m, unmuted){
    再生中（playerState=1）になってからだけ unMute する。
    音出し直後に止まったら（iOSの音あり制限）無音再生へ戻す。 */
 function trailerCmd(func,args){
-  const slot=$('trvideo-'+TR.idx); const fr=slot&&slot.querySelector('iframe');
+  const fr=trailerPlayerFrame(); /* v3.9.189 固定プレイヤーへ送る */
   if(fr&&fr.contentWindow){ try{ fr.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[]}),'*'); }catch(e){} }
 }
 function trailerUnmute(){
@@ -11681,18 +11690,10 @@ window.addEventListener('message',function(e){
          する。旧版は音出し直後以外は再開せず止まったままだった */
       TR.playing=false;
       if(TR.startedUnmuted && !TR.playedOnce){
-        /* 音あり開始が止められた: その場で無音開始に作り直し、
-           一時停止アイコンを残さない。音は次のタッチで出す */
+        /* 音あり開始が止められた: プレイヤーは作り直さず無音で再生し直し、
+           一時停止アイコンを残さない。音は次のタッチで出す（v3.9.189） */
         TR.startedUnmuted=false; TR.soundBlocked=true; audioSessionSet('ambient');
-        const slot=$('trvideo-'+TR.idx); const m=TR.items[TR.idx];
-        if(slot && m){ slot.innerHTML=trailerIframeHTML(m,false);
-          const fr=slot.querySelector('iframe');
-          if(fr) fr.addEventListener('load',()=>{ try{
-            fr.contentWindow.postMessage(JSON.stringify({event:'listening',id:'popcorn-trailer'}),'https://www.youtube.com');
-            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
-            fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
-          }catch(e){} });
-        }
+        trailerCmd('mute'); trailerCmd('playVideo');
         return;
       }
       if(TR.soundOn && Date.now()-TR.unmuteAt<2500){
@@ -11716,7 +11717,7 @@ document.addEventListener('pointerdown',function(){
   TR.appTouched=true; TR.wantSound=true; TR.soundBlocked=false;
   if(typeof currentView==='undefined' || currentView!=='trailer') return;
   if(TR.playing) trailerUnmute();
-  else { const slot=$('trvideo-'+TR.idx); const fr=slot&&slot.querySelector('iframe'); if(fr&&fr._trKick) fr._trKick(); }
+  else { const fr=trailerPlayerFrame(); if(fr&&fr._trKick) fr._trKick(); }
 },{passive:true});
 /* v3.9.116: 一時停止のまま取り残されない見張り。止まっている
    （playerState=2）間だけ再生し直す。バッファ中・広告判定中は触らない */
@@ -11724,8 +11725,7 @@ function trailerWatchdog(){
   if(TR.watchdog) return;
   TR.watchdog=setInterval(()=>{
     if(typeof currentView==='undefined' || currentView!=='trailer' || document.hidden) return;
-    const slot=$('trvideo-'+TR.idx);
-    if(!slot || !slot.querySelector('iframe')) return;
+    if(!trailerPlayerFrame()) return;
     if(!TR.playing && TR.state===2){
       if(TR.soundBlocked || !TR.soundOn) trailerCmd('mute');
       trailerCmd('playVideo');
@@ -11735,12 +11735,9 @@ function trailerWatchdog(){
 function trailerStop(){
   TR.playing=false; TR.soundOn=false; TR.state=-1;
   if(TR.watchdog){ clearInterval(TR.watchdog); TR.watchdog=null; }
-  TR.items.forEach((m,i)=>{
-    const slot=$('trvideo-'+i);
-    if(slot && slot.querySelector('iframe'))
-      slot.innerHTML=m.poster_path
-        ? '<img class="trposter" src="https://image.tmdb.org/t/p/w342'+m.poster_path+'" alt="">' : '';
-  });
+  /* v3.9.189 プレイヤーは壊さず一時停止だけ。戻ったら同じプレイヤーで
+     再開できるので、音あり再生の許可も広告対策のセッションも保たれる */
+  trailerCmd('pauseVideo');
   audioSessionSet('ambient');
 }
 document.addEventListener('visibilitychange',()=>{
@@ -12244,7 +12241,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.188';
+const APP_VERSION='3.9.189';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
