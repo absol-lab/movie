@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.187">
+<meta name="app-version" content="3.9.188">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4776,6 +4776,7 @@ function sphereApplyGenre(){
   sphereBuildPoints();
   sphereConfirmPosters(SPH.items);
   SPH.items.forEach(it=>sphereImg(it));
+  spherePrioritizeImgs(); /* v3.9.188 中心付近のポスターから読み込む */
 }
 /* v3.9.89 本人「プライムビデオ2個あるのはなに？」: 2個の正体は
    Prime Video（9・見放題）と Amazon Video（10・レンタル／購入）で、
@@ -4967,6 +4968,12 @@ function sphereConfirmPosters(items){
       list.sort((a,b)=>((dist.get(a._idx)??999)-(dist.get(b._idx)??999)));
     }
   }catch(e){}
+  /* v3.9.188 本人「なんかフリーズしたんだけど」壁が真っ黒（761件）:
+     原因は v3.9.180 で旧キャッシュ（comPath無し）が全部未確定になり、
+     761件全部の確定取得を一斉に積んで、手持ちポスターまで null にして
+     待っていたこと。手持ちポスター（一覧由来の一般的な商業用）を
+     すぐ出し、確定の取り直しは中心付近90件だけに絞る。遠方の点は
+     手持ちのままで十分で、中心に来たら高解像度もそのまま効く。 */
   list.forEach((it,rank)=>{
     if(it.adult){ it.poster=null; return; }
     if(!it.tmdbId) return;
@@ -4975,12 +4982,14 @@ function sphereConfirmPosters(items){
     if(best){ it.poster=best; it._posterConfirmed=true; return; }
     if(!getTmdbToken()){ it._posterConfirmed=true; return; }
     if(!it._fallbackPoster) it._fallbackPoster=it.poster||null;
-    it.poster=null;
+    if(it._fallbackPoster && rank>=90){ it._posterConfirmed=true; return; }
+    /* 手持ちポスターは消さない（真っ黒にしない）。確定したら差し替える */
     if(it._posterPending) return;
     it._posterPending=true;
-    fetchBestPoster(it.tmdbId,'movie',it.originLang||null,rank<60?2:0).then(path=>{
+    fetchBestPoster(it.tmdbId,'movie',it.originLang||null,2).then(path=>{
       it._posterPending=false; it._posterConfirmed=true;
-      it.poster=path ? 'https://image.tmdb.org/t/p/w185'+path : it._fallbackPoster;
+      if(path) it.poster='https://image.tmdb.org/t/p/w185'+path;
+      else if(!it.poster) it.poster=it._fallbackPoster;
       it._img=null; it._imgState=null; it._imgRetry=0;
       sphereMarkAtlasDirty(it); sphereImg(it); sphereDrawSoon();
     });
@@ -5236,8 +5245,17 @@ async function sphereFetchTmdbInner(gen){
     for(let pg=1;pg<=1;pg++)
       reqs.push({tag:'clscand',url:'/discover/movie?language=ja-JP&sort_by=popularity.desc&vote_count.gte=20&with_keywords='+kwIds[n]+(adultKw?'&include_adult=true':'')+'&page='+pg});
   });
+  /* v3.9.188 母集団取得は約250件（予測不能173件の個別取得含む）。
+     一斉発射すると回線と端末が詰まって壁が固まる。同時8件までに絞る */
   let settled;
-  try{ settled=await Promise.allSettled(reqs.map(r=>tmdbFetch(r.url))); }catch(e){ return; }
+  try{
+    settled=new Array(reqs.length);
+    let nextReq=0;
+    const worker=async()=>{ while(nextReq<reqs.length){ const i=nextReq++;
+      try{ settled[i]={status:'fulfilled',value:await tmdbFetch(reqs[i].url)}; }
+      catch(e){ settled[i]={status:'rejected',reason:e}; } } };
+    await Promise.all(Array.from({length:Math.min(8,reqs.length)},worker));
+  }catch(e){ return; }
   if(gen!==SPH.fetchGen) return;
   const inLib=new Set(DB.films.map(f=>tmdbIdForFilm(f)).filter(Boolean));
   const byId=new Map();
@@ -5515,6 +5533,14 @@ function sphereAtlasSlot(item,idx){
 }
 function sphereGL(cv){
   if(cv._glState) return cv._glState;
+  if(!cv._glLostWired && cv.addEventListener){ cv._glLostWired=true;
+    /* v3.9.188 WebGL文脈が落ちたら真っ黒のまま固まらず2D描画へ落とす。
+       復帰したら作り直して描き直す */
+    cv.addEventListener('webglcontextlost',e=>{ e.preventDefault();
+      cv._glState={fail:true}; sphereDrawSoon(); });
+    cv.addEventListener('webglcontextrestored',()=>{
+      cv._glState=null; SPH.atlasReset=true; sphereDrawSoon(); });
+  }
   let gl=null;
   try{ gl=cv.getContext('webgl',{antialias:false,alpha:false}) || cv.getContext('experimental-webgl'); }catch(e){}
   if(!gl || !gl.createShader){ cv._glState={fail:true}; return cv._glState; }
@@ -5681,6 +5707,7 @@ function sphereDrawGL(cv,w,h,L,lens,q){
   const st=sphereGL(cv);
   if(!st || st.fail) return false;
   const gl=st.gl;
+  if(gl.isContextLost && gl.isContextLost()) return false; /* v3.9.188 真っ黒で固まらず2Dへ */
   const dpr=sphereDpr();
   if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
     cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
@@ -7374,7 +7401,10 @@ function reconcileTmdbToken(){
 }
 async function tmdbFetch(path){
   const tok=getTmdbToken();
-  const res=await fetch('https://api.themoviedb.org/3'+path, { headers:{ Authorization:'Bearer '+tok, Accept:'application/json' } });
+  /* v3.9.188 応答が返らない取得でキュー全体が止まらないよう15秒で切る */
+  let signal;
+  try{ signal=AbortSignal.timeout(15000); }catch(e){}
+  const res=await fetch('https://api.themoviedb.org/3'+path, { headers:{ Authorization:'Bearer '+tok, Accept:'application/json' }, signal:signal });
   if(res.status===401) throw new Error('映画データのトークンが無効です（401）');
   if(!res.ok) throw new Error('映画データの検索に失敗しました（HTTP '+res.status+'）');
   return res.json();
@@ -9316,6 +9346,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.188', d:'2026年12月28日', notes:['壁が真っ黒で固まるのを直した。761件全部のポスター確定取得が一斉に走り、手持ちのポスターまで消して待っていたのが原因。手持ちの一般的なポスターをすぐ出し、確定の取り直しは中心付近だけにした。壁の母集団取得も一度に全部ではなく少しずつ取る形にして、通信が詰まっても固まらないようにした'] },
   { v:'3.9.187', d:'2026年12月28日', notes:['検索履歴の文字が見にくかったのを直した。履歴は赤い地に直接乗る形なのに、文字色が生成りの面用の黒・濃い茶のままで沈んでいた。履歴項目は生成り、右の「映画 ›」は金、「履歴削除」は生成りの面に黒文字にした。同型で赤い地に濃い茶が乗っていた映画館検索の空表示・統計のラベル・サブスク絞り込み表示も、文字色と地の色をセットで直した'] },
   { v:'3.9.186', d:'2026年12月28日', notes:['詳細「関連（特典・メイキング）」に無関係な作品が並んでいたのを直した。今までは似ている作品の中の票の少ないドキュメンタリー等を、その映画の特典とみなして拾っていた。関連に入るのは、元の映画名を題名に含み、ドキュメンタリー／メイキング／特典の形が明確なものだけにした'] },
   { v:'3.9.185', d:'2026年12月28日', notes:['詳細「自分の評価」の星が4つしか見えなかったのを直した。星5つと鑑賞日の幅の合計が画面を超えて、5つ目が鑑賞日の入力欄に隠れていた。星の列が残りの幅に収まる形にして、5つ全部見えて、なぞり評価も5つ目まで届く'] },
@@ -12213,7 +12244,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.187';
+const APP_VERSION='3.9.188';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
