@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.183">
+<meta name="app-version" content="3.9.184">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6944,36 +6944,74 @@ function hayMatches(hay, toks){
     return romajiToKanaVariants(tok).some(kv=> hay.indexOf(normSearch(kv))>=0);
   });
 }
+/* v3.9.184 本人「night houseって映画あるよね？出ないんだけど」
+   「theつけたらでてきた。theなくても出るようにして。精度がまだまだ低い」:
+   旧一致度は「house」1語だけ完全一致する HOUSE（95）が、
+   題名全体に近い The Night House（部分一致60）より上に来ていた。
+   冠詞（the/a/an）は有無の両方向で一致扱いにし、複数語の検索では
+   全語が題名の単語として揃う作品を、1語だけ当たる作品より
+   必ず上に置く。単語一致・前方一致も人気度より優先する。 */
+const SEARCH_ARTICLES={ the:1, a:1, an:1 };
+function searchWordsOf(raw){
+  return String(raw||'').split(/[\s　・･\-‐ー―–—_＝＆=&:：,，.。!！?？'"「」『』()（）\[\]]+/)
+    .map(normSearch).filter(Boolean);
+}
+function stripSearchArticle(words){
+  const out=(words||[]).slice();
+  if(out.length>1 && SEARCH_ARTICLES[out[0]]) out.shift();
+  if(out.length>1 && SEARCH_ARTICLES[out[out.length-1]]) out.pop();
+  return out;
+}
 function nameScoreForms(formsRaw, toks, qNorm){
-  const fields=(formsRaw||[]).filter(Boolean).map(normSearch).filter(Boolean);
-  if(!fields.length) return 0;
+  const rawFields=(formsRaw||[]).filter(Boolean);
+  if(!rawFields.length) return 0;
+  const qWords=stripSearchArticle((toks||[]).filter(Boolean));
+  const qStrip=qWords.join('');
+  const multi=qWords.length>1;
   let tier=0, winLen=0;
   const hit=(t,len)=>{ if(t>tier || (t===tier && tier>0 && len<winLen)){ tier=t; winLen=len; } };
-  for(const f of fields){
-    if(qNorm){
-      if(f===qNorm) hit(100,f.length);
-      else if(f.indexOf(qNorm)===0) hit(80,f.length);
-      else if(f.indexOf(qNorm)>=0) hit(60,f.length);
+  for(const raw of rawFields){
+    const f=normSearch(raw);
+    if(!f) continue;
+    const words=searchWordsOf(raw);
+    const sWords=stripSearchArticle(words);
+    const fs=sWords.join('') || f;
+    if(qNorm && f===qNorm) hit(100,f.length);
+    else if(qStrip && fs===qStrip) hit(99,fs.length); /* the無し⇔The付き題名 */
+    else if(qStrip && (fs.indexOf(qStrip)===0 || (qNorm && f.indexOf(qNorm)===0))) hit(96,fs.length);
+    if(multi && qWords.length){
+      /* 全語がこの順で単語として並ぶ（The Night House Party型） */
+      let contiguous=false;
+      for(let i=0;i+ qWords.length<=sWords.length && !contiguous;i++){
+        contiguous=qWords.every((w,j)=>sWords[i+j]===w);
+      }
+      if(contiguous) hit(94,fs.length);
+      else if(qWords.every(w=>sWords.indexOf(w)>=0 || words.indexOf(w)>=0)) hit(93,fs.length);
+      else if(qStrip && fs.indexOf(qStrip)>=0) hit(88,fs.length);
+      else if(qWords.every(w=>f.indexOf(w)>=0)) hit(85,fs.length);
+    } else if(qNorm && f.indexOf(qNorm)>=0 && tier<88){
+      hit(88,f.length);
     }
-    for(const t of toks){
-      if(f===t) hit(95,f.length);
-      else if(f.indexOf(t)===0) hit(75,f.length);
-      else if(f.indexOf(t)>=0) hit(55,f.length);
+    /* 1語だけの一致。複数語検索では全語一致より必ず下に置く */
+    for(const t of qWords){
+      if(words.indexOf(t)>=0 || sWords.indexOf(t)>=0) hit(multi?68:95,f.length);
+      else if(words.some(w=>w.indexOf(t)===0) || f.indexOf(t)===0) hit(multi?64:80,f.length);
+      else if(f.indexOf(t)>=0) hit(multi?58:60,f.length);
     }
   }
-  if(tier<90 && qNorm){
-    const qd=dakStrip(qNorm);
-    for(const f of fields){
-      const fd=dakStrip(f);
-      if(fd===qd) hit(90,f.length);
-      else if(fd.indexOf(qd)===0) hit(72,f.length);
-      else if(fd.indexOf(qd)>=0) hit(52,f.length);
+  if(tier<90 && qStrip){
+    const qd=dakStrip(qStrip);
+    for(const raw of rawFields){
+      const fd=dakStrip(stripSearchArticle(searchWordsOf(raw)).join('') || normSearch(raw));
+      if(fd===qd) hit(90,fd.length);
+      else if(fd.indexOf(qd)===0) hit(72,fd.length);
+      else if(fd.indexOf(qd)>=0) hit(52,fd.length);
     }
   }
   if(!tier){
-    for(const t of toks){
+    for(const t of qWords){
       const vars=romajiToKanaVariants(t);
-      for(const kv of vars){ const nk=normSearch(kv); if(nk && fields.some(f=>f.indexOf(nk)>=0)){ hit(40,0); break; } }
+      for(const kv of vars){ const nk=normSearch(kv); if(nk && rawFields.some(raw=>normSearch(raw).indexOf(nk)>=0)){ hit(40,0); break; } }
       if(tier) break;
     }
   }
@@ -7155,6 +7193,13 @@ function queryVariants(q){
   const out=[];
   const push=v=>{ v=(v||'').trim(); if(v && out.indexOf(v)<0) out.push(v); };
   push(q);
+  /* v3.9.184 冠詞の有無で引き直す（night house→the night house、
+     the night house→night house）。取得段階でも本命を拾う */
+  if(/^[a-zA-Z][a-zA-Z\s'-]*$/.test(q.trim())){
+    const qw=q.trim().split(/\s+/);
+    if(qw.length>1 && /^(the|a|an)$/i.test(qw[0])) push(qw.slice(1).join(' '));
+    else if(qw.length>1) push('the '+q.trim());
+  }
   push(kanaSwap(q));
   push(q.replace(/ー/g,''));
   const yr=queryYearOf(q);
@@ -9220,6 +9265,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.184', d:'2026年12月28日', notes:['検索の題名一致を直した。「night house」で『The Night House』が先頭に来るように、the・a・anの有無は両方向で同じ題名として扱う。複数語の検索では全ての語が題名に揃う作品を、1語だけ当たる作品や人気度より上に置く'] },
   { v:'3.9.183', d:'2026年12月27日', notes:['検索欄に×（クリア）ボタンを付けた。入力がある時だけ検索欄の中に出て、押すと入力が消えて検索トップに戻る'] },
   { v:'3.9.182', d:'2026年12月27日', notes:['映画のカードで観たい・観たに入れた時に、勝手にトップへ戻るのを直した。帯のボタンはその場で塗り替えるだけで一覧を作り直さないので、見ていた場所のまま続けられる。検索・人物・記録・おすすめ・壁・タグ一覧・詳細、全部の入口で同じ'] },
   { v:'3.9.181', d:'2026年12月27日', notes:['アプリを開いている間は勝手に更新しないようにした。更新の確認と適用はアプリを開いた時だけで、画面復帰や確認が遅れて返ってきた場合も再読み込みしない。落として開き直した時に新しい版になる'] },
@@ -12113,7 +12159,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.183';
+const APP_VERSION='3.9.184';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
