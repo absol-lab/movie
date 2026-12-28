@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.193">
+<meta name="app-version" content="3.9.194">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -957,10 +957,10 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
    寸法・色・つまみ・完了）。中身は紹介文とキャストだけのまま。
    通常詳細は従来のカードのまま。 */
 #lightbox.trsheet{ align-items:flex-end; padding:0; background:rgba(10,6,2,.48); }
-#lightbox.trsheet .lbcard{ width:100%; max-width:none; background:#ECE0CC; color:#26324E;
+#lightbox.trsheet .lbcard{ width:100%; max-width:none;
   border:none; border-top:3px solid #D99A16; border-radius:18px 18px 0 0;
   padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-  max-height:calc(50dvh - 28.125vw - 76px); overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; animation:recpickup .24s ease-out; } /* v3.9.64 本人「ポップアップの位置も、かぶるのは映画タイトルの下までにして」: 動画中央＋タイトル下から下だけを覆う高さ */
+  max-height:92dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; animation:recpickup .24s ease-out; } /* v3.9.194 本人「しょうさいこんだけ？いつものやつは？」: 予告の詳細もいつもの詳細全部（ポスター・監督・キャスト・評価・観る・あらすじ等）を下シートで出す。地と文字は通常詳細と同じ面（生成り面に濃い文字） */
 #lightbox.trsheet #lbclose{ display:none; }
 #lightbox.trsheet .rpgrab{ width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
 #lightbox.trsheet .rphead{ display:flex; align-items:center; justify-content:space-between; }
@@ -2224,7 +2224,7 @@ function closeLightbox(force){
     const prev=LB_STACK.pop();
     detailStopTrailer();
     LB=prev.ctx; prefetchPosterVariants(LB); renderDetail();
-    const lb=$('lightbox'); if(lb){ lb.classList.toggle('trsheet', !!LB.trailerDetailOnly); lb.classList.add('open'); }
+    const lb=$('lightbox'); if(lb){ lb.classList.toggle('trsheet', !!(LB.trailerSheet||LB.trailerDetailOnly)); lb.classList.add('open'); }
     const c=document.querySelector('.lbcard'); if(c) c.scrollTop=prev.scroll||0;
     return;
   }
@@ -2285,7 +2285,7 @@ function openFilmDetail(ctx){
     LB_STACK.push({ ctx:LB, scroll:c0?c0.scrollTop:0 });
     if(LB_STACK.length>20) LB_STACK.shift();
   }
-  LB=ctx; renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!ctx.trailerDetailOnly); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0;
+  LB=ctx; renderDetail(); const lb=$('lightbox'); lb.classList.toggle('trsheet', !!(ctx.trailerSheet||ctx.trailerDetailOnly)); lb.classList.add('open'); const c=document.querySelector('.lbcard'); if(c) c.scrollTop=0;
   /* v3.9.161 押した瞬間に骨組みを出す。バリアント先読みは表示後へ */
   setTimeout(()=>{ if(LB===ctx) prefetchPosterVariants(ctx); },0); }
 function detailMeta1(ctx, d){
@@ -2399,7 +2399,7 @@ function lbToggleStatus(status){
 }
 function detailShowAllCast(){
   if(!LB || !LB._d) return;
-  const el=$('dpeople'); if(el) el.innerHTML=detailPeopleHTML(LB, LB._d, true, LB.trailerDetailOnly);
+  const el=$('dpeople'); if(el) el.innerHTML=detailPeopleHTML(LB, LB._d, true, false);
 }
 function detailPerson(kind, id, name){
   /* v3.9.155 本人「トップから映画カード見て、そこからキャスト見た時、
@@ -3314,17 +3314,9 @@ function renderDetail(){
   /* v3.9.54 本人「詳細押したら紹介文とキャストだけ出るようにして」:
      予告タブの詳細は題名＋紹介文＋キャストだけ。ポスター・予告編・
      観る・サントラ・似ている作品などは出さない（取得もしない）。 */
-  if(ctx.trailerDetailOnly){
-    /* v3.9.64 本人「詳細開いたら紹介文だけでいい。他の情報は外に
-       あるから」: タイトル・公開日・キャストは外の予告画面にあるので
-       シート内は紹介文だけ */
-    const ovHtml=detailSynopsisHTML(ctx,null);
-    /* v3.9.190 閉じるだけの「完了」は消す。背景タップ・引っ張りで閉じる */
-    $('lbbody').innerHTML='<div class="rpgrab"></div><div class="rphead"><h3>詳細</h3></div>'
-      +'<div class="dsect" id="doverview"'+(ovHtml?'':' style="display:none"')+'><div class="dsecttl">あらすじ</div><div class="doverview">'+ovHtml+'</div></div>';
-    if(ctx.tmdbId && getTmdbToken()) detailFetch(ctx);
-    return;
-  }
+  /* v3.9.194 本人「しょうさいこんだけ？いつものやつは？」: 予告から
+     開く詳細もあらすじだけにせず、いつもの詳細全部を出す（下シートの
+     形だけ残し、引っ張り・背景タップで閉じる） */
   /* v3.9.161 本人「作品カード押してから表示されるまでが遅すぎる」:
      確定ポスター待ちでプレートのまま待たせない。手持ちのポスター
      （カードで表示済み＝キャッシュ済み）を即出し、確定した1枚が
@@ -3332,7 +3324,7 @@ function renderDetail(){
   const handPoster=ctx.poster ? ctx.poster.replace('/t/p/w500/','/t/p/w342/').replace('/t/p/w780/','/t/p/w342/') : null;
   const poster=ctx.adult ? null : (confirmedPosterUrl(ctx.tmdbId, ctx.mediaType||'movie', null, 'w342') || handPoster);
   const tp=detailTitlePair(ctx.title, ctx.titleOrig, ctx.originLang);
-  let h='<div class="dttl" id="dttl">'+esc(tp.big)+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
+  let h=(ctx.trailerSheet?'<div class="rpgrab"></div>':'')+'<div class="dttl" id="dttl">'+esc(tp.big)+(ctx.year?' <span class="dyr">('+ctx.year+')</span>':'')+'</div>';
   if(tp.small) h+='<div class="dorig" id="dorig">'+esc(tp.small)+'</div>';
   h+='<div class="dmeta1" id="dmeta1">'+esc(ctx.meta || detailMeta1(ctx,null))+'</div>';
   h+='<div class="dtop"><div class="dpostercol"><button type="button" class="dposter" onclick="openPosterZoom(this)" aria-label="ポスターを拡大">'
@@ -3493,7 +3485,7 @@ async function detailFetch(ctx){
     }
   }catch(e){}
   const m1=$('dmeta1'); if(m1) m1.textContent=detailMeta1(ctx,d);
-  const pp=$('dpeople'); if(pp) pp.innerHTML=detailPeopleHTML(ctx,d,false,ctx.trailerDetailOnly);
+  const pp=$('dpeople'); if(pp) pp.innerHTML=detailPeopleHTML(ctx,d,false,false);
   const vv=$('dvote'); if(vv) vv.innerHTML=detailVoteHTML(ctx,d);
   { /* v3.9.111 あらすじが無い作品を減らす。v3.9.139 本人「なんで英語」:
        英語overviewしか無い場合も日本語Wikipediaを取りに行く */
@@ -3505,7 +3497,6 @@ async function detailFetch(ctx){
       || hasJaScript(ctx.hook) || hasJaScript(ctx.overview);
     if(!hasJaOv) fillWikiSynopsis(ctx,d);
   }
-  if(ctx.trailerDetailOnly) return; /* 紹介文だけ。他欄は表示しない */
   /* v3.9.154 本人「成分ワードってやつをタグに」「タグ押せるように」
      「いまタグ適当だと思うからタグっぽいやつだけ残して。日本語でいいよ」
      「タグにどんでん返し追加」: TMDbキーワードのうちタグらしいものだけ
@@ -4924,11 +4915,15 @@ function sphereApplyGenre(){
   const src=sphereSourceFor(key);
   const filtered=src.filter(it=>sphereItemInGenre(it,key) && sphereItemInYear(it,SPH.year));
   SPH.items=filtered.length ? filtered : (src.length ? src.slice() : ((SPH.providers&&SPH.providers.length) ? [] : (SPH.allItems||[]).slice()));
-  SPH.items.forEach((it,i)=>{ it._idx=i; });
+  SPH.items.forEach((it,i)=>{ it._idx=i;
+    /* v3.9.194 アトラスへ描いた後は原画像を捨てる（756枚のデコード済み
+       画像を保持するとiOSでメモリ圧迫→WebGL文脈喪失→真っ黒）。
+       並びが変わってスロットがずれた分だけ読み直し対象に戻す */
+    if(it._imgState==='atlas' && it._atlasDrawnIdx!==i){ it._imgState=null; it._atlasDrawnIdx=-1; }
+  });
   sphereBuildPoints();
   sphereConfirmPosters(SPH.items);
-  SPH.items.forEach(it=>sphereImg(it));
-  spherePrioritizeImgs(); /* v3.9.188 中心付近のポスターから読み込む */
+  sphereQueueNearImgs(); /* v3.9.194 全756件を積まない。中心付近だけ読み込む */
 }
 /* v3.9.89 本人「プライムビデオ2個あるのはなに？」: 2個の正体は
    Prime Video（9・見放題）と Amazon Video（10・レンタル／購入）で、
@@ -5333,7 +5328,7 @@ function sphereBuild(){
   SPH.builtRev=dataRev;
   SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false; SPH.yearOpen=null;
   sphereApplyGenre();
-  SPH.items.forEach(it=>sphereImg(it)); /* 確定ポスターを順に読み込む（未確定はプレート） */
+  sphereQueueNearImgs(); /* v3.9.194 中心付近だけ読み込む（全件キューで詰まらせない） */
   sphereFetchTmdb();
 }
 function sphereEnsureFetch(){
@@ -5536,6 +5531,7 @@ function sphereCenterItem(){
 function sphereImg(item){
   if(!item.poster) return null;
   if(item._img && item._img.complete && item._img.naturalWidth>0) return item._img;
+  if(item._imgState==='atlas' && item._atlasDrawnIdx===item._idx) return null; /* アトラス済み */
   if(!item._imgState){
     item._imgState='queued';
     SPH.imgQueue.push(item);
@@ -5545,7 +5541,40 @@ function sphereImg(item){
 }
 function sphereMarkAtlasDirty(item){
   const i=(typeof item._idx==='number' && SPH.items[item._idx]===item) ? item._idx : SPH.items.indexOf(item);
-  if(i>=0 && SPH.atlasDirtyQ.indexOf(i)<0) SPH.atlasDirtyQ.push(i);
+  if(i<0 || SPH.atlasDirtyQ.indexOf(i)>=0) return;
+  if(i===SPH.center) SPH.atlasDirtyQ.unshift(i); /* 中心ポスターを真っ先に */
+  else SPH.atlasDirtyQ.push(i);
+}
+function sphereNearIdxSet(radius){
+  const cv=$('spherecv');
+  const w=(cv&&cv.clientWidth)||SPH.w||390, h=(cv&&cv.clientHeight)||SPH.h||700;
+  const L=sphereLayout(w,h), src=sphereSrcCenter(w,h);
+  const ci=Math.floor(src.x/L.pitchX), cj=Math.floor(src.y/L.pitchY);
+  const near=new Map();
+  for(let j=cj-radius;j<=cj+radius;j++) for(let i=ci-radius;i<=ci+radius;i++){
+    const idx=sphereCellItemIndex(L,i,j); if(idx<0) continue;
+    const d=Math.hypot(i-ci,j-cj);
+    if(!near.has(idx) || d<near.get(idx)) near.set(idx,d);
+  }
+  return near;
+}
+function sphereQueueNearImgs(){
+  /* v3.9.194 本人「やっぱ固まったり何も表示されなかったりする」:
+     全756件の画像キュー（実測754件待ち）＋全件デコード保持が
+     メモリ・回線を詰まらせ、WebGL文脈喪失で真っ黒になっていた。
+     読み込むのは中心付近（半径9セル）だけ。中心が動いたらその都度
+     近傍を積み、遠方の待ち行列は捨てる */
+  if(!SPH.items.length) return;
+  const near=sphereNearIdxSet(7);
+  SPH.imgQueue=SPH.imgQueue.filter(it=>{ if(near.has(it._idx)) return true;
+    if(it._imgState==='queued') it._imgState=null; return false; });
+  const queued=new Set(SPH.imgQueue.map(it=>it._idx));
+  [...near.entries()].sort((a,b)=>a[1]-b[1]).forEach(([idx])=>{
+    const it=SPH.items[idx]; if(!it) return;
+    if(it._atlasDrawnIdx!==idx) sphereMarkAtlasDirty(it);
+    if(it.poster && !it._imgState && !queued.has(idx)) sphereImg(it);
+  });
+  spherePrioritizeImgs();
 }
 function spherePumpImgs(){
   /* v3.9.192 本人「フリーズするなぁ。重いのかな」: 761件のポスターを
@@ -5597,7 +5626,9 @@ function spherePrioritizeImgs(){
 function sphereDrawSoon(){
   if(SPH.raf || currentView!=='rec' || recViewMode()!=='sphere') return;
   const wait=120-(Date.now()-SPH.lastDrawMs);
-  if(wait>0 && !SPH.dragging && SPH.lens.target===0){
+  /* v3.9.194 アトラス未反映・中心未確定・開きかけは間引かない
+     （間引きで真っ黒のまま止まる形をなくす） */
+  if(wait>0 && !SPH.dragging && SPH.lens.target===0 && !SPH.atlasDirtyQ.length && SPH.center>=0){
     if(!SPH.drawTimer) SPH.drawTimer=setTimeout(()=>{ SPH.drawTimer=0; sphereDrawSoon(); },wait);
     return;
   }
@@ -5609,6 +5640,7 @@ function sphereStart(){
   SPH.raf=requestAnimationFrame(sphereFrame);
 }
 function sphereStop(){
+  if(SPH.watchdog){ clearInterval(SPH.watchdog); SPH.watchdog=0; }
   if(SPH.raf){ cancelAnimationFrame(SPH.raf); SPH.raf=0; }
   SPH.dragging=false;
   sphereInertiaCancel();
@@ -5620,12 +5652,20 @@ function sphereFrame(ts){
   if(currentView!=='rec' || recViewMode()!=='sphere') return;
   const dt=SPH.lastTs ? Math.min(0.05,(ts-SPH.lastTs)/1000) : 0.016;
   SPH.lastTs=ts;
-  const anim=sphereLensStep(dt);
-  const wasMoving=!!SPH.moving;
-  SPH.moving=!!(anim || SPH.dragging || SPH.centerCand>=0 || (SPH.vel && SPH.vel.active));
-  sphereDraw();
-  if(SPH.moving) SPH.raf=requestAnimationFrame(sphereFrame);
-  else if(wasMoving) SPH.raf=requestAnimationFrame(sphereFrame); /* 止まったら高解像度で1回描き直す */
+  let anim=false;
+  /* v3.9.194 描画で例外が出てもループを殺さない（例外1回で
+     真っ黒のまま固まる形をなくす）。失敗したら2D受け皿へ */
+  try{
+    anim=sphereLensStep(dt);
+    const wasMoving=!!SPH.moving;
+    SPH.moving=!!(anim || SPH.dragging || SPH.centerCand>=0 || (SPH.vel && SPH.vel.active));
+    sphereDraw();
+    if(SPH.moving || wasMoving || SPH.atlasDirtyQ.length)
+      SPH.raf=requestAnimationFrame(sphereFrame);
+  }catch(e){
+    const cv=$('spherecv'); if(cv) cv._glState={fail:true};
+    try{ sphereDraw(); }catch(_){}
+  }
 }
 function sphereLensStep(dt){
   const L=SPH.lens; if(!L) return false;
@@ -5700,6 +5740,8 @@ function sphereAtlasSlot(item,idx){
     ctx.fillRect(x+1,y+1,SPH_SLOT_W-2,SPH_SLOT_H-2);
   }
   item._atlasDrawnIdx=idx;
+  /* v3.9.194 アトラスへ描いたら原画像を解放（中心の高解像度は別タイル） */
+  if(img && idx!==SPH.center){ item._img=null; item._imgState='atlas'; }
 }
 function sphereGL(cv){
   if(cv._glState) return cv._glState;
@@ -5709,7 +5751,10 @@ function sphereGL(cv){
     cv.addEventListener('webglcontextlost',e=>{ e.preventDefault();
       cv._glState={fail:true}; sphereDrawSoon(); });
     cv.addEventListener('webglcontextrestored',()=>{
-      cv._glState=null; SPH.atlasReset=true; sphereDrawSoon(); });
+      cv._glState=null; SPH.atlasReset=true;
+      SPH.items.forEach(it=>{ it._atlasDrawnIdx=-1;
+        if(it._imgState==='atlas') it._imgState=null; });
+      sphereQueueNearImgs(); sphereDrawSoon(); });
   }
   let gl=null;
   try{ gl=cv.getContext('webgl',{antialias:false,alpha:false}) || cv.getContext('experimental-webgl'); }catch(e){}
@@ -5886,28 +5931,34 @@ function sphereDrawGL(cv,w,h,L,lens,q){
   /* アトラス更新: 全面再アップロードは初回だけ。以後は変わった
      スロットだけ、1フレーム最大24枚まで部分更新する（v3.9.33） */
   if(SPH.atlasReset){
-    SPH.items.forEach((it,i)=>{
-      if(it._atlasDrawnIdx!==i) sphereMarkAtlasDirty(it);
-    });
+    /* v3.9.194 中心に近い順にアトラスへ入れる（遠方の色板で
+       中心ポスターを待たせない） */
+    const near=sphereNearIdxSet(8);
+    const order=SPH.items.map((it,i)=>i)
+      .filter(i=>SPH.items[i]._atlasDrawnIdx!==i && near.has(i))
+      .sort((a,b)=>((near.get(a)??999)-(near.get(b)??999)));
+    order.forEach(i=>{ if(SPH.atlasDirtyQ.indexOf(i)<0) SPH.atlasDirtyQ.push(i); });
     SPH.atlasReset=false;
   }
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,st.texAtlas);
   if(!st.atlasUploaded){
-    SPH.items.forEach((it,i)=>sphereAtlasSlot(it,i));
+    /* v3.9.194 全756スロットを1フレームで描いて14MBを一括転送すると
+       そのフレームが固まる。空のアトラスを先に上げ、スロットは
+       中心から少しずつ部分更新する */
     if(!SPH.atlasCanvas) sphereAtlasSlot(SPH.items[0]||{title:''},0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,SPH.atlasCanvas);
     st.atlasUploaded=true;
-    SPH.atlasDirtyQ.length=0;
-  } else if(SPH.atlasDirtyQ.length){
+  }
+  if(SPH.atlasDirtyQ.length){
     if(!SPH.atlasTmp){
       SPH.atlasTmp=document.createElement('canvas');
       SPH.atlasTmp.width=SPH_SLOT_W; SPH.atlasTmp.height=SPH_SLOT_H;
     }
     const tctx=SPH.atlasTmp.getContext('2d');
     let n=0;
-    while(SPH.atlasDirtyQ.length && n<8){ /* v3.9.192 1フレームの部分更新を8枚まで */
+    while(SPH.atlasDirtyQ.length && n<24){ /* v3.9.194 中心から24枚/フレーム（全件一括で固めない） */
       const i=SPH.atlasDirtyQ.shift(); n++;
       const it=SPH.items[i]; if(!it) continue;
       sphereAtlasSlot(it,i);
@@ -5950,11 +6001,30 @@ function sphereDrawGL(cv,w,h,L,lens,q){
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return true;
 }
+function sphereFallbackCanvas(cv){
+  /* v3.9.194 WebGLで使ったcanvasからは2d文脈が取れない（実測null）。
+     旧フォールバックは同一canvas前提で一度も描けず、文脈喪失＝
+     真っ黒のままだった。受け皿は別canvasを重ねる */
+  let fb=document.getElementById('spherefallback');
+  if(!fb){
+    fb=document.createElement('canvas');
+    fb.id='spherefallback';
+    fb.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;background:#000;pointer-events:none;z-index:1';
+    cv.parentElement.insertBefore(fb, cv.nextSibling);
+  }
+  fb.style.display='block';
+  return fb;
+}
+function sphereHideFallback(){
+  const fb=document.getElementById('spherefallback');
+  if(fb) fb.style.display='none';
+}
 function sphereDrawFallback(cv,w,h,L,lens,q){
-  const ctx=cv.getContext('2d'); if(!ctx) return;
+  const fb=sphereFallbackCanvas(cv);
+  const ctx=fb.getContext('2d'); if(!ctx) return;
   const dpr=sphereDpr();
-  if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){
-    cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  if(fb.width!==Math.round(w*dpr) || fb.height!==Math.round(h*dpr)){
+    fb.width=Math.round(w*dpr); fb.height=Math.round(h*dpr);
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
@@ -5974,18 +6044,18 @@ function sphereDrawFallback(cv,w,h,L,lens,q){
     ctx.fill();
   });
   ctx.globalAlpha=1;
-  if(q>0.02 && SPH.center>=0){
+  if(SPH.center>=0){
     const it=SPH.items[SPH.center];
-    const sz=sphereCenterSize(w,q);
+    const sz=sphereCenterSize(w,Math.max(q,0.85)); /* 文脈喪失時も中心ポスターは出す */
     const x=lens.x-sz.w/2, y=lens.y-sz.h/2;
     ctx.save();
     ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=18; ctx.shadowOffsetY=6;
     ctx.beginPath();
     if(ctx.roundRect) ctx.roundRect(x,y,sz.w,sz.h,12); else ctx.rect(x,y,sz.w,sz.h);
     ctx.clip();
-    const img=sphereImg(it);
+    const img=(SPH.hiIdx===SPH.center && SPH.hiImg) ? SPH.hiImg : sphereImg(it);
     if(img) ctx.drawImage(img,x,y,sz.w,sz.h);
-    else{ ctx.fillStyle=it._col||'#2e271e'; ctx.fillRect(x,y,sz.w,sz.h); }
+    else{ sphereLoadHi(SPH.center); ctx.fillStyle=it._col||'#2e271e'; ctx.fillRect(x,y,sz.w,sz.h); }
     ctx.restore();
   }
 }
@@ -6004,7 +6074,8 @@ function sphereDraw(){
     lens.y=Math.max(80,Math.min(h-80,lens.y)); lens.ty=Math.max(80,Math.min(h-80,lens.ty));
   }
   const q=lens.q;
-  if(!sphereDrawGL(cv,w,h,L,lens,q)) sphereDrawFallback(cv,w,h,L,lens,q);
+  if(sphereDrawGL(cv,w,h,L,lens,q)) sphereHideFallback();
+  else sphereDrawFallback(cv,w,h,L,lens,q);
   /* タイトル追従: 中心ポスター（参照座標のセル、収縮中は維持）。
      本人2026-12-23 22:11「転がってる時映画の名前が出ないけど、
      いつでも映画表示するようにして、どんなに速くても」: 以前は
@@ -6021,14 +6092,14 @@ function sphereDraw(){
     const now=Date.now();
     if(!rollingNow || now-(SPH.centerFxAt||0)>=150){
       SPH.centerFxAt=now; SPH.centerFx=cand;
-      sphereLoadHi(cand); spherePrioritizeImgs(); sphereBumpPosters();
+      sphereLoadHi(cand); sphereQueueNearImgs(); sphereBumpPosters();
     }
   } else {
     SPH.centerCand=-1;
     if(cand>=0 && cand===SPH.center && SPH.centerFx!==cand && !rollingNow){
       SPH.centerFx=cand; SPH.centerFxAt=Date.now();
       sphereUpdateHead();
-      sphereLoadHi(cand); spherePrioritizeImgs(); sphereBumpPosters();
+      sphereLoadHi(cand); sphereQueueNearImgs(); sphereBumpPosters();
     }
   }
 }
@@ -6061,6 +6132,12 @@ function sphereFixTitle(it){
   }).catch(()=>{ it._titleFixing=false; });
 }
 function sphereUpdateHead(){
+  /* v3.9.194 中心未確定のまま題名を空にしない（2枚目スクショの
+     題名消失）。その場で中心セルから決める */
+  if(SPH.center<0 && SPH.items.length){
+    const idx=sphereCenterIndex();
+    if(idx>=0) SPH.center=idx;
+  }
   const it=SPH.center>=0 ? SPH.items[SPH.center] : null;
   const t=$('spheretitle'), g=$('spheregenres'), ring=$('spherering');
   spherePaintActions(it);
@@ -6173,11 +6250,41 @@ window.addEventListener('orientationchange', ()=>setTimeout(syncWallHeight,60));
 if(window.visualViewport) window.visualViewport.addEventListener('resize', syncWallHeight);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(syncWallHeight,60); });
 window.addEventListener('pageshow', ()=>setTimeout(syncWallHeight,60));
+function sphereOpenLensAtCenter(){
+  /* v3.9.194 壁を開いたらすぐ中心ポスターがせり出す形に。
+     旧形は開いた直後 q=0（点群だけ・真っ黒に見える）で、
+     タップするまで中心ポスターが出なかった（実測 q=0/open=false） */
+  const cv=$('spherecv'); if(!cv || SPH.lens.open) return;
+  const w=cv.clientWidth||390, h=cv.clientHeight||700;
+  const L=sphereLayout(w,h);
+  const cell=sphereCellAtPoint(L,w/2,h/2);
+  SPH.lens.x=cell.cx; SPH.lens.y=cell.cy;
+  SPH.lens.tx=cell.cx; SPH.lens.ty=cell.cy;
+  SPH.snap.x=0; SPH.snap.y=0; SPH.snap.tx=0; SPH.snap.ty=0;
+  SPH.lens.open=true; SPH.lens.target=1;
+  if(cell.idx>=0){ SPH.center=cell.idx; sphereLoadHi(cell.idx); }
+  sphereQueueNearImgs();
+}
+function sphereWatchdog(){
+  /* v3.9.194 見張り: 壁表示中に中心・題名・描画が止まっていたら
+     その場で描き直す（真っ黒・題名なしのまま固まらない） */
+  if(SPH.watchdog) return;
+  SPH.watchdog=setInterval(()=>{
+    if(currentView!=='rec' || recViewMode()!=='sphere' || document.hidden) return;
+    const t=$('spheretitle');
+    if(SPH.items.length && (SPH.center<0 || (t && !t.textContent))){
+      sphereOpenLensAtCenter(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+    } else if(SPH.atlasDirtyQ.length || (SPH.lens.target===1 && SPH.lens.q<0.98 && !SPH.raf)){
+      sphereDrawSoon(); sphereStart();
+    }
+  },2000);
+}
 function sphereMount(){
   const cv=$('spherecv'); if(!cv) return;
   syncWallHeight();
   if(window.scrollY>1) window.scrollTo(0,0); /* 文書がずれたままだと壁の下が余白になる */
   if(SPH.builtRev!==dataRev) sphereBuild();
+  sphereOpenLensAtCenter(); sphereWatchdog();
   if(window.ResizeObserver && cv.parentElement && !cv.parentElement._wallRO){
     cv.parentElement._wallRO=new ResizeObserver(()=>sphereDrawSoon());
     cv.parentElement._wallRO.observe(cv.parentElement);
@@ -6270,6 +6377,7 @@ function sphereMount(){
   sphereGenreBar();
   sphereDraw();
   sphereUpdateHead();
+  sphereStart(); /* v3.9.194 開きかけのせり出しを最後まで動かす */
   /* 壁枠の寸法が後から付いた/変わったら描き直す（高さ0で固まらない） */
   const wrapEl=cv.parentElement;
   if(wrapEl && window.ResizeObserver && !wrapEl._sphereRO){
@@ -6280,6 +6388,7 @@ function sphereMount(){
 function sphereResume(){
   if(recViewMode()!=='sphere') return;
   if(SPH.builtRev!==dataRev || SPH.pending || !$('spherecv')){ delete renderedRev.rec; renderRec(); return; }
+  sphereOpenLensAtCenter(); sphereWatchdog();
   sphereEnsureFetch();
   spherePumpImgs(); /* v3.9.192 */
   sphereGenreBar();
@@ -8742,7 +8851,7 @@ function restorePersonReturn(returnTo){
     LB=returnTo.ctx; LB_STACK=(returnTo.stack||[]).slice();
     prefetchPosterVariants(LB); renderDetail();
     const lb=$('lightbox');
-    if(lb){ lb.classList.toggle('trsheet', !!LB.trailerDetailOnly); lb.classList.add('open'); }
+    if(lb){ lb.classList.toggle('trsheet', !!(LB.trailerSheet||LB.trailerDetailOnly)); lb.classList.add('open'); }
     const c=document.querySelector('.lbcard'); if(c) c.scrollTop=returnTo.scroll||0;
     if(typeof returnTo.pageScroll==='number'){
       try{ window.scrollTo(0,returnTo.pageScroll); }catch(e){}
@@ -9524,6 +9633,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.194', d:'2026年12月28日', notes:['壁が真っ黒で固まったり何も表示されなかったのを根本から直した。開いた直後は中心ポスターが開いておらず点群だけだったこと、全756件のポスター読み込みとデコード済み画像の保持でメモリが圧迫されて描画が落ちていたこと、描画が落ちた時の受け皿が同じキャンバス前提で一度も描けなかったことが原因。開いたらすぐ中心ポスターがせり出し、読み込むのは中心付近だけにしてアトラスへ入れた画像は解放し、受け皿は別キャンバスで中心ポスターを必ず出す形にした。題名が消えたまま止まる形も見張りで描き直す','予告の詳細があらすじだけだったのを、いつもの詳細全部が出る形にした。ポスター・監督・脚本・原作・キャスト・評価・観た／観たい・観る（配信）・あらすじ・タグ・似ている作品まで、下シートの中でスクロールして見られる'] },
   { v:'3.9.193', d:'2026年12月28日', notes:['予告をスクロールしたら次の予告は再生されるのに音が出ず、押さないと音が出なかったのを直した。動画の差し替え中に出る一時停止の知らせを「音あり再生が止められた」と読み違えて無音に落としていた。差し替え直後は無音に落とさず、再生が始まった瞬間にも音を主張し直すので、スクロールで着いた次の予告がそのまま音ありで始まる'] },
   { v:'3.9.192', d:'2026年12月28日', notes:['予告でスクロールができなくなる・戻れなくなるのを直した。スライドへの吸着が強すぎたのと、今いる位置の判定が2か所にあって戻る時に行き来し、動画の差し替えとキャスト取得が連発して固まっていた。吸着を緩めて判定を1本にし、スクロール中の先読みも前後1本までにした','壁がフリーズする重さを根本から軽くした。761件分の配置計算・ジャンル件数の全走査・ポスター8並列読み込み・アトラス更新・母集団と分類の取得が重なっていた。配置は使い回し、件数は1回で数えて覚え、ポスターは3並列で壁を見ていない間は止め、描画の画素とアトラスも落とした。見た目と動きは変えていない','ドラマ・アニメの予告が流れなかったのを直した。日本語の動画が無い時の取り直しが映画専用の住所になっていて、ドラマ・アニメはほぼ全部予告なし判定になっていた。同じ媒体で取り直す形にした','予告の「表示」に観たいリストを追加した。選ぶと自分の観たい登録の予告だけが流れる（観た＋観たい同時の作品も含む）。「選抜」という名前は「表示」に変えた'] },
   { v:'3.9.191', d:'2026年12月28日', notes:['予告の動きを滑らかにした。動画だけ画面中央に固定されていたため、スクロール中に題名・キャストとずれて動いて見えていた。動画を今のスライドに追従させ、切り替えは画面の外で起きる形にした。読み込み中はポスターが出て、再生が始まったら動画がふわっと出る','予告のキャストカードに俳優名が出ていなかったのを直した。カードの高さが画面の下で切れていたため、顔写真を少し詰めて名前・役名が下端に収まる形にした。キャストの先読みも広げた'] },
@@ -12105,7 +12215,7 @@ function trailerToggle(i,status){
 function trailerOpenDetail(i){
   const m=TR.items[i]; if(!m) return;
   trailerStop(); /* 詳細の裏で予告が鳴り続けない。閉じたら再開 */
-  openFilmDetail({ kind:'trailer', trailerDetailOnly:true, tmdbId:m.id, title:m.title||'',
+  openFilmDetail({ kind:'trailer', trailerSheet:true, tmdbId:m.id, title:m.title||'',
     mediaType:(m._kind==='anime'?'anime':m._kind==='drama'?'tv':'movie'),
     titleOrig:m.original_title||'',
     year:m.release_date?parseInt(m.release_date.slice(0,4),10):null, releaseDate:m.release_date||'',
@@ -12570,7 +12680,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.193';
+const APP_VERSION='3.9.194';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
