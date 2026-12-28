@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.194">
+<meta name="app-version" content="3.9.195">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -222,6 +222,8 @@ figure.work select.selin{ max-width:100%; }
 .moderow .modebar button{ flex:0 0 40px; width:40px; }
 .moderow .modebar.mediabar{ margin-left:auto; flex:1 1 auto; min-width:0; } /* v3.9.108 本人「映画ドラマアニメの切り替えボタンはサイズボックスの列の一番右に三つつけよう」「右下のやつから取り出して」: 記録画面のサイズ列の右端に映画・ドラマ・アニメ */
 .moderow .modebar.mediabar button{ flex:1 1 auto; width:auto; min-width:0; padding:5px 4px; font-size:12px; letter-spacing:0; white-space:nowrap; }
+.moderow .modebar.hidewatchedbar{ margin-left:auto; } /* v3.9.195 サイズ列の一番右端に観た非表示トグル */
+.moderow .modebar.mediabar + .modebar.hidewatchedbar{ margin-left:0; }
 /* ---------- recommendation card bits ---------- */
 .scorebox{ flex:none; width:58px; text-align:center; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:7px 0 5px; }
 .scorebox .num{ font-size:24px; font-weight:800; color:var(--acc); line-height:1; }
@@ -870,11 +872,14 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 #v-trailer img{ -webkit-user-drag:none; }
 #v-trailer.on{ background:#000; }
 .trailerfeed{ flex:1 1 auto; min-height:300px; overflow-y:auto; overflow-x:hidden;
-  /* v3.9.192 本人「スクロールができなくなる。特に戻ることができない」:
-     mandatory＋snap-stop:always は iOS で戻る方向に強く引き戻して
-     止まることがある。proximity に緩め、止まる位置は今まで通り
-     スライド先頭に吸着するが、指の動き自体は止めない */
-  scroll-snap-type:y proximity; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+  /* v3.9.195 本人「スライドが重なって題名・キャストが二重」「止まると
+     おかしい」: v3.9.192で proximity に緩めたため中途半端な位置で
+     止まり、2枚が同時に見えて題名・キャストが二重になった。
+     mandatory に戻し、止まったら必ず1枚に収まる形にする。
+     戻れなかった真因（判定の二重権威）は v3.9.192 で解消済み。
+     スライド高も --trh（実測した整数px）で固定し、%の高さの
+     小数誤差で吸着位置がずれていく形をなくす */
+  scroll-snap-type:y mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none;
   touch-action:pan-y; overflow-anchor:none;
   background:#000; margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px));
   overscroll-behavior:contain; }
@@ -898,8 +903,8 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
    透明にして下のポスターを見せ、再生開始でふわっと出す */
 #trplayer.trloading{ opacity:0; }
 #trplayer iframe{ position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; width:100%; height:220%; border:0; display:block; background:#000; pointer-events:none; }
-.trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start;
-  overflow:hidden; background:#000; color:#fff; touch-action:pan-y; contain:layout paint; } /* v3.9.192 snap-stop:always廃止（戻れない原因）。containで画面外スライドの描画コストを切る */ /* v3.9.60 本人「動画単体の中心が画面の真ん中に来るように」: 塊の中央ではなく動画そのものを中央に置く */
+.trailerslide{ position:relative; height:var(--trh,100%); min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
+  overflow:hidden; background:#000; color:#fff; touch-action:pan-y; contain:layout paint; } /* v3.9.195 snap-stop:alwaysで1枚ずつ。containで画面外スライドの描画コストを切る */ /* v3.9.60 本人「動画単体の中心が画面の真ん中に来るように」: 塊の中央ではなく動画そのものを中央に置く */
 /* v3.9.57 本人「映画のタイトルとなんとかジャンルのやつ予告動画の
    下に詰めて、それと紹介文の間にキャストのカード横並びで出せる？」
    「キャストカードは横スクロールで見れる感じで」: 動画→題名・
@@ -3757,6 +3762,14 @@ function modeIcon(m){
    リストのボタンを置く（33RPM v3.354）。リスト選択中はサイズ側の選択表示を消し、
    サイズを押すとその大きさのカード表示に戻る（33RPMの単一状態と同じ振る舞い）。
    リストの絵柄も33RPM ART_LIST_GLYPH そのまま（3行、点＋棒、同じ24の箱）。 */
+/* v3.9.195 本人「サイズボックス列の一番右端に、観たリストに入ってる
+   作品を非表示にするボタンをアイコンで。アイコンは目に斜線」 */
+const EYE_SLASH_GLYPH='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1.7 12C4.5 7.8 8 5 12 5s7.5 2.8 10.3 7C19.5 16.2 16 19 12 19S4.5 16.2 1.7 12Zm14.5 0a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 0 1 8.4 0Z"/><circle cx="12" cy="12" r="2"/><path d="M3.5 3.5 20.5 20.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+function hideWatchedOn(){ return typeof UI!=='undefined' && UI.hideWatched===true; }
+function toggleHideWatched(){
+  UI.hideWatched=!hideWatchedOn(); saveUI();
+  renderAll(); /* 検索・タグ・ジャンル・人物・記録・おすすめ全部に効く */
+}
 const REC_LIST_GLYPH='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
   +[5,11,17].map(y=>'<rect x="3" y="'+y+'" width="3.4" height="3.4" rx="1.7"/><rect x="8.6" y="'+(y+0.4)+'" width="12.4" height="2.6" rx="1"/>').join('')+'</svg>';
 function modeBarHTML(withList,withMedia,mediaCtx){
@@ -3781,6 +3794,8 @@ function modeBarHTML(withList,withMedia,mediaCtx){
       +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" data-recmedia="'+p[0]+'" class="'+(cur===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="'+fn+'(\''+p[0]+'\')">'+p[1]+'</button>').join('')
       +'</div>';
   }
+  h+='<div class="modebar hidewatchedbar" role="group" aria-label="観た作品の表示">'
+    +'<button type="button" data-hidewatched="1" class="'+(hideWatchedOn()?'on':'')+'" aria-label="観た作品を非表示" aria-pressed="'+hideWatchedOn()+'" title="観た作品を非表示" onclick="toggleHideWatched()">'+EYE_SLASH_GLYPH+'</button></div>';
   return h+'</div>';
 }
 function toggleRecMedia(k){ setRecMedia(UI.recMedia===k?'all':k); }
@@ -3839,7 +3854,10 @@ function setCardMode(m){
   document.querySelectorAll('[data-cmode]').forEach(b=>b.classList.toggle('on', b.getAttribute('data-cmode')===m));
   wireCardMarqueesIn(document, true);
 }
-function gridHTML(cardsHTML){ return '<div class="grid '+cardMode()+'">'+cardsHTML+'</div>'; }
+function gridHTML(cardsHTML){
+  if(!cardsHTML && hideWatchedOn()) return '<div class="empty">観た作品を非表示中</div>';
+  return '<div class="grid '+cardMode()+'">'+cardsHTML+'</div>';
+}
 function cardTitleHTML(title, extra){
   return '<div class="nm"><span class="nmwrap"><span class="nmtx">'+esc(title||'')+'</span></span>'+(extra||'')+'</div>';
 }
@@ -4139,6 +4157,10 @@ function openFan(i){
   else openDirector(f.name, false, returnTo);
 }
 function slimCardHTML(o){
+  /* v3.9.195 観た非表示トグル: 全カード一覧（検索・タグ・ジャンル・
+     人物・記録・おすすめ・似ている作品）の入口ここで落とす。
+     人物カード（o.movie無し）は対象外 */
+  if(hideWatchedOn() && o.movie && isWatched(bandLibOf(o.movie))) return '';
   const overlay=(o.tmdbId && ((o.movie&&o.movie.mediaType)||'movie')==='movie' ? flagHTML(o.tmdbId, o.releaseDate||(o.movie&&o.movie.releaseDate)) : '') /* v3.9.169 旗は全カード面で出す */
     +(o.match!=null?'<span class="matchchip">マッチ '+o.match+'</span>':'');
   const media=(o.movie&&o.movie.mediaType)||'movie';
@@ -6488,6 +6510,7 @@ function setRecSort(k){ if(REC_SORTS.indexOf(k)<0) return; UI.recSort=k; recPick
 function setRecMedia(k,keepOpen){ if(['all','movie','tv','anime'].indexOf(k)<0) return; UI.recMedia=k; if(!keepOpen) recPick=null; recListChanged(); }
 function setRecLayout(k){ if(k!=='grid'&&k!=='list') return; UI.recLayout=k; recListChanged(); }
 function recListRowHTML(f){
+  if(hideWatchedOn() && isWatched(f)) return ''; /* v3.9.195 */
   const poster=confirmedPosterUrl(tmdbIdForFilm(f), f.mediaType||'movie', posterFor(f), 'w185');
   const meta=[recYearOf(f)||'', f.director||'', f.watchedDate||''].filter(Boolean).join(' ／ ');
   return '<button type="button" class="rlrow" onclick="openLibDetail(\''+f.id+'\')" aria-label="'+escA(f.title||'')+'">'
@@ -9470,9 +9493,9 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', win95:true, wtheme:'1', mode:'' };
+const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', hideWatched:false, win95:true, wtheme:'1', mode:'' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; UI.hideWatched=UI.hideWatched===true; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -9633,6 +9656,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.195', d:'2026年12月28日', notes:['予告をスクロールするとスライドが重なって題名・キャストが二重に見え、中途半端な位置で止まって動画とずれていたのを直した。スライドへの吸着を緩めていたため止まる位置が定まらず、スライドの高さの小数誤差も吸着位置をずらしていた。吸着を戻してスライド高を実測で固定し、止まったら必ず1枚に綺麗に収まる形にした。スクロールで次の予告が音ありで始まる形はそのまま','サイズボックス列の一番右端に、目に斜線のアイコンで観た作品を非表示にするトグルを付けた。押すと観たリストに入っている作品がカード一覧から消え、もう一度押すと戻る。検索・タグ・ジャンル・人物・記録・おすすめの全部に効いて、選択は次回も残る','予告タブから別のタブへ移動しても予告が流れっぱなしだったのを直した。止めた通知を受けて再生し直す仕組みが、タブを離れた時の停止まで拾って即再開していた。タブを離れたら音も止まり、戻ったら再開する'] },
   { v:'3.9.194', d:'2026年12月28日', notes:['壁が真っ黒で固まったり何も表示されなかったのを根本から直した。開いた直後は中心ポスターが開いておらず点群だけだったこと、全756件のポスター読み込みとデコード済み画像の保持でメモリが圧迫されて描画が落ちていたこと、描画が落ちた時の受け皿が同じキャンバス前提で一度も描けなかったことが原因。開いたらすぐ中心ポスターがせり出し、読み込むのは中心付近だけにしてアトラスへ入れた画像は解放し、受け皿は別キャンバスで中心ポスターを必ず出す形にした。題名が消えたまま止まる形も見張りで描き直す','予告の詳細があらすじだけだったのを、いつもの詳細全部が出る形にした。ポスター・監督・脚本・原作・キャスト・評価・観た／観たい・観る（配信）・あらすじ・タグ・似ている作品まで、下シートの中でスクロールして見られる'] },
   { v:'3.9.193', d:'2026年12月28日', notes:['予告をスクロールしたら次の予告は再生されるのに音が出ず、押さないと音が出なかったのを直した。動画の差し替え中に出る一時停止の知らせを「音あり再生が止められた」と読み違えて無音に落としていた。差し替え直後は無音に落とさず、再生が始まった瞬間にも音を主張し直すので、スクロールで着いた次の予告がそのまま音ありで始まる'] },
   { v:'3.9.192', d:'2026年12月28日', notes:['予告でスクロールができなくなる・戻れなくなるのを直した。スライドへの吸着が強すぎたのと、今いる位置の判定が2か所にあって戻る時に行き来し、動画の差し替えとキャスト取得が連発して固まっていた。吸着を緩めて判定を1本にし、スクロール中の先読みも前後1本までにした','壁がフリーズする重さを根本から軽くした。761件分の配置計算・ジャンル件数の全走査・ポスター8並列読み込み・アトラス更新・母集団と分類の取得が重なっていた。配置は使い回し、件数は1回で数えて覚え、ポスターは3並列で壁を見ていない間は止め、描画の画素とアトラスも落とした。見た目と動きは変えていない','ドラマ・アニメの予告が流れなかったのを直した。日本語の動画が無い時の取り直しが映画専用の住所になっていて、ドラマ・アニメはほぼ全部予告なし判定になっていた。同じ媒体で取り直す形にした','予告の「表示」に観たいリストを追加した。選ぶと自分の観たい登録の予告だけが流れる（観た＋観たい同時の作品も含む）。「選抜」という名前は「表示」に変えた'] },
@@ -11415,7 +11439,7 @@ function openTvDetail(i){
    候補は今公開中・公開予定・人気・高評価（JP）を混ぜ、観た作品は
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
-  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false, playerKey:null, playerReady:false, loadAt:0, /* v3.9.193 loadAt: 動画差し替え開始時刻（遷移中の一時停止通知と音あり開始の遮断を見分ける） */
+  observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false, playerKey:null, playerReady:false, loadAt:0, stopped:false, touching:false, settleTimer:0, /* v3.9.193 loadAt: 動画差し替え開始時刻（遷移中の一時停止通知と音あり開始の遮断を見分ける） */
   filter:{ source:'all', genre:'all', year:'all', country:'all' }, filterOpen:null,
   kind:'movie', svcTab:'flatrate', providers:[] }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理。v3.9.125 filter: 予告の上の選抜・ジャンル・年・国 */
 /* v3.9.125 選抜: 今までの候補の源（公開中・公開予定・人気・高評価）を
@@ -11694,6 +11718,23 @@ async function trailerFetchKey(id, media){
   }
   return null;
 }
+function trailerSlideH(feed){
+  feed=feed||$('trailerfeed');
+  const sl=feed?feed.querySelector('.trailerslide'):null;
+  return (sl&&sl.offsetHeight)||(feed&&feed.clientHeight)||0;
+}
+function trailerSyncHeight(){
+  /* v3.9.195 スライド高をフィードの実測高（整数px）で固定する。
+     height:100% の小数誤差が積もると吸着位置と現在位置判定がずれ、
+     中途半端な位置で止まって2枚重なって見えた */
+  const feed=$('trailerfeed'); if(!feed||!feed.clientHeight) return 0;
+  const h=feed.clientHeight;
+  if(feed.style.getPropertyValue('--trh')!==h+'px'){
+    feed.style.setProperty('--trh',h+'px');
+    if(currentView==='trailer' && !TR.touching) feed.scrollTop=TR.idx*h;
+  }
+  return h;
+}
 function renderTrailer(){
   const wrap=$('trailerwrap'); if(!wrap) return;
   if(!getTmdbToken()){
@@ -11703,7 +11744,7 @@ function renderTrailer(){
     trailerFilterRefresh();
     return;
   }
-  if(TR.items.length && wrap.querySelector('.trailerfeed')){ trailerSyncCurrent(); return; }
+  if(TR.items.length && wrap.querySelector('.trailerfeed')){ trailerSyncHeight(); trailerSyncCurrent(); trailerPlayerFollow(); return; }
   if(!TR.items.length){
     wrap.innerHTML=trailerFilterBarHTML()
       +'<div class="trailerempty"><div class="note">'+esc(TR.msg||'予告編を読み込み中…')+'</div></div>';
@@ -11717,7 +11758,8 @@ function renderTrailer(){
   trailerFilterRefresh();
   trailerWireObserver();
   const feed=$('trailerfeed');
-  if(feed && TR.idx>0) feed.scrollTop=TR.idx*feed.clientHeight;
+  const _th=trailerSyncHeight();
+  if(feed && TR.idx>0) feed.scrollTop=TR.idx*(_th||feed.clientHeight);
   trailerSyncCurrent();
   trailerPlayerFollow();
   trailerEnsureCast(TR.idx-1); trailerEnsureCast(TR.idx); trailerEnsureCast(TR.idx+1);
@@ -11919,13 +11961,32 @@ function trailerWireObserver(){
   if(TR.observer){ TR.observer.disconnect(); TR.observer=null; }
 }
 let trScrollRaf=0;
+function trailerSettle(){
+  /* v3.9.195 止まったら必ず1枚に収める保険。mandatory吸着が効かない
+     状態（高さ変化直後等）でも中途半端な位置に残さない。
+     指が触れている間・詳細シート表示中は横取りしない */
+  if(currentView!=='trailer' || TR.touching) return;
+  const lb=$('lightbox'); if(lb && lb.classList.contains('open')) return;
+  const feed=$('trailerfeed'); if(!feed) return;
+  const h=trailerSlideH(feed); if(!h) return;
+  const i=Math.max(0,Math.min(TR.items.length-1,Math.round(feed.scrollTop/h)));
+  if(Math.abs(feed.scrollTop-i*h)>2){
+    try{ feed.scrollTo({top:i*h,behavior:'smooth'}); }catch(e){ feed.scrollTop=i*h; }
+  }
+  if(i!==TR.idx) setTrailerCurrent(i);
+  trailerPlayerFollow();
+}
 function onTrailerScroll(el){
-  if(!el || !el.clientHeight || trScrollRaf) return;
+  if(!el || !el.clientHeight) return;
+  if(TR.settleTimer) clearTimeout(TR.settleTimer);
+  TR.settleTimer=setTimeout(trailerSettle,160);
+  if(trScrollRaf) return;
   /* v3.9.192 スクロールイベントごとに重い処理をしない。1フレームに1回だけ判定する */
   trScrollRaf=requestAnimationFrame(()=>{
     trScrollRaf=0;
     const feed=$('trailerfeed'); if(!feed || !feed.clientHeight) return;
-    const i=Math.max(0,Math.min(TR.items.length-1,Math.round(feed.scrollTop/feed.clientHeight)));
+    const h=trailerSlideH(feed)||feed.clientHeight;
+    const i=Math.max(0,Math.min(TR.items.length-1,Math.round(feed.scrollTop/h)));
     if(i!==TR.idx) setTrailerCurrent(i);
     trailerPlayerFollow(); /* v3.9.191 スクロールのたび動画枠へ追従 */
   });
@@ -11954,13 +12015,15 @@ function trailerPlayerFollow(){
     trFollowRaf=0;
     const feed=$('trailerfeed'), host=$('trplayer');
     if(!feed || !host || !feed.clientHeight) return;
-    const off=TR.idx*feed.clientHeight - feed.scrollTop;
+    const sl=feed.querySelector('.trailerslide[data-tri="'+TR.idx+'"]');
+    const off=(sl?sl.offsetTop:TR.idx*feed.clientHeight) - feed.scrollTop;
     host.style.transform='translateY(calc(-50% + '+off+'px))';
   });
 }
 function trailerSyncCurrent(){
   const m=TR.items[TR.idx]; const host=$('trplayer');
   if(!m || !host || currentView!=='trailer') return;
+  TR.stopped=false; /* v3.9.195 予告タブに戻ったら再開できる */
   /* v3.9.132: 予告画面にいるだけでplaybackにしない。実際に
      音ありで始める／鳴っている時だけplayback、無音開始や
      音が止められた時はambientのまま（Apple Musicを止めない） */
@@ -12077,6 +12140,15 @@ window.addEventListener('message',function(e){
       return;
     }
     if(typeof st==='number') TR.state=st;
+    /* v3.9.195 本人「予告タブから別のタブに移動しても予告ながれっぱなし」:
+       trailerStop の pauseVideo 通知（st=2）を下の「止まったら再生し直す」
+       が拾って即再開していた。タブを離れた／止めた状態では理由を問わず
+       再生し直さず、鳴り出したら止め直す */
+    if(TR.stopped || (typeof currentView!=='undefined' && currentView!=='trailer')){
+      TR.playing=false; TR.soundOn=false;
+      if(st===1 || st===0){ trailerCmd('mute'); trailerCmd('pauseVideo'); }
+      return;
+    }
     if(st===1){
       TR.activated=true; TR.playing=true; TR.playedOnce=true;
       const _host=$('trplayer'); if(_host) _host.classList.remove('trloading'); /* v3.9.191 */
@@ -12136,6 +12208,7 @@ window.addEventListener('message',function(e){
    再生中ならその場で音出し、まだなら再生開始後に音出し。
    まだ再生が始まっていない時は無音のまま再生を促す。 */
 document.addEventListener('pointerdown',function(){
+  TR.touching=true; /* v3.9.195 指が触れている間は吸着保険で横取りしない */
   /* v3.9.116: アプリ内のどこを触っても音を許可する（予告タブを開く
      タップ自体が許可になるので、予告画面を触らなくても音が出る） */
   TR.appTouched=true; TR.wantSound=true; TR.soundBlocked=false;
@@ -12146,9 +12219,21 @@ document.addEventListener('pointerdown',function(){
 /* v3.9.193 スクロールで指を離した瞬間も本人の操作。次の予告へ
    着いた後なら、その場で音を出す（押さないと音が出ない対策） */
 document.addEventListener('pointerup',function(){
+  TR.touching=false;
+  if(typeof currentView!=='undefined' && currentView==='trailer'){
+    if(TR.settleTimer) clearTimeout(TR.settleTimer);
+    TR.settleTimer=setTimeout(trailerSettle,220); /* 指を離したら1枚に収める */
+  }
   TR.appTouched=true; TR.wantSound=true;
   if(typeof currentView==='undefined' || currentView!=='trailer') return;
   if(TR.playing) trailerUnmute();
+},{passive:true});
+document.addEventListener('pointercancel',function(){
+  TR.touching=false;
+  if(typeof currentView!=='undefined' && currentView==='trailer'){
+    if(TR.settleTimer) clearTimeout(TR.settleTimer);
+    TR.settleTimer=setTimeout(trailerSettle,220);
+  }
 },{passive:true});
 /* v3.9.116: 一時停止のまま取り残されない見張り。止まっている
    （playerState=2）間だけ再生し直す。バッファ中・広告判定中は触らない */
@@ -12172,11 +12257,14 @@ function trailerWatchdog(){
   },700);
 }
 function trailerStop(){
+  TR.stopped=true; /* v3.9.195 停止通知で再生し直さない印 */
   TR.playing=false; TR.soundOn=false; TR.state=-1;
   if(TR.watchdog){ clearInterval(TR.watchdog); TR.watchdog=null; }
+  if(TR.settleTimer){ clearTimeout(TR.settleTimer); TR.settleTimer=0; }
   /* v3.9.189 プレイヤーは壊さず一時停止だけ。戻ったら同じプレイヤーで
      再開できるので、音あり再生の許可も広告対策のセッションも保たれる */
-  trailerCmd('pauseVideo');
+  trailerCmd('mute'); trailerCmd('pauseVideo');
+  setTimeout(()=>{ if(TR.stopped) trailerCmd('pauseVideo'); },300);
   audioSessionSet('ambient');
 }
 document.addEventListener('visibilitychange',()=>{
@@ -12333,7 +12421,7 @@ function healNav(){
   requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ nav.style.opacity=''; }); });
 }
 let navHealTimer=null;
-window.addEventListener('resize', ()=>{ moveInd(); pinNav(); if(currentView==='rec' && recViewMode()==='sphere') sphereDrawSoon(); });
+window.addEventListener('resize', ()=>{ moveInd(); pinNav(); if(currentView==='rec' && recViewMode()==='sphere') sphereDrawSoon(); if(currentView==='trailer'){ trailerSyncHeight(); trailerPlayerFollow(); } });
 window.addEventListener('scroll', ()=>{ if(navHealTimer) clearTimeout(navHealTimer); navHealTimer=setTimeout(healNav, 160); }, { passive:true });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) sphereStop(); else setTimeout(healNav, 60); });
 /* ================= swipe back (Pointer Events + direction lock + capture; template v1.2 pattern) ================= */
@@ -12680,7 +12768,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.194';
+const APP_VERSION='3.9.195';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
