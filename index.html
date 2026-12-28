@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.184">
+<meta name="app-version" content="3.9.185">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -682,7 +682,8 @@ button.dprow{ cursor:pointer; }
    ぶつからない形に。星・入力・余白も全体に一回り詰める（入力文字16pxは
    iOS自動ズーム防止のため維持）。 */
 .dactions{ margin-top:8px; border-top:1px solid var(--line); padding-top:6px; }
-.dactgrid{ display:grid; grid-template-columns:auto 152px; justify-content:start; gap:14px; }
+.dactgrid{ display:grid; grid-template-columns:minmax(0,1fr) 138px; gap:10px; width:100%; } /* v3.9.185 本人「ここなんで星4こしかない」: 星5つ(46px×5=230)+鑑賞日152+gap14=396pxが詳細の内幅を超え5つ目が鑑賞日の下に隠れてた。星の列は残り幅に収め、鑑賞日は138pxに */
+.dactgrid.solo{ grid-template-columns:minmax(0,1fr); }
 .dactgrid label{ display:flex; flex-direction:column; gap:2px; font-size:10.5px; color:var(--sub); font-weight:700; letter-spacing:.05em; line-height:1.3; min-width:0; }
 .dactions select.selin, .dactions input[type="date"], .dactions input[type="text"].memo{
   width:100%; max-width:100%; min-width:0; height:34px; padding:3px 6px; border-radius:6px;
@@ -697,8 +698,8 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .ddelrow{ display:flex; justify-content:flex-end; margin-top:4px; }
 #lightbox .ddelbtn{ min-height:30px; padding:3px 10px; font-size:12px; border-radius:6px; }
 /* 自分の評価=星5つタップ（本人2026-12-23「自分の評価は星で付ける形に。星5つで」ドロップダウン廃止） */
-.dstars{ display:flex; gap:0; align-items:center; min-height:48px; touch-action:none; } /* v3.9.162 なぞって付けられる */
-.dstars button{ background:none; border:none; padding:2px; min-width:46px; min-height:48px; font-size:32px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.dstars{ display:flex; gap:0; align-items:center; min-height:48px; touch-action:none; width:100%; min-width:0; } /* v3.9.162 なぞって付けられる。v3.9.185 列幅いっぱいに5つを等分し5つ目まで必ず見える・なぞれる */
+.dstars button{ background:none; border:none; padding:2px 0; flex:1 1 0; min-width:0; min-height:48px; font-size:30px; line-height:1; cursor:pointer; color:rgba(128,128,128,.45); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 .dstars button.on{ color:#9A5B00; }
 .dstars button.half{ color:transparent; background:linear-gradient(90deg,#9A5B00 50%,rgba(128,128,128,.45) 50%); -webkit-background-clip:text; background-clip:text; }
 .dsect{ margin-top:12px; }
@@ -2425,7 +2426,7 @@ function detailActionsHTML(ctx){
       +'<div class="dmemorow"><input type="text" class="memo" placeholder="メモ" value="'+escA(lib.memo||'')+'" onchange="lbLibMemo(this.value)"></div>'
       +'<div class="ddelrow"><button class="btn small danger ddelbtn" onclick="lbLibDelete()">削除</button></div>';
   }
-  return '<div class="dactgrid"><label>自分の評価'+detailStarsHTML(ctx._rating)+'</label></div>';
+  return '<div class="dactgrid solo"><label>自分の評価'+detailStarsHTML(ctx._rating)+'</label></div>';
 }
 let _lbStarPtr=0;
 function lbStarDrag(ev){
@@ -9265,6 +9266,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.185', d:'2026年12月28日', notes:['詳細「自分の評価」の星が4つしか見えなかったのを直した。星5つと鑑賞日の幅の合計が画面を超えて、5つ目が鑑賞日の入力欄に隠れていた。星の列が残りの幅に収まる形にして、5つ全部見えて、なぞり評価も5つ目まで届く'] },
   { v:'3.9.184', d:'2026年12月28日', notes:['検索の題名一致を直した。「night house」で『The Night House』が先頭に来るように、the・a・anの有無は両方向で同じ題名として扱う。複数語の検索では全ての語が題名に揃う作品を、1語だけ当たる作品や人気度より上に置く'] },
   { v:'3.9.183', d:'2026年12月27日', notes:['検索欄に×（クリア）ボタンを付けた。入力がある時だけ検索欄の中に出て、押すと入力が消えて検索トップに戻る'] },
   { v:'3.9.182', d:'2026年12月27日', notes:['映画のカードで観たい・観たに入れた時に、勝手にトップへ戻るのを直した。帯のボタンはその場で塗り替えるだけで一覧を作り直さないので、見ていた場所のまま続けられる。検索・人物・記録・おすすめ・壁・タグ一覧・詳細、全部の入口で同じ'] },
@@ -12159,7 +12161,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.184';
+const APP_VERSION='3.9.185';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
