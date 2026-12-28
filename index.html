@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.190">
+<meta name="app-version" content="3.9.191">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -885,7 +885,13 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
   margin-bottom:calc(66px + env(safe-area-inset-bottom, 0px)); }
 .trailerfeedwrap .trailerfeed{ margin-bottom:0; }
 #trplayer{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
-  width:100%; aspect-ratio:16/9; background:#000; overflow:hidden; z-index:2; pointer-events:none; }
+  width:100%; aspect-ratio:16/9; background:#000; overflow:hidden; z-index:2; pointer-events:none;
+  transition:opacity .25s ease; will-change:transform,opacity; }
+/* v3.9.191 本人「動きおかしくない？」: 動画だけ中央固定で題名・キャストと
+   ずれて動いていた。プレイヤーは今のスライドの動画枠に追従させ
+   （trailerPlayerFollow）、切り替えは画面外で起きる。読み込み中は
+   透明にして下のポスターを見せ、再生開始でふわっと出す */
+#trplayer.trloading{ opacity:0; }
 #trplayer iframe{ position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; width:100%; height:220%; border:0; display:block; background:#000; pointer-events:none; }
 .trailerslide{ position:relative; height:100%; min-height:300px; scroll-snap-align:start; scroll-snap-stop:always;
   overflow:hidden; background:#000; color:#fff; } /* v3.9.60 本人「動画単体の中心が画面の真ん中に来るように」: 塊の中央ではなく動画そのものを中央に置く */
@@ -897,7 +903,8 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
    詳細ポップアップには残す）。 */
 .trailerslide .trvideo{ position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
   width:100%; aspect-ratio:16/9; background:#000; overflow:hidden; } /* v3.9.107 本人「なんじゃこりゃ」(v3.9.106のポスター表示映像): 枠は動画の16/9ぴったりで切り取る */
-.trailerslide .trbelow{ position:absolute; left:0; right:0; top:calc(50% + 28.125vw); } /* v3.9.63 本人「キャストの名前切れてるから映画タイトルごと動画に寄せて」「動画は真ん中固定ね」: 動画は中央固定のまま下の塊だけ動画へ寄せる */
+.trailerslide .trbelow{ position:absolute; left:0; right:0; top:calc(50% + 28.125vw); bottom:6px;
+  display:flex; flex-direction:column; } /* v3.9.63 動画は中央固定のまま下の塊だけ動画へ寄せる。v3.9.191 本人「俳優とかの名前出てない」: 下の塊を画面下端まで伸ばし、キャスト行を下端に寄せて名前が切れない形に */
 .trailerslide .trvideo iframe{ position:absolute; left:0; top:50%; transform:translateY(-50%); z-index:1; width:100%; height:220%; border:0; display:block; background:#000; pointer-events:none; } /* v3.9.107 本人「なんじゃこりゃ」: v3.9.106の「ポスターを3.2秒見せてから動画」は廃止し、動画をすぐ出す。YouTubeのタイトル・操作表示はプレイヤーの上下端に出るので、iframe自体を枠より縦長(220%)にして動画は中央の16/9に収め、上下の表示は枠の外(黒帯部分)に追い出して切り取る。タッチは画面側で受けて音出し・縦スクロールに使う */
 .trailerslide .trposter{ position:absolute; left:50%; top:0; transform:translateX(-50%);
   height:100%; aspect-ratio:2/3; object-fit:cover; }
@@ -905,15 +912,15 @@ body:has(#v-trailer.on) #trailerwrap{ flex:1 1 auto; min-height:0; display:flex;
 .trmeta .trttl{ font-size:1.25em; font-weight:800; line-height:1.3; }
 .trmeta .trsub{ font-size:12.5px; opacity:.85; margin-top:3px; }
 .trcastrow{ flex:none; display:flex; gap:10px; overflow-x:auto; overflow-y:hidden;
-  padding:6px 76px 4px 14px; min-height:134px; scrollbar-width:none; /* 顔80+名前2行+役名が切れない高さ（旧118pxで名前が下で切れた） */
+  padding:4px 76px 2px 14px; margin-top:auto; scrollbar-width:none; /* v3.9.191 顔64+名前2行+役名が下端に収まる高さ */
   -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; }
 .trcastrow::-webkit-scrollbar{ display:none; }
 .trcastrow.empty{ display:none; }
 .trcast{ flex:none; width:64px; padding:0; border:0; background:none; color:#fff;
   font:inherit; text-align:left; cursor:pointer;
   -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-.trcast img, .trcast .trcastno{ display:block; width:64px; height:80px; object-fit:cover;
-  background:#222; border-radius:4px; }
+.trcast img, .trcast .trcastno{ display:block; width:64px; height:64px; object-fit:cover;
+  background:#222; border-radius:4px; } /* v3.9.191 名前が切れないよう顔を80→64に詰めた */
 .trcast .trcastnm{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
   overflow:hidden; font-size:11px; font-weight:700; line-height:1.3; margin-top:4px; }
 .trcast .trcastch{ display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical;
@@ -9466,6 +9473,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.191', d:'2026年12月28日', notes:['予告の動きを滑らかにした。動画だけ画面中央に固定されていたため、スクロール中に題名・キャストとずれて動いて見えていた。動画を今のスライドに追従させ、切り替えは画面の外で起きる形にした。読み込み中はポスターが出て、再生が始まったら動画がふわっと出る','予告のキャストカードに俳優名が出ていなかったのを直した。カードの高さが画面の下で切れていたため、顔写真を少し詰めて名前・役名が下端に収まる形にした。キャストの先読みも広げた'] },
   { v:'3.9.190', d:'2026年12月28日', notes:['下シートは全部、引っ張って閉じられるようにした。つまみや見出しを下へ引っ張るか、背景をタップすれば閉じるので、閉じるボタンは消した（星評価・予告の詳細・予告の選抜）。ホイールの「完了」は選択の確定なので残す','ホイール式選択は規則性のあるものだけにした。年と並び替えはホイールのまま。ジャンル・国・都道府県みたいに名前で探すものは、一覧から押して選ぶ形に戻した（壁のジャンル、検索と予告のジャンル・国、映画館検索の都道府県、キャスト一覧の国）'] },
   { v:'3.9.189', d:'2026年12月28日', notes:['予告を縦スクロールしたら、次の予告がタップなしで自動で始まるようにした。スライドごとにプレイヤーを作り直していたため、音あり再生の許可が毎回切れて止まっていた。プレイヤーを1つに固定し、スクロールで動画だけを差し替える形にした'] },
   { v:'3.9.188', d:'2026年12月28日', notes:['壁が真っ黒で固まるのを直した。761件全部のポスター確定取得が一斉に走り、手持ちのポスターまで消して待っていたのが原因。手持ちの一般的なポスターをすぐ出し、確定の取り直しは中心付近だけにした。壁の母集団取得も一度に全部ではなく少しずつ取る形にして、通信が詰まっても固まらないようにした'] },
@@ -11544,6 +11552,7 @@ function renderTrailer(){
   const feed=$('trailerfeed');
   if(feed && TR.idx>0) feed.scrollTop=TR.idx*feed.clientHeight;
   trailerSyncCurrent();
+  trailerPlayerFollow();
   trailerEnsureCast(TR.idx-1); trailerEnsureCast(TR.idx); trailerEnsureCast(TR.idx+1);
 }
 function trailerSlideHTML(m,i){
@@ -11585,10 +11594,10 @@ async function trailerEnsureCast(i){
   try{
     const j=await tmdbFetch('/'+(m._media||'movie')+'/'+m.id+'/credits?language=ja-JP');
     m._cast=((j&&j.cast)||[]).slice().sort((a,b)=>((typeof a.order==='number'?a.order:99)-(typeof b.order==='number'?b.order:99))).slice(0,16);
-  }catch(e){ m._cast=[]; }
+  }catch(e){ /* v3.9.191 失敗を確定させない。次に来た時に取り直す */ }
   m._castLoading=false;
   const el=$('trcast-'+i);
-  if(el){ el.innerHTML=trailerCastHTML(m); el.classList.toggle('empty',!m._cast.length); }
+  if(el && m._cast){ el.innerHTML=trailerCastHTML(m); el.classList.toggle('empty',!m._cast.length); }
 }
 function trailerOpenCast(id,name,profile){
   trailerStop();
@@ -11669,18 +11678,36 @@ function onTrailerScroll(el){
   if(!el || !el.clientHeight) return;
   const i=Math.max(0,Math.min(TR.items.length-1,Math.round(el.scrollTop/el.clientHeight)));
   if(i!==TR.idx) setTrailerCurrent(i);
+  trailerPlayerFollow(); /* v3.9.191 スクロールのたび動画枠へ追従 */
 }
 function setTrailerCurrent(i){
   if(i<0 || i>=TR.items.length) return;
   TR.idx=i;
   trailerSyncCurrent();
+  trailerPlayerFollow();
+  /* v3.9.191 名前が遅れて出ないよう先読みを広げる */
   trailerEnsureCast(i-1); trailerEnsureCast(i); trailerEnsureCast(i+1);
+  trailerEnsureCast(i+2); trailerEnsureCast(i+3);
   if(i>=TR.items.length-3 && TR.queue.length && !TR.loading){
     TR.loading=true;
     loadTrailerBatch(10).then(()=>{ TR.loading=false; });
   }
 }
 function trailerPlayerFrame(){ const host=$('trplayer'); return host?host.querySelector('iframe'):null; }
+/* v3.9.191 プレイヤーを今のスライドの動画枠に追従させる。
+   スクロール中は題名・キャストと一緒に動き、次への切り替え
+   （idx変更＝画面半分を過ぎた時）は動画枠が画面外にある間に起きる */
+let trFollowRaf=0;
+function trailerPlayerFollow(){
+  if(trFollowRaf) return;
+  trFollowRaf=requestAnimationFrame(()=>{
+    trFollowRaf=0;
+    const feed=$('trailerfeed'), host=$('trplayer');
+    if(!feed || !host || !feed.clientHeight) return;
+    const off=TR.idx*feed.clientHeight - feed.scrollTop;
+    host.style.transform='translateY(calc(-50% + '+off+'px))';
+  });
+}
 function trailerSyncCurrent(){
   const m=TR.items[TR.idx]; const host=$('trplayer');
   if(!m || !host || currentView!=='trailer') return;
@@ -11690,9 +11717,11 @@ function trailerSyncCurrent(){
   audioSessionSet((TR.soundOn || TR.startedUnmuted) ? 'playback' : 'ambient');
   const fr=host.querySelector('iframe');
   if(fr && TR.playerKey===m._trailerKey){
+    if(TR.playing) host.classList.remove('trloading');
     if(!TR.playing){ if(fr._trKick) fr._trKick(); else trailerCmd('playVideo'); }
     trailerWatchdog(); return;
   }
+  host.classList.add('trloading'); /* v3.9.191 読み込み中はポスター、再生開始で出す */
   const unmuted=TR.everSound || TR.appTouched
     || (navigator.userActivation && navigator.userActivation.hasBeenActive);
   TR.startedUnmuted=!!unmuted; TR.playedOnce=false;
@@ -11787,6 +11816,7 @@ window.addEventListener('message',function(e){
     if(typeof st==='number') TR.state=st;
     if(st===1){
       TR.activated=true; TR.playing=true; TR.playedOnce=true;
+      const _host=$('trplayer'); if(_host) _host.classList.remove('trloading'); /* v3.9.191 */
       if(TR.startedUnmuted){ TR.soundOn=true; TR.everSound=true; audioSessionSet('playback'); }
       /* v3.9.124: 再生開始後に遅れて unMute しない（iOSが止めて
          一時停止アイコンが出る根本原因）。無音開始の1本は、
@@ -12353,7 +12383,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.190';
+const APP_VERSION='3.9.191';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
