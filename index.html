@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.185">
+<meta name="app-version" content="3.9.186">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2735,6 +2735,54 @@ function isExtraWork(m, baseTitles){
     return true;
   return false;
 }
+/* v3.9.186 本人スクショ付き「マトリックスの関連に意味わからんの
+   並んでる」: 詳細「関連（特典・メイキング）」に BUDDHA Wild／
+   DEAD WEEKEND／MONSTERS OF MAN 等の無関係作品が並んでいた。
+   原因は、似ている作品・おすすめの中から isExtraWork（＝一覧に
+   出さない判定。票の少ないドキュメンタリーやイベント形も含む）に
+   当たるものを、その映画の特典とみなして拾っていたこと。
+   「一覧に出さない」と「この映画の特典」は別物。関連に入るのは
+   (1) 元の映画名（原題・邦題、冠詞の有無は問わない）を題名に含み
+   (2) ドキュメンタリー／メイキング・特典の形が明確なものだけ。
+   題名に元の映画名が無い特典（Dreams: Cinema of the
+   Subconscious 型）は一覧からは外れたまま、関連にも出さない。 */
+function isDetailExtraWork(m, baseTitles){
+  if(!m || !baseTitles || !baseTitles.length) return false;
+  if(isHiddenEventWork(m) || isEventWork(m)) return false;
+  const gids=m.genre_ids||((m.genres||[]).map(g=>typeof g==='object'?g.id:g));
+  if(gids.some(g=>[10763,10764,10767,10770].indexOf(g)>=0)) return false;
+  const norm=x=>String(x||'').toLowerCase().normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff]+/g,' ').trim();
+  const titles=[m.title||m.name||'', m.original_title||m.original_name||'']
+    .map(norm).filter(Boolean);
+  if(!titles.length) return false;
+  let containsBase=false;
+  for(const b of baseTitles){
+    const bn=norm(b);
+    if(!bn) continue;
+    const forms=[bn, bn.replace(/^(the|a|an) /,'')];
+    for(const f of forms){
+      if(f.length<3) continue;
+      for(const t of titles){
+        if(t===f) continue; /* 本編そのもの・同名作品は含む扱いにしない */
+        if((' '+t+' ').indexOf(' '+f+' ')>=0) containsBase=true;
+        /* 日本語題は空白なしで続くことがある。長い題名だけ空白なしでも見る */
+        else if((/[^\x00-\x7f]/.test(f) || f.replace(/ /g,'').length>=12)
+          && t.replace(/ /g,'').indexOf(f.replace(/ /g,''))>=0) containsBase=true;
+      }
+    }
+  }
+  if(!containsBase) return false;
+  const raw=String(m.title||m.name||'')+' '+String(m.original_title||m.original_name||'');
+  if(/making[ -]of|behind[ -]the[ -]scenes|featurettes?|メイキング|特典映像|特典|ビハインド|撮影の裏側|舞台裏/i.test(raw)) return true;
+  if(gids.indexOf(99)>=0) return true; /* 元の映画名を含むドキュメンタリー */
+  if(Array.isArray(m.keywords)
+     && m.keywords.some(k=>/behind the scenes|making of|featurette|dvd extras|bonus feature/i.test(String((k&&k.name)||k||''))))
+    return true;
+  if(!gids.length && (m.vote_count||0)<=2) return true; /* ジャンル無し・票ほぼ無しの断片 */
+  return false;
+}
 /* v3.9.156 本人スクショ付き「この辺って映画なん？」:
    ドウェイン・ジョンソンの人物ページ映画欄に WWE の興行
    （WrestleMania XL Sunday／Bad Blood 2024／Best of Raw 2024
@@ -2871,35 +2919,31 @@ function openExtraDetail(i){
     overview:m.overview||'', vote:m.vote_average, originLang:m.original_language||null });
 }
 async function fillDetailExtras(ctx,d){
-  /* 元の映画の特典・メイキング: 原題で検索し「原題: ○○」形と
-     特典判定に当たるものを集める（実データのみ） */
+  /* 元の映画の特典・メイキングだけを集める（v3.9.186）。
+     検索・似ている作品・おすすめのどの経路から来ても、元の映画名を
+     題名に含み特典の形が明確なもの（isDetailExtraWork）だけ通す。
+     isExtraWork（票の少ないドキュメンタリー等を一覧から外す判定）で
+     拾うと無関係作品が関連に並ぶため、ここでは使わない。 */
   if(!ctx.tmdbId || (ctx.mediaType && ctx.mediaType!=='movie')) return;
-  const orig=String((d&&d.original_title)||ctx.titleOrig||'').trim();
+  const orig=String((d&&d.original_title)||ctx.titleOrig||ctx.title||'').trim();
   if(!orig) return;
+  const baseTitles=[orig, (d&&d.title)||'', ctx.title||'', ctx.titleOrig||'']
+    .map(x=>String(x||'').trim()).filter((x,i,a)=>x && a.indexOf(x)===i);
   let results=[];
   try{
     const j=await tmdbFetch('/search/movie?language=ja-JP&query='+encodeURIComponent(orig));
     results=(j&&j.results)||[];
   }catch(e){ return; }
   if(LB!==ctx) return;
-  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  const base=norm(orig);
   const seen={}, extras=[];
-  const consider=(m,requirePrefix)=>{
+  const consider=m=>{
     if(!m || !m.id || m.id===ctx.tmdbId || seen[m.id]) return;
-    const ot=norm(m.original_title||m.title);
-    /* v3.9.105 Reflections on Titanic 型（元の作品名が途中）も関連へ */
-    const prefixed=base && (ot.indexOf(base+' ')===0
-      || ((m.genre_ids||[]).indexOf(99)>=0 && (' '+ot+' ').indexOf(' '+base+' ')>=0));
-    if(requirePrefix && !prefixed) return;
-    if(!prefixed && !isExtraWork(m)) return;
-    if(prefixed && !isExtraWork(m) && (m.genre_ids||[]).indexOf(99)<0
-       && !/making|behind|メイキング|特典/i.test(String(m.title||'')+' '+String(m.original_title||''))) return;
+    if(!isDetailExtraWork(m, baseTitles)) return;
     seen[m.id]=1; extras.push(m);
   };
-  results.forEach(m=>consider(m,true));
-  ((d&&d.similar&&d.similar.results)||[]).forEach(m=>{ if(isExtraWork(m)) consider(m); });
-  ((d&&d.recommendations&&d.recommendations.results)||[]).forEach(m=>{ if(isExtraWork(m)) consider(m); });
+  results.forEach(consider);
+  ((d&&d.similar&&d.similar.results)||[]).forEach(consider);
+  ((d&&d.recommendations&&d.recommendations.results)||[]).forEach(consider);
   if(!extras.length) return;
   EXTRAITEMS=extras.slice(0,14);
   const wrap=$('dextras'), row=$('dextrarow');
@@ -9266,6 +9310,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.186', d:'2026年12月28日', notes:['詳細「関連（特典・メイキング）」に無関係な作品が並んでいたのを直した。今までは似ている作品の中の票の少ないドキュメンタリー等を、その映画の特典とみなして拾っていた。関連に入るのは、元の映画名を題名に含み、ドキュメンタリー／メイキング／特典の形が明確なものだけにした'] },
   { v:'3.9.185', d:'2026年12月28日', notes:['詳細「自分の評価」の星が4つしか見えなかったのを直した。星5つと鑑賞日の幅の合計が画面を超えて、5つ目が鑑賞日の入力欄に隠れていた。星の列が残りの幅に収まる形にして、5つ全部見えて、なぞり評価も5つ目まで届く'] },
   { v:'3.9.184', d:'2026年12月28日', notes:['検索の題名一致を直した。「night house」で『The Night House』が先頭に来るように、the・a・anの有無は両方向で同じ題名として扱う。複数語の検索では全ての語が題名に揃う作品を、1語だけ当たる作品や人気度より上に置く'] },
   { v:'3.9.183', d:'2026年12月27日', notes:['検索欄に×（クリア）ボタンを付けた。入力がある時だけ検索欄の中に出て、押すと入力が消えて検索トップに戻る'] },
@@ -12161,7 +12206,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.185';
+const APP_VERSION='3.9.186';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
