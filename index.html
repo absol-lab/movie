@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.199">
+<meta name="app-version" content="3.9.200">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3655,6 +3655,33 @@ function ytSignIn(){
     ytSignInNote('サインインを開けませんでした');
   }
 }
+/* v3.9.200 本人「予告に字幕出るの嫌だな。オフにしたいけど
+   オフにする場所がない」: cc_load_policy=0 は本人のYouTube側の
+   字幕設定に負ける（自動字幕が勝手に出る）。埋め込み指定に加え、
+   プレイヤーAPIで字幕モジュール自体を止める（unloadModule）。
+   字幕モジュールは動画差し替え・再生開始のたびに読み直されるので、
+   その都度止め直す。設定でオンにした時だけ読み込んで日本語を出す */
+function trailerCaptionsOn(){ return typeof UI!=='undefined' && UI.trailerCaptions===true; }
+function trailerCaptionParam(){ return trailerCaptionsOn() ? '&cc_load_policy=1&cc_lang_pref=ja' : '&cc_load_policy=0'; }
+function applyCaptionsToFrame(fr){
+  if(!fr || !fr.contentWindow) return;
+  const send=(func,args)=>{ try{ fr.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[]}),'*'); }catch(e){} };
+  if(trailerCaptionsOn()){
+    send('loadModule',['captions']); send('loadModule',['cc']);
+    send('setOption',['captions','track',{languageCode:'ja'}]);
+  } else {
+    send('unloadModule',['captions']); send('unloadModule',['cc']);
+    send('setOption',['captions','track',{}]);
+  }
+}
+function applyCaptionsSoon(fr){
+  applyCaptionsToFrame(fr);
+  [300,1000,2000].forEach(ms=>setTimeout(()=>applyCaptionsToFrame(fr),ms));
+}
+function applyTrailerCaptions(){
+  if(typeof trailerPlayerFrame==='function') applyCaptionsSoon(trailerPlayerFrame());
+  applyCaptionsSoon(document.getElementById('dtrailerframe'));
+}
 function detailPlayTrailer(key){
   const el=$('dtrailer'); if(!el) return;
   if(LB){ LB._trailerKey=key; LB._trailerPlaying=true; }
@@ -3669,7 +3696,7 @@ function detailPlayTrailer(key){
      制限し、ホーム画面アプリの保存領域もSafari/YouTubeアプリと別なので、
      アプリ内再生でPremiumが効く保証はできない。確実にPremiumで見る道として
      YouTubeアプリで開くリンク（watch URLはiOSでアプリが開く）を併置する。 */
-  el.innerHTML='<iframe id="dtrailerframe" src="https://www.youtube.com/embed/'+encodeURIComponent(key)+'?autoplay=1&enablejsapi=1&playsinline=1&rel=0" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'; /* v3.9.86 再生中のYouTubeアプリで開くボタンも削除 */
+  el.innerHTML='<iframe id="dtrailerframe" src="https://www.youtube.com/embed/'+encodeURIComponent(key)+'?autoplay=1&enablejsapi=1&playsinline=1&rel=0'+trailerCaptionParam()+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'; /* v3.9.86 再生中のYouTubeアプリで開くボタンも削除 */
   const fr=$('dtrailerframe');
   if(fr) fr.addEventListener('load',()=>{
     try{
@@ -3678,6 +3705,7 @@ function detailPlayTrailer(key){
       fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
       fr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
     }catch(e){}
+    applyCaptionsSoon(fr); /* v3.9.200 詳細の予告も字幕既定オフ */
   });
 }
 function openSimilarDetail(i){
@@ -9550,9 +9578,9 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', hideWatched:false, win95:true, wtheme:'1', mode:'' };
+const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', hideWatched:false, trailerCaptions:false, win95:true, wtheme:'1', mode:'' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; UI.hideWatched=UI.hideWatched===true; if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; UI.hideWatched=UI.hideWatched===true; UI.trailerCaptions=UI.trailerCaptions===true; /* v3.9.200 予告字幕は既定オフ */ if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -9713,6 +9741,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.200', d:'2026年12月29日', notes:['予告の字幕を既定でオフにした。YouTubeの自動字幕が勝手に出ていたのは、埋め込み側の指定だけではYouTube側の字幕設定に負けるためで、再生が始まるたび・次の予告へ移るたびに字幕自体を止める形にした。詳細の予告も同じ。字幕が欲しい時は設定のYouTubeの中の「予告の字幕」でオンにできる'] },
   { v:'3.9.199', d:'2026年12月29日', notes:['サブスクを選んでいる時は、観たいリストに入っている作品が一覧の上の方に来るようにした。タグ・ジャンル・ドラマ・アニメの全部の一覧で同じ。観たい同士の並びは今までの品質順のままで、サブスクを選んでいない時の並びは変えていない','詳細の「観る」をFilmarksと同じ見放題／レンタル／購入の3タブ1段にした。今まではチャンネルが4つ目のタブで2段に折れて、見放題の中に購入が入っているように見えていた。チャンネルはPrime Videoチャンネル等の別料金で、見放題の料金とは別に月額がかかるもの。見放題パネルの下に「別料金チャンネル」と区切って出す形にした','サブスクを選んで探す時は、そのサブスクの見放題に入っている作品だけ出すようにした。レンタル・購入・別料金チャンネルでしか観られない作品は、サブスク絞り込みでは出ない。検索・タグ・ジャンル・ドラマ・アニメ・予告・壁の全部で同じ'] },
   { v:'3.9.198', d:'2026年12月29日', notes:['タグ一覧（どんでん返し等）にも検索トップと同じジャンル・年・国とサブスクの絞り込みを付けた。今まではタグ画面だけ絞り込みの箱とサブスクのアイコン列を出さない作りになっていて、条件もタグの取得に効いていなかった。厳選の先頭分にも、無限スクロールで続く分にも同じ条件が効く。見放題／レンタル・購入の切り替えもタグ画面でそのまま使える'] },
   { v:'3.9.197', d:'2026年12月28日', notes:['ジャンル・タグ一覧の上位が本当にいい映画ばかりになるよう並びを変えた。人気順だと未公開の大作や新作ばかり上に出て名作が下に埋もれていたので、評価と票数から品質順に並べ替える形にした。どんでん返し・予測不能も上ほどやばい順に磨き直し、下の方に埋もれていた名作を上へ上げた'] },
@@ -10388,7 +10417,7 @@ function renderSettings(){
     + setRow(SR_ICONS.lh,'行間', LH_LABEL[UI.lh]||'標準', "openPanel('lh')")
     + setRow(SR_ICONS.font,'画面の質感', UI.win95!==false ? WTHEME_LABELS[/^[1-6]$/.test(UI.wtheme)?UI.wtheme:'1'] : 'オフ', "openPanel('display')")
     + setRow(SR_ICONS.tmdb,'映画データ連携', getTmdbToken() ? '設定済み' : '未設定', "openPanel('tmdb')")
-    + setRow(SR_ICONS.about,'YouTube', '', "openPanel('youtube')")
+    + setRow(SR_ICONS.about,'YouTube', trailerCaptionsOn()?'字幕オン':'字幕オフ', "openPanel('youtube')")
     + setRow(SR_ICONS.data,'データ', '', "openPanel('data')")
     + (mode==='dev' ? setRow(SR_ICONS.hist,'更新履歴', 'v'+APP_VERSION, 'openHist()') : '')
     + setRow(SR_ICONS.about,'このアプリについて', 'v'+APP_VERSION, "openPanel('about')")
@@ -10476,7 +10505,11 @@ function renderPanel(){
          残すが、表示は「Googleサインイン」と正直に分ける。 */
       +'<div class="btnrow" style="margin-top:8px"><a class="btn primary" href="https://www.youtube.com/?noapp=1">YouTube本体にログイン</a></div>'
       +'<div class="btnrow" style="margin-top:8px"><button class="btn" id="ytsigninbtn" onclick="ytSignIn()">'+(ytSignedInSession?'Googleサインイン済み（もう一度）':'Googleサインイン')+'</button></div>'
-      +'<div class="note" id="ytsigninnote" style="margin-top:6px"></div></div>';
+      +'<div class="note" id="ytsigninnote" style="margin-top:6px"></div></div>'
+      +'<div class="groupcard"><div style="font-weight:700;padding:10px 12px 2px">予告の字幕</div>'
+      +optRow('オフ', !trailerCaptionsOn(), 'setTrailerCaptions(false)')
+      +optRow('オン', trailerCaptionsOn(), 'setTrailerCaptions(true)')
+      +'</div>'; /* v3.9.200 本人「オフにする場所がない」 */
   }
   else if(key==='font'){
     h='<div class="groupcard">'
@@ -10523,6 +10556,7 @@ function saveProfileName(){
   const v=($('profile-name-in').value||'').trim();
   DB.profileName=v; touch(); renderAll(); refreshSettings();
 }
+function setTrailerCaptions(on){ UI.trailerCaptions=!!on; saveUI(); renderPanel(); renderSettings(); applyTrailerCaptions(); }
 function setFs(v){ UI.fs=v; saveUI(); applyUI(); renderPanel(); }
 function setLh(v){ UI.lh=v; saveUI(); applyUI(); renderPanel(); }
 function setWTheme(k){ UI.wtheme=/^[1-6]$/.test(k)?k:'1'; UI.win95=true; saveUI(); applyUI(); renderPanel(); pinNav(); }
@@ -12175,6 +12209,7 @@ function trailerSyncCurrent(){
        音あり自動再生が始まる（広告対策の本体セッションもそのまま） */
     trailerCmd('loadVideoById',[m._trailerKey]);
     trailerCmd('playVideo');
+    applyCaptionsSoon(fr); /* v3.9.200 差し替えで字幕が読み直されるので止め直す */
     const key=m._trailerKey;
     if(unmuted){
       /* v3.9.193 本人「次は予告再生されるけど押さないと音が出ない」:
@@ -12205,7 +12240,8 @@ function trailerSyncCurrent(){
         nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');
       } else if(!TR.soundOn) nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'mute',args:[]}),'*');
       nfr.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');
-    }catch(e){} };
+    }catch(e){}
+    applyCaptionsToFrame(nfr); /* v3.9.200 */ };
     nfr._trKick=kick;
     nfr.addEventListener('load',()=>{ TR.playerReady=true; kick(); setTimeout(kick,600); setTimeout(kick,1500); setTimeout(kick,3000); });
   }
@@ -12235,7 +12271,7 @@ function trailerIframeHTML(m, unmuted){
      YouTubeの操作表示（タイトル・一時停止・シークバー・共有等）を
      出さない。注釈も消す（iv_load_policy=3）。広告対策の本体
      セッションと storage-access はそのままなので広告は戻らない想定 */
-  const start='?autoplay=1&'+(unmuted?'':'mute=1&')+'enablejsapi=1&playsinline=1&rel=0&controls=0&disablekb=1&iv_load_policy=3&fs=0&modestbranding=1';
+  const start='?autoplay=1&'+(unmuted?'':'mute=1&')+'enablejsapi=1&playsinline=1&rel=0&controls=0&disablekb=1&iv_load_policy=3&fs=0&modestbranding=1'+trailerCaptionParam(); /* v3.9.200 字幕既定オフ */
   /* v3.9.107: ポスター下敷きは置かない。動画がすぐ出る */
   return '<iframe src="https://www.youtube.com/embed/'+encodeURIComponent(m._trailerKey)
     +start+origin+'" title="予告編" allow="autoplay; encrypted-media; picture-in-picture; storage-access" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
@@ -12263,11 +12299,13 @@ window.addEventListener('message',function(e){
     const dfr=$('dtrailerframe');
     if(dfr && e.source===dfr.contentWindow){
       /* 詳細の予告: 鳴っている間だけplayback、止まったらambientへ */
+      applyCaptionsToFrame(dfr); /* v3.9.200 状態が変わるたび字幕を止め直す */
       if(st===1) audioSessionSet('playback');
       else if(st===2 || st===0) audioSessionSet('ambient');
       return;
     }
     if(typeof st==='number') TR.state=st;
+    if(d.event==='onApiChange' || typeof st==='number') applyCaptionsToFrame(trailerPlayerFrame()); /* v3.9.200 字幕モジュールが読み直されるたび止める */
     /* v3.9.195 本人「予告タブから別のタブに移動しても予告ながれっぱなし」:
        trailerStop の pauseVideo 通知（st=2）を下の「止まったら再生し直す」
        が拾って即再開していた。タブを離れた／止めた状態では理由を問わず
@@ -12370,6 +12408,7 @@ function trailerWatchdog(){
   TR.watchdog=setInterval(()=>{
     if(typeof currentView==='undefined' || currentView!=='trailer' || document.hidden) return;
     if(!trailerPlayerFrame()) return;
+    if(TR.playing && !trailerCaptionsOn()) applyCaptionsToFrame(trailerPlayerFrame()); /* v3.9.200 遅れて出る自動字幕も止める */
     if(!TR.playing && TR.state===2){
       if(TR.startedUnmuted && !TR.playedOnce && TR.everSound && Date.now()-TR.loadAt>=3500){
         /* v3.9.193 差し替えの猶予を過ぎても音ありで始まらない時だけ
@@ -12927,7 +12966,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.199';
+const APP_VERSION='3.9.200';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
