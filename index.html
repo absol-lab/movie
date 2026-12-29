@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.201">
+<meta name="app-version" content="3.9.202">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3797,11 +3797,11 @@ const EYE_SLASH_GLYPH='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden=
 function hideWatchedOn(){ return typeof UI!=='undefined' && UI.hideWatched===true; }
 function toggleHideWatched(){
   UI.hideWatched=!hideWatchedOn(); saveUI();
-  renderAll(); /* 検索・タグ・ジャンル・人物・記録・おすすめ全部に効く */
+  renderAll(); /* 検索・タグ・ジャンル・人物・おすすめ等に効く。記録の観た一覧には効かせない v3.9.202 */
 }
 const REC_LIST_GLYPH='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
   +[5,11,17].map(y=>'<rect x="3" y="'+y+'" width="3.4" height="3.4" rx="1.7"/><rect x="8.6" y="'+(y+0.4)+'" width="12.4" height="2.6" rx="1"/>').join('')+'</svg>';
-function modeBarHTML(withList,withMedia,mediaCtx){
+function modeBarHTML(withList,withMedia,mediaCtx,noHideWatched){
   const listOn = !!withList && typeof UI!=='undefined' && UI.recLayout==='list';
   let h='<div class="moderow"><div class="modebar" role="group" aria-label="表示の大きさ">'
     + MODES.map(m=>'<button type="button" data-cmode="'+m+'" class="'+(!listOn&&cardMode()===m?'on':'')+'" aria-label="'+MODE_LABELS[m]+'" onclick="setCardMode(\''+m+'\')">'+modeIcon(m)+'</button>').join('');
@@ -3823,8 +3823,11 @@ function modeBarHTML(withList,withMedia,mediaCtx){
       +[['movie','映画'],['tv','ドラマ'],['anime','アニメ']].map(p=>'<button type="button" data-recmedia="'+p[0]+'" class="'+(cur===p[0]?'on':'')+'" aria-label="'+p[1]+'" onclick="'+fn+'(\''+p[0]+'\')">'+p[1]+'</button>').join('')
       +'</div>';
   }
-  h+='<div class="modebar hidewatchedbar" role="group" aria-label="観た作品の表示">'
-    +'<button type="button" data-hidewatched="1" class="'+(hideWatchedOn()?'on':'')+'" aria-label="観た作品を非表示" aria-pressed="'+hideWatchedOn()+'" title="観た作品を非表示" onclick="toggleHideWatched()">'+EYE_SLASH_GLYPH+'</button></div>';
+  /* v3.9.202 本人「この画面では非表示機能いらないでしょ。
+     みたやつしかないんだから」: 記録の観た一覧では目斜線を出さない */
+  if(!noHideWatched)
+    h+='<div class="modebar hidewatchedbar" role="group" aria-label="観た作品の表示">'
+      +'<button type="button" data-hidewatched="1" class="'+(hideWatchedOn()?'on':'')+'" aria-label="観た作品を非表示" aria-pressed="'+hideWatchedOn()+'" title="観た作品を非表示" onclick="toggleHideWatched()">'+EYE_SLASH_GLYPH+'</button></div>';
   return h+'</div>';
 }
 function toggleRecMedia(k){ setRecMedia(UI.recMedia===k?'all':k); }
@@ -4186,10 +4189,12 @@ function openFan(i){
   else openDirector(f.name, false, returnTo);
 }
 function slimCardHTML(o){
-  /* v3.9.195 観た非表示トグル: 全カード一覧（検索・タグ・ジャンル・
-     人物・記録・おすすめ・似ている作品）の入口ここで落とす。
-     人物カード（o.movie無し）は対象外 */
-  if(hideWatchedOn() && o.movie && isWatched(bandLibOf(o.movie))) return '';
+  /* v3.9.195 観た非表示トグル: カード一覧（検索・タグ・ジャンル・
+     人物・おすすめ・似ている作品）の入口ここで落とす。
+     人物カード（o.movie無し）は対象外。
+     v3.9.202 記録の観た一覧（keepWatched）には効かせない。
+     観た＋観たい同時の作品も消えない */
+  if(o.keepWatched!==true && hideWatchedOn() && o.movie && isWatched(bandLibOf(o.movie))) return '';
   const overlay=(o.tmdbId && ((o.movie&&o.movie.mediaType)||'movie')==='movie' ? flagHTML(o.tmdbId, o.releaseDate||(o.movie&&o.movie.releaseDate)) : '') /* v3.9.169 旗は全カード面で出す */
     +(o.match!=null?'<span class="matchchip">マッチ '+o.match+'</span>':'');
   const media=(o.movie&&o.movie.mediaType)||'movie';
@@ -6538,8 +6543,8 @@ function recListChanged(){ saveUI(); delete renderedRev.recordsHead; renderRecor
 function setRecSort(k){ if(REC_SORTS.indexOf(k)<0) return; UI.recSort=k; recPick=null; recListChanged(); }
 function setRecMedia(k,keepOpen){ if(['all','movie','tv','anime'].indexOf(k)<0) return; UI.recMedia=k; if(!keepOpen) recPick=null; recListChanged(); }
 function setRecLayout(k){ if(k!=='grid'&&k!=='list') return; UI.recLayout=k; recListChanged(); }
-function recListRowHTML(f){
-  if(hideWatchedOn() && isWatched(f)) return ''; /* v3.9.195 */
+function recListRowHTML(f,keepWatched){
+  if(keepWatched!==true && hideWatchedOn() && isWatched(f)) return ''; /* v3.9.195／記録の観た一覧は除外 v3.9.202 */
   const poster=confirmedPosterUrl(tmdbIdForFilm(f), f.mediaType||'movie', posterFor(f), 'w185');
   const meta=[recYearOf(f)||'', f.director||'', f.watchedDate||''].filter(Boolean).join(' ／ ');
   return '<button type="button" class="rlrow" onclick="openLibDetail(\''+f.id+'\')" aria-label="'+escA(f.title||'')+'">'
@@ -6563,7 +6568,7 @@ function renderRecordsHead(){
     +'<button type="button" class="mytab'+(myTab==='want'?' on':'')+'" onclick="setMyTab(\'want\')">'+FM_CLIP+'<span class="myn">'+want.length+'</span></button>'
     +'<button type="button" class="mytab fan'+(myTab==='fan'?' on':'')+'" onclick="setMyTab(\'fan\')">'+FM_FAN+'<span class="myn">'+fans.length+'</span></button>'
     +'</div>';
-  h+=modeBarHTML(myTab!=='fan',myTab!=='fan');
+  h+=modeBarHTML(myTab!=='fan',myTab!=='fan',null,myTab==='watched'); /* v3.9.202 観た一覧では目斜線を出さない */
   if(myTab==='fan'){
     FANLIST=fans;
     h+= fans.length ? gridHTML(fans.map((f,i)=>slimCardHTML({ poster:f.profile, title:f.name, showTitle:true,
@@ -6572,7 +6577,7 @@ function renderRecordsHead(){
   } else {
     const base = myTab==='watched' ? watched : want;
     const list = applyRecordsList(base);
-    h+= list.length ? (UI.recLayout==='list' ? '<div class="reclist">'+list.map(recListRowHTML).join('')+'</div>' : gridHTML(list.map(libCardHTML).join('')))
+    h+= list.length ? (UI.recLayout==='list' ? '<div class="reclist">'+list.map(f=>recListRowHTML(f,myTab==='watched')).join('')+'</div>' : gridHTML(list.map(f=>libCardHTML(f,myTab==='watched')).join('')))
       : '<div class="empty">'+(base.length?'条件に合う作品がありません':(myTab==='watched'?'まだ観た映画がありません':'観たい映画がまだありません'))+'</div>';
   }
   setHTMLKeepImgs(wrap,h);
@@ -8571,8 +8576,8 @@ function provLineHTML(tmdbId, film){
 /* ================= view: 作品（ライブラリ） ================= */
 let worksFilter='all';
 function setWorksFilter(f){ worksFilter=f; delete renderedRev.library; renderLibrary(); }
-function libCardHTML(f){
-  return slimCardHTML({ poster:posterFor(f), title:f.title, tmdbId:tmdbIdForFilm(f),
+function libCardHTML(f,keepWatched){
+  return slimCardHTML({ keepWatched:keepWatched===true, poster:posterFor(f), title:f.title, tmdbId:tmdbIdForFilm(f),
     onclick:"openLibDetail('"+f.id+"')",
     movie:{ libId:f.id, catalogKey:f.catalogKey, tmdbId:tmdbIdForFilm(f), title:f.title, mediaType:f.mediaType||'movie' } });
 }
@@ -8591,7 +8596,7 @@ function renderLibrary(){
   /* サイズ切替は検索(映画)画面上部の1つだけ（v3.9.15、同じ画面に2つ置かない） */
   if(worksFilter!=='want'){
     h+='<div class="secttl">観た映画（'+watched.length+'）</div>';
-    h+= watched.length ? gridHTML(watched.map(libCardHTML).join('')) : '<div class="empty">まだありません</div>';
+    h+= watched.length ? gridHTML(watched.map(f=>libCardHTML(f,true)).join('')) : '<div class="empty">まだありません</div>'; /* v3.9.202 観ただけの節には非表示を効かせない */
   }
   if(worksFilter!=='watched'){
     h+='<div class="secttl">観たい映画（'+want.length+'）</div>';
@@ -9765,6 +9770,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.202', d:'2026年12月29日', notes:['記録の観た一覧では、目に斜線の観た非表示ボタンを出さないようにした。観た作品しかない画面で非表示にすると全部消えてしまうため。他の画面で非表示をオンにしていても、記録の観た一覧では観た作品も観た＋観たい同時の作品も消えない'] },
   { v:'3.9.201', d:'2026年12月29日', notes:['Prime Videoのチャンネル全部を、別料金の枠から見放題へ移した。アイコンはチャンネル自体のものにして、名前は「HBO MAX（Prime Video）」「My Theater Plus（Prime Video）」みたいに、どこで観られるか分かる形にした。別料金の枠は廃止した','HBO Max on U-NEXTの表示を消した。U-NEXTでのHBO Maxは2026年9月30日で終了していて、今はHuluとPrime Videoで観られる。配信データがまだ古くてU-NEXT側の名前が残っている作品は、HuluとHBO MAX（Prime Video）へ寄せて出す。U-NEXTでそのまま観られる作品はU-NEXTのまま残る'] },
   { v:'3.9.200', d:'2026年12月29日', notes:['予告の字幕を既定でオフにした。YouTubeの自動字幕が勝手に出ていたのは、埋め込み側の指定だけではYouTube側の字幕設定に負けるためで、再生が始まるたび・次の予告へ移るたびに字幕自体を止める形にした。詳細の予告も同じ。字幕が欲しい時は設定のYouTubeの中の「予告の字幕」でオンにできる'] },
   { v:'3.9.199', d:'2026年12月29日', notes:['サブスクを選んでいる時は、観たいリストに入っている作品が一覧の上の方に来るようにした。タグ・ジャンル・ドラマ・アニメの全部の一覧で同じ。観たい同士の並びは今までの品質順のままで、サブスクを選んでいない時の並びは変えていない','詳細の「観る」をFilmarksと同じ見放題／レンタル／購入の3タブ1段にした。今まではチャンネルが4つ目のタブで2段に折れて、見放題の中に購入が入っているように見えていた。チャンネルはPrime Videoチャンネル等の別料金で、見放題の料金とは別に月額がかかるもの。見放題パネルの下に「別料金チャンネル」と区切って出す形にした','サブスクを選んで探す時は、そのサブスクの見放題に入っている作品だけ出すようにした。レンタル・購入・別料金チャンネルでしか観られない作品は、サブスク絞り込みでは出ない。検索・タグ・ジャンル・ドラマ・アニメ・予告・壁の全部で同じ'] },
@@ -11604,7 +11610,7 @@ function renderTvBody(){
     h+='<div class="secttl">登録した'+(mt==='anime'?'アニメ':'ドラマ')+'</div>'
       +((tvMode==='initial' && tvInitialKind===searchKind && tvResults.length)?'':modeBarHTML());
     h+='<div class="secttl">観た（'+watched.length+'）</div>'
-      +(watched.length?gridHTML(watched.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
+      +(watched.length?gridHTML(watched.map(f=>libCardHTML(f,true)).join('')):'<div class="empty">まだありません</div>'); /* v3.9.202 */
     h+='<div class="secttl">観たい（'+want.length+'）</div>'
       +(want.length?gridHTML(want.map(libCardHTML).join('')):'<div class="empty">まだありません</div>');
   }
@@ -12991,7 +12997,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.201';
+const APP_VERSION='3.9.202';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
