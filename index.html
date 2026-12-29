@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.200">
+<meta name="app-version" content="3.9.201">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -727,9 +727,6 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 #lightbox .provlogo img{ width:44px; height:44px; max-width:none; max-height:none;
   border-radius:10px; object-fit:cover; display:block; margin:0 auto; border:1px solid var(--line); }
 .provnone{ color:var(--sub); font-size:13px; }
-.provchan{ margin-top:10px; padding:8px; border:1px dashed var(--line); border-radius:8px; } /* v3.9.199 別料金チャンネルは見放題と混ぜず区切る */
-.provchanttl{ font-size:12px; font-weight:800; line-height:1.35; }
-.provchannote{ font-size:11px; color:var(--wfacesub,#5A4A3A); line-height:1.45; margin:1px 0 6px; }
 .provsrc{ color:var(--sub); font-size:11px; margin-top:4px; line-height:1.45; }
 .doverview{ font-size:13.5px; line-height:1.75; overflow-wrap:anywhere; }
 /* サントラ（v3.9.27）: Apple Musicの実在アルバム行。押したらそのままApple Musicへ */
@@ -5376,8 +5373,8 @@ function sphereBuild(){
   SPH.year=(typeof UI!=='undefined' && SPH_YEAR_ALL.some(y=>y[0]===UI.wallYear)) ? UI.wallYear : 'all';
   /* v3.9.102 複数選択の保存。旧版の単一選択（wallProvider）も引き継ぐ */
   SPH.providers=(typeof UI!=='undefined' && Array.isArray(UI.wallProviders))
-    ? UI.wallProviders.filter(pr=>pr && pr.id>0)
-    : ((typeof UI!=='undefined' && UI.wallProvider && UI.wallProvider.id>0) ? [UI.wallProvider] : []);
+    ? UI.wallProviders.filter(pr=>pr && pr.id>0 && pr.id!==2284) /* v3.9.201 HBO Max on U-Next撤退: 保存済み選択も外す */
+    : ((typeof UI!=='undefined' && UI.wallProvider && UI.wallProvider.id>0 && UI.wallProvider.id!==2284) ? [UI.wallProvider] : []);
   SPH.providers.forEach(pr=>{ if(!SPH.providerItems[pr.id]) sphereFetchProvider(pr); });
   SPH.builtRev=dataRev;
   SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false; SPH.yearOpen=null;
@@ -6804,13 +6801,13 @@ let searchProvider=null; /* v3.9.102 複数選択: [{id,name,logo,mon}]（空な
 function searchProviderNames(){ return (searchProvider||[]).map(pr=>pr.name).join('・'); }
 let searchSvcTab='flatrate';
 let searchProviders=[], searchProvidersLoading=false;
-const LS_SEARCH_PROVIDERS='movie.searchproviders.v5'; /* v5: HBO Max追加（旧キャッシュ破棄） v3.9.141 */
+const LS_SEARCH_PROVIDERS='movie.searchproviders.v6'; /* v6: HBO Max on U-Next撤退で2284を外す（旧キャッシュ破棄） v3.9.201 */
 /* v3.9.69 本人「この辺のサブスク見たことないんだけどなんなの」:
    JP表示優先度の上位に Filmzie・Dekkoo 等の無名サービスが混ざる
    （実API確認）。日本で普通に使える有名なものだけ許可リストで絞る。
    Netflix/Prime Video/Apple TV/Disney+/Hulu/U-NEXT/Amazon Video/
    Apple TV Store/ABEMA/FOD/MUBI（実APIの provider_id で確認済み） */
-const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,2284,10,2,1884,2683,11]; /* 2284=HBO Max on U-Next v3.9.141 */
+const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,10,2,1884,2683,11]; /* 2284=HBO Max on U-Nextは2026-09-30終了で外した v3.9.201 */
 /* v3.9.80 本人「サブスクのアイコンの並び順を変えてほしい。アマプラ、
    unext、netflix、disney plus、apple tv hulu、残り適当に」「tverとかもないね」:
    並びはこの順（9アマプラ/84U-NEXT/8Netflix/337Disney+/350Apple TV/15Hulu、
@@ -6818,7 +6815,7 @@ const SEARCH_PROVIDER_ALLOW=[8,9,350,337,15,84,2284,10,2,1884,2683,11]; /* 2284=
    TVerはTMDbの配信データに無い（実APIでJP・全体とも不在を確認）ので
    一覧検索はできない。v3.9.93 本人「tverだけアプリに飛ばされる」で、
    アイコンを押しても外部へ飛ばさず理由をトーストで出すだけにした。 */
-const SEARCH_PROVIDER_ORDER=[9,84,8,337,350,15,2284,10,2,1884,2683,11,-1];
+const SEARCH_PROVIDER_ORDER=[9,84,8,337,350,15,10,2,1884,2683,11,-1];
 const TVER_PROVIDER={ id:-1, name:'TVer', logo:'https://www.google.com/s2/favicons?domain=tver.jp&sz=128', pri:999 };
 function sortSearchProviders(list){
   const rank=id=>{ const i=SEARCH_PROVIDER_ORDER.indexOf(id); return i<0?999:i; };
@@ -7969,7 +7966,7 @@ async function registerTmdb(i, status, ratingArg, quiet){
    Availability data comes only from TMDb's /watch/providers response
    (JustWatch-sourced). Nothing is hand-written per film. Results are
    cached per film in localStorage and stay fresh for 12 hours. */
-const LS_PROVIDERS='movie.providers.v4'; /* v4: 日本で使える有名サービスだけに絞る（旧キャッシュ破棄） v3.9.173 */
+const LS_PROVIDERS='movie.providers.v5'; /* v5: HBO MAX（Prime Video）を見放題へ・HBOアイコン（旧キャッシュ破棄） v3.9.201 */
 const PROVIDER_TTL=12*60*60*1000;
 let provCache=null;
 const provInflight={};
@@ -8001,7 +7998,28 @@ function provBaseNames(list){
   order.sort((a,b)=>provNameRank(a)-provNameRank(b));
   return order.map(n=>({ name: ads[n] ? n+'（広告付き）' : n, logo: logos[n]||null, id: ids[n]||null }));
 }
-const PROV_NAME_ORDER=['Amazon Prime Video','HBO Max（Prime Video）','U-NEXT','Netflix','Disney Plus','Apple TV','Hulu','HBO Max on U-Next'];
+const PROV_NAME_ORDER=['Amazon Prime Video','HBO MAX（Prime Video）','U-NEXT','Netflix','Disney Plus','Apple TV','Hulu'];
+/* v3.9.201 本人「アマプラのhboのチャンネルはHBOのアイコンで
+   見放題のところに移動していいよ。名前がHBO MAX（prime video）だと
+   普通にわかるし」「他のやつもそういうふうにして」「もうunextから
+   hboは徹底してるはず」「ちゃんと調べてそういうところが大事」:
+   Prime Videoチャンネル全部を、チャンネル自体のアイコン＋
+   「チャンネル名（Prime Video）」で見放題へ移し、別料金枠は廃止。
+   HBOアイコンはPrime VideoではなくHBO Max（TMDb provider 1899）。
+   調査（2026-12-29）: U-NEXTのHBO Maxブランドは2026-09-30終了
+   （U-NEXT公式発表2026-09-02、映画ナタリー／ORICON等）、
+   2026-10-01からHulu（月額会員は追加料金なし）とPrime Video
+   （追加契約）で提供。ただし作品ごとにU-NEXT配信終了日が異なり、
+   ワーナー映画等はU-NEXTに残る場合がある。
+   実API実測（2026-12-29）: TMDb/JustWatch JPはまだ古く、
+   JPプロバイダ一覧にHBO Max on U-Next(2284)が残りPrime側HBOは無い。
+   『ランタンズ』(tv/95350)と『THE LAST OF US』(tv/100088)は
+   Hulu＋2284、『ゲーム・オブ・スローンズ』(tv/1399)は2284のみ。
+   なので2284は表示せず、HBOカタログの合図としてだけ使い、
+   Hulu＋HBO MAX（Prime Video）へ寄せる。U-NEXT単体（84）が
+   データにある作品はそのままU-NEXTとして残す。 */
+const HBO_PRIME_NAME='HBO MAX（Prime Video）';
+const HBO_MAX_LOGO='/jbe4gVSfRlbPTdESXhEKpornsfu.jpg';
 function provNameRank(n){
   const i=PROV_NAME_ORDER.indexOf(String(n||'').replace(/（広告付き）$/,''));
   return i<0?99:i;
@@ -8009,12 +8027,13 @@ function provNameRank(n){
 /* v3.9.173 本人「このサブスクはなに」: 詳細「観る」にArtify（アラビア語圏の
    配信、JustWatch由来）のオレンジAアイコンが出ていた。検索のサブスクと
    同じ線引きで、日本で普通に使える有名サービスだけ出す。Prime Video
-   チャンネル（〜Amazon Channel）は日本で契約できる別料金チャンネル
-   なので「チャンネル」区分に残す。見放題・チャンネル・レンタル・購入
-   全部に適用する。 */
+   チャンネル（〜Amazon Channel）は日本で契約できるものとして、
+   チャンネル自体のアイコン＋「名前（Prime Video）」で見放題に出す
+   （v3.9.201）。HBO Max on U-Nextは撤退済みなので許可リストに無い
+   （合図としてだけ読む）。見放題・レンタル・購入全部に適用する。 */
 const PROV_JP_ALLOW=['Amazon Prime Video','Amazon Video','U-NEXT','Netflix',
-  'Disney Plus','Apple TV','Apple TV Store','Hulu','HBO Max on U-Next',
-  'HBO Max（Prime Video）','ABEMA','FOD','MUBI','Google Play Movies',
+  'Disney Plus','Apple TV','Apple TV Store','Hulu',
+  'HBO MAX（Prime Video）','ABEMA','FOD','MUBI','Google Play Movies',
   'YouTube','Rakuten TV','Lemino','dTV','WOWOW','WOWOW On Demand',
   'TELASA','Crunchyroll','Paravi','TVer'];
 function provAllowedName(name){
@@ -8056,15 +8075,21 @@ function provDisplayName(name){
    (2)実機で確認できた誤りは作品単位で補正し、アマプラ絞り込み
    （検索・壁・予告）からも外す。 */
 function provIsChannelName(name){
+  /* 生データの〜Amazon Channel判定。表示は見放題へ移す（v3.9.201）が、
+     サブスク絞り込みではプライム特典と混ぜないため判定は残す
+     （Prime Video選択でチャンネルだけの作品を出さない） */
   const n=String(name||'').replace(/（広告付き）$/,'').trim();
-  return /Amazon Channel$/.test(n) || n==='HBO Max（Prime Video）';
+  return /Amazon Channel$/.test(n);
 }
-function provChannelDisplayName(name){
-  const n=String(name||'').replace(/（広告付き）$/,'').trim();
-  if(n==='Cinefil Wow Plus Amazon Channel') return 'シネフィルWOWOWプラス（チャンネル）';
-  if(n==='dAnime Amazon Channel') return 'dアニメストア（チャンネル）';
-  if(/Amazon Channel$/.test(n)) return n.replace(/\s*Amazon Channel$/,'')+'（チャンネル）';
-  return n;
+function provChannelPrimeName(name){
+  const raw=String(name||'').trim();
+  const ads=/（広告付き）$/.test(raw) ? '（広告付き）' : '';
+  const n=raw.replace(/（広告付き）$/,'').trim();
+  if(/^(HBO Max|Max) Amazon Channel$/.test(n)) return HBO_PRIME_NAME+ads;
+  if(n==='Cinefil Wow Plus Amazon Channel') return 'シネフィルWOWOWプラス（Prime Video）'+ads;
+  if(n==='dAnime Amazon Channel') return 'dアニメストア（Prime Video）'+ads;
+  if(/Amazon Channel$/.test(n)) return n.replace(/\s*Amazon Channel$/,'')+'（Prime Video）'+ads;
+  return raw;
 }
 /* 実機確認済みの配信誤り。キーは media:tmdbId、値は見放題から
    外すprovider_id。確認できていない作品は入れない。 */
@@ -8082,28 +8107,36 @@ function provFilterExcludes(media, tmdbId, selectedIds, svcTab){
 }
 function provNormalizeEntry(e, networks, media, tmdbId){
   if(!e) return e;
-  let flat=provItems(e.flatrate).filter(x=>provAllowedName(x.name));
+  const rawFlat=provItems(e.flatrate);
+  /* v3.9.201 HBO Max on U-Next(2284)は2026-09-30終了。古い表示は
+     消し、HBOカタログの合図としてだけ使う */
+  const hboOnUNext=rawFlat.some(x=>x.id===2284
+    || String(x.name).replace(/（広告付き）$/,'').trim()==='HBO Max on U-Next');
+  let flat=rawFlat.filter(x=>provAllowedName(x.name))
+    .map(x=>provIsChannelName(x.name)
+      ? { name:provChannelPrimeName(x.name),
+          logo:/^(HBO Max|Max) Amazon Channel$/.test(String(x.name).replace(/（広告付き）$/,'').trim())
+            ? HBO_MAX_LOGO : (x.logo||null),
+          id:x.id||null }
+      : x) /* v3.9.201 チャンネル全部、自分のアイコン＋名前（Prime Video）で見放題へ */
+    .filter((x,i,a)=>a.findIndex(y=>y.name===x.name)===i);
   e.rent=provItems(e.rent).filter(x=>provAllowedName(x.name));
   e.buy=provItems(e.buy).filter(x=>provAllowedName(x.name));
   const bad=provCorrection(media, tmdbId);
   if(bad) flat=flat.filter(x=>bad.indexOf(x.id)<0);
   const baseNames=flat.map(x=>String(x.name).replace(/（広告付き）$/,''));
   const isHboTv=(networks||[]).some(n=>/^(HBO|Max|HBO Max)$/.test(String(n||'').trim()));
-  const hboJp=baseNames.indexOf('HBO Max on U-Next')>=0
+  const hboJp=hboOnUNext
     || (isHboTv && (baseNames.indexOf('Hulu')>=0 || baseNames.indexOf('U-NEXT')>=0));
   if(hboJp){
     if(baseNames.indexOf('Hulu')<0)
       flat.push({ name:'Hulu', logo:'/44uAnmSqvA4yBOdbPWN8YgQHjWm.png', id:15 });
-    if(baseNames.indexOf('Amazon Prime Video')<0 && baseNames.indexOf('HBO Max（Prime Video）')<0)
-      flat.push({ name:'HBO Max（Prime Video）', logo:'/gMZdpavHmxFNnLpMHwVxfqeux2g.png', id:9 });
+    if(baseNames.indexOf('Amazon Prime Video')<0 && baseNames.indexOf(HBO_PRIME_NAME)<0)
+      flat.push({ name:HBO_PRIME_NAME, logo:HBO_MAX_LOGO, id:1899 });
   }
-  /* 別料金チャンネルは見放題と分ける */
-  const channel=flat.filter(x=>provIsChannelName(x.name))
-    .map(x=>({ name:provChannelDisplayName(x.name), logo:x.logo||null, id:x.id||null }));
-  flat=flat.filter(x=>!provIsChannelName(x.name));
   flat.sort((a,b)=>provNameRank(a.name)-provNameRank(b.name));
   e.flatrate=flat;
-  e.channel=channel;
+  e.channel=[]; /* v3.9.201 別料金枠は廃止。チャンネルも見放題に入る */
   return e;
 }
 function provNames(list){
@@ -8150,7 +8183,7 @@ async function fetchProviders(tmdbId){
   return pr;
 }
 function provLineText(e){
-  const parts=provNames(e.flatrate).concat(provNames(e.channel));
+  const parts=provNames(e.flatrate);
   if(parts.length) return '配信：'+parts.join('／');
   if((e.rent && e.rent.length) || (e.buy && e.buy.length)) return 'サブスクなし（レンタルあり）';
   return '配信なし（日本）';
@@ -8158,7 +8191,6 @@ function provLineText(e){
 function provDetailText(e){
   const lines=[];
   if(e.flatrate && e.flatrate.length) lines.push('サブスク：'+provNames(e.flatrate).join('／'));
-  if(e.channel && e.channel.length) lines.push('別料金チャンネル：'+provNames(e.channel).join('／'));
   if(e.rent && e.rent.length) lines.push('レンタル：'+provNames(e.rent).join('／'));
   if(e.buy && e.buy.length) lines.push('購入：'+provNames(e.buy).join('／'));
   if(!lines.length) lines.push('日本での配信・レンタル・購入情報なし');
@@ -8175,8 +8207,7 @@ function provDeepLink(name, title){
   const isIOS=/iPhone|iPad|iPod/.test((typeof navigator!=='undefined' && navigator.userAgent)||'');
   const prime=isIOS ? 'aiv://aiv/search/?query='+q
                     : 'https://www.primevideo.com/search?phrase='+q;
-  if(base==='HBO Max（Prime Video）' || /Amazon Channel$/.test(base) || /（チャンネル）$/.test(base)) return prime;
-  if(base==='HBO Max on U-Next') return 'https://video.unext.jp/freeword?query='+q;
+  if(/（Prime Video）$/.test(base) || /Amazon Channel$/.test(base) || /（チャンネル）$/.test(base)) return prime;
   const map={
     'Amazon Prime Video':prime,
     'Amazon Video':prime,
@@ -8200,16 +8231,13 @@ async function fillLbProv(tmdbId){
   const lb=$('lightbox');
   if(!lb || !lb.classList.contains('open') || !$('lbprov')) return;
   if(!e){ if(wrap) wrap.style.display='none'; return; }
-  /* v3.9.199 本人（Filmarksスクショ）「こういうふうがいい」
-     「なんで見放題のなかに購入が入ってるの。あとチャンネルって何」:
-     観るは見放題／レンタル／購入の3タブ1段。別料金チャンネル
-     （Prime Videoチャンネル等、見放題の料金とは別に月額がかかる）は
-     別タブにせず、見放題パネルの下に区切って「別料金チャンネル」と
-     明示する。件数は見放題分だけ（別料金を数に入れない）。
-     無い区分も0表示でタブを出す（Filmarks準拠）。 */
-  const cats=[['見放題',provItems(e.flatrate),provItems(e.channel)],
+  /* v3.9.199 本人（Filmarksスクショ）「こういうふうがいい」:
+     観るは見放題／レンタル／購入の3タブ1段。無い区分も0表示。
+     v3.9.201 チャンネルも「名前（Prime Video）」で見放題に入り、
+     別料金枠は廃止した。 */
+  const cats=[['見放題',provItems(e.flatrate)],
     ['レンタル',provItems(e.rent)],['購入',provItems(e.buy)]];
-  const first=cats.findIndex(c=>c[1].length>0 || (c[2]&&c[2].length>0));
+  const first=cats.findIndex(c=>c[1].length>0);
   const logoHTML=pv=>{
     const inner=(pv.logo?'<img src="https://image.tmdb.org/t/p/w92'+escA(pv.logo)+'" alt="" loading="lazy" onerror="this.remove()">':'')
       +'<span class="provname">'+esc(provDisplayName(pv.name))+'</span>';
@@ -8224,10 +8252,6 @@ async function fillLbProv(tmdbId){
   h+=cats.map((c,i)=>{
     let body='';
     if(c[1].length) body+='<div class="provlogos">'+c[1].map(logoHTML).join('')+'</div>';
-    if(c[2] && c[2].length)
-      body+='<div class="provchan"><div class="provchanttl">別料金チャンネル</div>'
-        +'<div class="provchannote">見放題の料金とは別に、チャンネルの月額がかかります</div>'
-        +'<div class="provlogos">'+c[2].map(logoHTML).join('')+'</div></div>';
     if(!body) body='<div class="provnone">なし</div>';
     return '<div class="provpanel'+(i===(first<0?0:first)?' on':'')+'">'+body+'</div>';
   }).join('');
@@ -9741,6 +9765,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.201', d:'2026年12月29日', notes:['Prime Videoのチャンネル全部を、別料金の枠から見放題へ移した。アイコンはチャンネル自体のものにして、名前は「HBO MAX（Prime Video）」「My Theater Plus（Prime Video）」みたいに、どこで観られるか分かる形にした。別料金の枠は廃止した','HBO Max on U-NEXTの表示を消した。U-NEXTでのHBO Maxは2026年9月30日で終了していて、今はHuluとPrime Videoで観られる。配信データがまだ古くてU-NEXT側の名前が残っている作品は、HuluとHBO MAX（Prime Video）へ寄せて出す。U-NEXTでそのまま観られる作品はU-NEXTのまま残る'] },
   { v:'3.9.200', d:'2026年12月29日', notes:['予告の字幕を既定でオフにした。YouTubeの自動字幕が勝手に出ていたのは、埋め込み側の指定だけではYouTube側の字幕設定に負けるためで、再生が始まるたび・次の予告へ移るたびに字幕自体を止める形にした。詳細の予告も同じ。字幕が欲しい時は設定のYouTubeの中の「予告の字幕」でオンにできる'] },
   { v:'3.9.199', d:'2026年12月29日', notes:['サブスクを選んでいる時は、観たいリストに入っている作品が一覧の上の方に来るようにした。タグ・ジャンル・ドラマ・アニメの全部の一覧で同じ。観たい同士の並びは今までの品質順のままで、サブスクを選んでいない時の並びは変えていない','詳細の「観る」をFilmarksと同じ見放題／レンタル／購入の3タブ1段にした。今まではチャンネルが4つ目のタブで2段に折れて、見放題の中に購入が入っているように見えていた。チャンネルはPrime Videoチャンネル等の別料金で、見放題の料金とは別に月額がかかるもの。見放題パネルの下に「別料金チャンネル」と区切って出す形にした','サブスクを選んで探す時は、そのサブスクの見放題に入っている作品だけ出すようにした。レンタル・購入・別料金チャンネルでしか観られない作品は、サブスク絞り込みでは出ない。検索・タグ・ジャンル・ドラマ・アニメ・予告・壁の全部で同じ'] },
   { v:'3.9.198', d:'2026年12月29日', notes:['タグ一覧（どんでん返し等）にも検索トップと同じジャンル・年・国とサブスクの絞り込みを付けた。今まではタグ画面だけ絞り込みの箱とサブスクのアイコン列を出さない作りになっていて、条件もタグの取得に効いていなかった。厳選の先頭分にも、無限スクロールで続く分にも同じ条件が効く。見放題／レンタル・購入の切り替えもタグ画面でそのまま使える'] },
@@ -12966,7 +12991,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.200';
+const APP_VERSION='3.9.201';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
