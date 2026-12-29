@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.202">
+<meta name="app-version" content="3.9.203">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -729,6 +729,8 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 .provnone{ color:var(--sub); font-size:13px; }
 .provsrc{ color:var(--sub); font-size:11px; margin-top:4px; line-height:1.45; }
 .doverview{ font-size:13.5px; line-height:1.75; overflow-wrap:anywhere; }
+.dtrivia{ margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); } /* v3.9.203 裏話は観た作品だけ、あらすじの下に普通に出す（タブ・ボタンなし） */
+.dtriviatl{ font-weight:800; font-size:13px; margin-bottom:3px; }
 /* サントラ（v3.9.27）: Apple Musicの実在アルバム行。押したらそのままApple Musicへ */
 .ostrow{ display:flex; align-items:center; gap:10px; padding:6px 2px; text-decoration:none; color:inherit; border-bottom:1px solid var(--line); -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
 #lightbox .ostrow img{ width:48px; height:48px; max-width:none; max-height:none; border-radius:6px; object-fit:cover; flex:none; display:block; }
@@ -829,6 +831,8 @@ body.win95 #lightbox .dactions input[type="text"].memo{
 #searchhist.histinline .histrow{ padding:12px 6px; font-size:14.5px; }
 #searchhist.histinline .histrow .hgo{ color:var(--sub); font-size:17px; flex:none; }
 .provchiprow{ display:flex; align-items:center; gap:8px; margin:8px 0 2px; }
+.tagselbar{ display:flex; align-items:center; gap:8px; margin:10px 2px 6px; } /* v3.9.203 選んだタグを変える・外す導線 */
+.tagselbar .tsl{ font-size:15px; font-weight:800; letter-spacing:.06em; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .provchiprow img{ width:30px; height:30px; border-radius:8px; object-fit:cover; border:1px solid var(--line); }
 .provchiprow .pcn{ font-size:14px; font-weight:800; }
 .provchiprow .pcm{ font-size:12px; color:var(--sub); }
@@ -2399,6 +2403,7 @@ function lbToggleStatus(status){
     (typeof refreshFilmPosters==='function'&&refreshFilmPosters(lib)); /* v3.9.165 観た状態でポスター自動切替 */
     if(status==='watched' && isWatched(lib)) openRateSheet(lib); /* v3.9.71 観たで星ポップアップ */
     paintBandsAfterToggle(); /* v3.9.182 一覧を作り直さずトップへ飛ばさない */
+    refreshDetailSynopsis(); /* v3.9.203 観たに入ったら裏話が出る／外したら消える */
     return;
   }
   lbAdd(status);
@@ -2554,6 +2559,45 @@ function synopsisSentences(ov){
   const parts=text.match(/[^。！？.!?]+[。！？.!?]?/g)||[text];
   return parts.map(x=>x.trim()).filter(Boolean);
 }
+function isTriviaSentence(sen){
+  /* v3.9.203 本人「あらすじを書いてくれよ。こういう雑学的な裏話は
+     あらすじの下に書いといて」「裏話は見たリストに入ったら表示。
+     タブにしなくていい。普通に見たリストに入ったら表示される感じで」:
+     制作経緯・出演者の実生活・受賞等の文は物語のあらすじではない。
+     『バニラ・スカイ』のTMDb日本語overviewは「クルーズが原作に
+     惚れ込みリメイク」「ペネロペ・クルスと本作で出会い恋愛関係」と
+     裏話から始まっていた。そういう文を裏話へ分ける。 */
+  const t=String(sen||'');
+  return /惚れ込|リメイク|映画化|本作で出会|恋愛関係とな|結婚し|離婚し|同役で出演|再演し|オリジナル作にも出演|監督の[「『]|監督が|監督は|監督・脚本|脚本は|脚本を|製作は|制作は|製作費|制作費|撮影は|撮影され|撮影地|ロケ地|興行収入|受賞|映画祭|公開され|公開された|封切|キャッチコピー|主題歌|サウンドトラックは|原作は|原作小説|同名小説|シリーズ第|前作の続編|続編として|出演している|出演し[た、]|主演は|主演を務め|キャストは|年の(アメリカ|日本|イギリス|フランス|韓国|スペイン|ドイツ|イタリア)?映画[。]?$|は、?\d{4}年の/.test(t);
+}
+function splitSynopsisTrivia(text){
+  const story=[], trivia=[];
+  for(const sen of synopsisSentences(text)){
+    (isTriviaSentence(sen)?trivia:story).push(sen);
+  }
+  return { story:story, trivia:trivia };
+}
+function detailIsWatched(ctx){
+  if(ctx && ctx.watched===true) return true;
+  try{
+    const lib=(ctx&&ctx.libId&&typeof filmById==='function') ? filmById(ctx.libId)
+      : ((ctx&&ctx.key&&typeof filmByCatalogKey==='function') ? filmByCatalogKey(ctx.key)
+      : ((ctx&&ctx.tmdbId&&typeof filmByTmdbId==='function') ? filmByTmdbId(ctx.tmdbId) : null));
+    return !!(lib && lib.status==='watched'); /* 観た＋観たい同時も status='watched' */
+  }catch(e){ return false; }
+}
+function synopsisBodyText(sentences){
+  const spoiler=/(真犯人|犯人は|正体は|正体が|結末|最後に|ついに明か|殺したのは|死んでしまう|死ぬことになる|killer is|turns out|in the end|dies at)/i;
+  const kept=[];
+  for(const sen of sentences||[]){
+    if(kept.length && spoiler.test(sen)) break;
+    kept.push(sen);
+    if(kept.length>=3 || kept.join('').length>=220) break;
+  }
+  let body=kept.join('');
+  if(body && !/[。！？…]$/.test(body)) body+='。';
+  return body;
+}
 function detailSynopsisHTML(ctx,d){
   /* 本人2026-12-23「あらすじはめちゃくちゃ興味をそそる感じで。
      ネタバレせず魅力を伝える。捏造はしない、実データの範囲で」
@@ -2561,39 +2605,71 @@ function detailSynopsisHTML(ctx,d){
      その先は見て確かめてほしいみたいな定型文いらない」
      「それぞれの作品に愛を込めてあらすじ作ってね」:
      日本語あらすじが無い作品を空欄にしない。手書きフック
-     （カタログ73作）→日本語版→日本語Wikipedia冒頭の順に
-     その作品自身の日本語の文章を使い、どれも無ければ監督・出演・
-     ジャンル・成分ワードという実データから日本語の紹介を組む。
+     （カタログ78作）→日本語版→日本語Wikipediaの順に
+     その作品自身の日本語の文章を使う。
      v3.9.139 本人「なんで英語」: 英語のあらすじは出さない。
-     TMDbはlanguage=ja-JPでも日本語が無いと英語overviewを返すことが
-     あるため、overviewも日本語文字がある時だけ採用する。
-     定型の締めは付けない。 */
+     v3.9.163 自動生成文は出さない。実内容が無ければ未登録。
+     v3.9.203 あらすじ欄に裏話・制作経緯が入っていた（バニラ・スカイ）。
+     物語の文だけをあらすじにし、雑学・裏話の文は分けて、
+     観たリストに入った作品だけあらすじの下に普通に出す。
+     観る前は裏話を出さない（ネタバレ防止）。タブ・ボタンは付けない。
+     カタログ78本のhookは点検済みで物語・魅力の文（制作裏話ではない）
+     なので、そのままあらすじに使う。 */
   const jaTr=synopsisTranslation(d,'ja');
   const jaOv=[d&&d.overview, jaTr&&jaTr.overview].map(x=>String(x||'').trim()).find(x=>hasJaScript(x))||'';
-  const ctxOv=String(ctx.overview||'').trim();
-  const hook=String(ctx.hook||'').trim();
+  const ctxOv=String((ctx&&ctx.overview)||'').trim();
+  const hook=String((ctx&&ctx.hook)||'').trim();
   const wiki=String((d&&d._wikiOverview)||'').trim();
-  const ov = (hasJaScript(hook)?hook:'') || jaOv || (hasJaScript(ctxOv)?ctxOv:'') || (hasJaScript(wiki)?wiki:''); /* 手書きフックが一番その作品への愛がある。英語は出さない */
-  /* v3.9.138 本人「キャッチコピーいらないかも」: taglineは出さない */
-  let h='';
-  if(ov){
-    const sentences=synopsisSentences(ov);
-    const spoiler=/(真犯人|犯人は|正体は|正体が|結末|最後に|ついに明か|殺したのは|死んでしまう|死ぬことになる|killer is|turns out|in the end|dies at)/i;
-    const kept=[];
-    for(const sen of sentences){
-      if(kept.length && spoiler.test(sen)) break;
-      kept.push(sen);
-      if(kept.length>=3 || kept.join('').length>=220) break;
-    }
-    let body=kept.join(hasJaScript(ov)?'':' ');
-    if(body && !/[。！？….!?]$/.test(body)) body+=hasJaScript(ov)?'。':'.';
-    h+='<div>'+esc(body)+'</div>';
-    return h;
+  const wikiPlot=String((d&&d._wikiPlot)||'').trim();
+  const ovText=(hasJaScript(jaOv)?jaOv:'') || (hasJaScript(ctxOv)?ctxOv:'');
+  const ovSplit=splitSynopsisTrivia(ovText);
+  const wikiSplit=splitSynopsisTrivia(wiki);
+  const plotSplit=splitSynopsisTrivia(wikiPlot);
+  /* あらすじ: 手書きフック → Wikipedia「ストーリー」節 →
+     overviewの物語文（裏話混じりで物語が断片だけなら使わない）→
+     Wikipedia冒頭の物語文 */
+  let story='';
+  if(hasJaScript(hook)) story=synopsisBodyText(synopsisSentences(hook));
+  else if(plotSplit.story.length) story=synopsisBodyText(plotSplit.story);
+  else if(ovSplit.story.length && !(ovSplit.trivia.length && ovSplit.story.join('').length<60))
+    story=synopsisBodyText(ovSplit.story);
+  else if(wikiSplit.story.length) story=synopsisBodyText(wikiSplit.story);
+  else if(ovSplit.story.length) story=synopsisBodyText(ovSplit.story);
+  /* 裏話: overviewとWikipedia冒頭から分けた制作経緯等の文（重複除去） */
+  const trivia=[];
+  for(const sen of ovSplit.trivia.concat(wikiSplit.trivia)){
+    if(sen && trivia.indexOf(sen)<0) trivia.push(sen);
   }
-  /* v3.9.163 本人「あらすじ適当すぎるやつ結構ある」: 監督・出演・
-     ジャンルを並べただけの自動生成文は出さない。実内容のある
-     あらすじが無い時は空を返し、取得を試みた上で未登録と正直に出す */
+  let h='';
+  if(story) h+='<div>'+esc(story)+'</div>';
+  if(trivia.length && detailIsWatched(ctx)){
+    let tb=trivia.slice(0,4).join('');
+    if(tb && !/[。！？…]$/.test(tb)) tb+='。';
+    h+='<div class="dtrivia"><div class="dtriviatl">裏話</div><div>'+esc(tb)+'</div></div>';
+  }
   return h;
+}
+function refreshDetailSynopsis(){
+  /* v3.9.203 詳細で観たに入れた／外した直後に裏話の表示を合わせる */
+  if(typeof LB==='undefined' || !LB) return;
+  const ov=document.getElementById('doverview');
+  if(!ov) return;
+  const html=detailSynopsisHTML(LB, LB._d||null);
+  if(html){ ov.style.display=''; const b=ov.querySelector('.doverview'); if(b) b.innerHTML=html; }
+}
+function wikiPlotOf(extract){
+  /* v3.9.203 日本語Wikipedia全文から「ストーリー／あらすじ／プロット」
+     節だけを抜く。冒頭は制作経緯（裏話）中心の記事が多いので、
+     あらすじはこの節から取る。見出しは extract の「== 見出し ==」形。 */
+  const text=String(extract||'');
+  const m=text.match(/==+\s*(ストーリー|あらすじ|プロット|物語|筋書き)\s*==+\s*\n([\s\S]*?)(?=\n==+[^=]|\n==+\s*$|$)/);
+  if(!m) return '';
+  return m[2].replace(/\n+/g,' ').trim();
+}
+function wikiIntroOf(extract){
+  const text=String(extract||'');
+  const i=text.search(/\n==+/);
+  return (i>=0?text.slice(0,i):text).replace(/\n+/g,' ').trim();
 }
 async function fillWikiSynopsis(ctx,d){
   /* TMDbに日本語あらすじが無い作品は、日本語Wikipediaの冒頭で補う。
@@ -2614,14 +2690,16 @@ async function fillWikiSynopsis(ctx,d){
     for(const title of queries){
       const q=title+(year?' '+year:'')+' 映画';
       const url='https://ja.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
-        +encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&explaintext=1&exintro=1&format=json&origin=*';
+        +encodeURIComponent(q)+'&gsrlimit=3&prop=extracts&explaintext=1&format=json&origin=*'; /* v3.9.203 冒頭だけでなく「ストーリー」節も取る */
       const res=await fetch(url);
       if(!res.ok) continue;
       const j=await res.json();
       const pages=Object.values((j.query&&j.query.pages)||{}).sort((a,b)=>(a.index||99)-(b.index||99));
       for(const pg of pages){
-        const ex=String(pg.extract||'').replace(/\n+/g,' ').trim();
-        if(ex.length<40 || !hasJaScript(ex)) continue;
+        const full=String(pg.extract||'');
+        const ex=wikiIntroOf(full);
+        const plot=wikiPlotOf(full);
+        if((ex.length<40 && plot.length<40) || !hasJaScript(ex+plot)) continue;
         const pgTitle=String(pg.title||'');
         const titleHit=titles.some(t=>{
           const base=t.replace(/[／/].*$/,'').trim();
@@ -2629,7 +2707,7 @@ async function fillWikiSynopsis(ctx,d){
         });
         const yearHit=!year || ex.indexOf(String(year))>=0;
         const dirHit=dirs.some(n=>n && ex.indexOf(n)>=0);
-        if(titleHit && (yearHit||dirHit)){ d._wikiOverview=ex; break; }
+        if(titleHit && (yearHit||dirHit)){ d._wikiOverview=ex; if(plot) d._wikiPlot=plot; break; }
       }
       if(d._wikiOverview) break;
     }
@@ -2649,12 +2727,13 @@ async function fillWikiSynopsis(ctx,d){
           const jaT=pg.langlinks && pg.langlinks[0] && pg.langlinks[0]['*'];
           if(!jaT) continue;
           const u2='https://ja.wikipedia.org/w/api.php?action=query&titles='
-            +encodeURIComponent(jaT)+'&prop=extracts&explaintext=1&exintro=1&format=json&origin=*';
+            +encodeURIComponent(jaT)+'&prop=extracts&explaintext=1&format=json&origin=*'; /* v3.9.203 */
           const r2=await fetch(u2);
           if(!r2.ok) continue;
           const j2=await r2.json();
-          const ex=String((Object.values((j2.query&&j2.query.pages)||{})[0]||{}).extract||'').replace(/\n+/g,' ').trim();
-          if(ex.length>=40 && hasJaScript(ex)){ d._wikiOverview=ex; break; }
+          const full2=String((Object.values((j2.query&&j2.query.pages)||{})[0]||{}).extract||'');
+          const ex=wikiIntroOf(full2), plot2=wikiPlotOf(full2);
+          if((ex.length>=40 || plot2.length>=40) && hasJaScript(ex+plot2)){ d._wikiOverview=ex; if(plot2) d._wikiPlot=plot2; break; }
         }
       }
     }catch(e){}
@@ -3501,7 +3580,13 @@ async function detailFetch(ctx){
     const jaTr=synopsisTranslation(d,'ja');
     const hasJaOv=hasJaScript(d.overview) || hasJaScript(jaTr&&jaTr.overview)
       || hasJaScript(ctx.hook) || hasJaScript(ctx.overview);
-    if(!hasJaOv) fillWikiSynopsis(ctx,d);
+    /* v3.9.203 日本語overviewがあっても裏話混じり／物語が断片だけなら
+       Wikipediaの「ストーリー」節を取りに行ってあらすじを書く */
+    const ovTxt=[d.overview, jaTr&&jaTr.overview, ctx.overview].map(x=>String(x||'').trim()).find(x=>hasJaScript(x))||'';
+    const ovSp=splitSynopsisTrivia(ovTxt);
+    const triviaMixed=!hasJaScript(ctx.hook) && ovSp.trivia.length>0
+      && ovSp.story.join('').length<120;
+    if(!hasJaOv || triviaMixed) fillWikiSynopsis(ctx,d);
   }
   /* v3.9.154 本人「成分ワードってやつをタグに」「タグ押せるように」
      「いまタグ適当だと思うからタグっぽいやつだけ残して。日本語でいいよ」
@@ -9770,6 +9855,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.203', d:'2026年12月29日', notes:['あらすじ欄に雑学的な裏話が入っていたのを直した。『バニラ・スカイ』みたいに制作経緯から始まるあらすじは、物語のあらすじだけを出し、裏話は分けた。あらすじが裏話混じりの作品は日本語Wikipediaの「ストーリー」節から物語を取る。裏話は観たリストに入った作品だけ、あらすじの下に普通に表示される。観る前は出ない','タグ画面で選んだタグを変えたり外したりできるようにした。タグ名の帯に「‹ タグ一覧」と「× 外す」を付け、押すとタグ一覧へ戻って別のタグを選べる'] },
   { v:'3.9.202', d:'2026年12月29日', notes:['記録の観た一覧では、目に斜線の観た非表示ボタンを出さないようにした。観た作品しかない画面で非表示にすると全部消えてしまうため。他の画面で非表示をオンにしていても、記録の観た一覧では観た作品も観た＋観たい同時の作品も消えない'] },
   { v:'3.9.201', d:'2026年12月29日', notes:['Prime Videoのチャンネル全部を、別料金の枠から見放題へ移した。アイコンはチャンネル自体のものにして、名前は「HBO MAX（Prime Video）」「My Theater Plus（Prime Video）」みたいに、どこで観られるか分かる形にした。別料金の枠は廃止した','HBO Max on U-NEXTの表示を消した。U-NEXTでのHBO Maxは2026年9月30日で終了していて、今はHuluとPrime Videoで観られる。配信データがまだ古くてU-NEXT側の名前が残っている作品は、HuluとHBO MAX（Prime Video）へ寄せて出す。U-NEXTでそのまま観られる作品はU-NEXTのまま残る'] },
   { v:'3.9.200', d:'2026年12月29日', notes:['予告の字幕を既定でオフにした。YouTubeの自動字幕が勝手に出ていたのは、埋め込み側の指定だけではYouTube側の字幕設定に負けるためで、再生が始まるたび・次の予告へ移るたびに字幕自体を止める形にした。詳細の予告も同じ。字幕が欲しい時は設定のYouTubeの中の「予告の字幕」でオンにできる'] },
@@ -10808,7 +10894,7 @@ function openTagSearch(idsCsv, label){
   selectTag(String(idsCsv||'').split(',').filter(Boolean), label||'');
 }
 async function selectTagByLabel(label){
-  tagMsg='検索中…'; renderTagBody();
+  tagQuery=label||''; tagMsg='検索中…'; renderTagBody();
   const ids=await resolveTagIds(label);
   selectTag(ids, label);
 }
@@ -11036,11 +11122,21 @@ async function runTagSearch(q){
     renderTagBody();
   }catch(e){}
 }
+function clearTagSelection(){
+  /* v3.9.203 本人「これタグ変えたり選んだタグ外したりするのどうやるん」:
+     選んだタグの帯からタグ一覧へ戻れる／外せる形にする */
+  tagSeq++; if(tagTimer){ clearTimeout(tagTimer); tagTimer=null; }
+  tagSel=null; tagMovies=[]; tagList=[]; tagQuery=''; tagMsg='';
+  tagPage=0; tagTotalPages=0; tagKwIds=null; tagKwGroups=null; tagGroupIdx=0; tagLoading=false;
+  renderTagBody();
+}
 function renderTagBody(){
   const wrap=$('inputwrap'); if(!wrap) return;
   let h=modeBarHTML();
   if(tagSel){
-    h+='<div class="secttl">'+esc(tagSel.label)+'</div>';
+    h+='<div class="tagselbar"><button type="button" class="tagchip" onclick="clearTagSelection()">‹ タグ一覧</button>'
+      +'<span class="tsl">'+esc(tagSel.label)+'</span>'
+      +'<button type="button" class="tagchip" aria-label="選んだタグを外す" onclick="clearTagSelection()">× 外す</button></div>';
     if(tagMsg) h+='<div class="note">'+esc(tagMsg)+'</div>';
     if(tagMovies.length) h+=gridHTML(wantFirstOrder(tagMovies).map(i=>tmdbRowHTML(tagMovies[i],i)).join('')); /* v3.9.199 */
     if(tagKwGroups===null || tagGroupIdx<(tagKwGroups||[]).length || tagLoading)
@@ -12997,7 +13093,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.202';
+const APP_VERSION='3.9.203';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
