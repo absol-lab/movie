@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.203">
+<meta name="app-version" content="3.9.204">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4659,7 +4659,7 @@ function sphereInertiaStep(dt,w,h){
   }
   return true;
 }
-const SPH={ items:[], allItems:[], genre:'all', genreOpen:false, year:'all', yearOpen:null, wantCache:{}, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
+const SPH={ items:[], allItems:[], genres:[], genreOpen:false, year:'all', yearOpen:null, wantCache:{}, fetching:false, fetched:false, fetchGen:0, fetchRetry:0, raf:0, dragging:false,
   providers:[], providerItems:{}, providerIds:{}, providerFetchingIds:{},
   center:-1, builtRev:-1, pending:false, imgQueue:[], imgInflight:0, lastTs:0, adding:false,
   lens:{ x:0, y:0, tx:0, ty:0, q:0, qv:0, target:0, open:false, qFrom:0, openMs:0 },
@@ -4714,18 +4714,34 @@ function donePickWheel(){
    押したら pickFn(値) で即確定、背景タップ・引っ張りで closeFn()。
    閉じるボタンは置かない。 */
 function pickListHTML(title,opts,sel,pickFn,closeFn,wrapClass){
+  /* v3.9.204 sel が配列なら複数選択（ジャンル）。押してもシートは
+     閉じず、呼び出し側が入り／外れを切り替える */
+  const multi=Array.isArray(sel);
+  const isOn=v=>multi ? sel.map(String).indexOf(String(v))>=0 : String(sel)===String(v);
   return '<div class="recpickwrap'+(wrapClass?' '+wrapClass:'')+'" data-sheet-close="'+closeFn+'" onclick="if(event.target===this)'+closeFn+'()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
     +'<div class="rphead"><h3>'+esc(title)+'</h3></div>'
     +'<div class="rpgenregrid">'
-    +opts.map(o=>'<button type="button" class="rpchip'+(String(sel)===String(o[0])?' on':'')
-      +'" data-pick="'+pickFn+'" data-v="'+escA(String(o[0]))+'" onclick="pickListTap(this)"><span>'+esc(o[1])+'</span>'
+    +opts.map(o=>'<button type="button" class="rpchip'+(isOn(o[0])?' on':'')
+      +'" aria-pressed="'+isOn(o[0])+'" data-pick="'+pickFn+'" data-v="'+escA(String(o[0]))+'" onclick="pickListTap(this)"><span>'+esc(o[1])+'</span>'
       +(o[2]!=null?'<span class="gcount">'+o[2]+'</span>':'')+'</button>').join('')
     +'</div></div></div>';
 }
 function pickListTap(el){
   const fn=el && el.dataset ? el.dataset.pick : null;
-  if(fn && typeof window[fn]==='function') window[fn](el.dataset.v);
+  if(fn && typeof window[fn]==='function') window[fn](el.dataset.v, el);
+}
+/* v3.9.204 複数選択シートのチップ表示をその場で合わせる（シートを
+   作り直すとスクロール位置が飛ぶため）。selKeys は選択中の値の配列 */
+function pickListSyncChips(el, selKeys){
+  const grid=el && el.closest ? el.closest('.rpgenregrid') : null;
+  if(!grid) return;
+  const set=new Set((selKeys||[]).map(String));
+  grid.querySelectorAll('.rpchip').forEach(ch=>{
+    const on=set.has(String(ch.dataset.v));
+    ch.classList.toggle('on',on);
+    ch.setAttribute('aria-pressed',String(on));
+  });
 }
 /* v3.9.190 下シートの引っ張り閉じ（全シート共通）: つまみ・見出しを
    下へ引っ張る、またはシートが一番上にある時に本体を下へ引っ張ると
@@ -4864,6 +4880,148 @@ const SPH_YEARS=(function(){
 })();
 const SPH_YEAR_ALL=SPH_DECADES.concat(SPH_YEARS.slice(1));
 const SPH_GENRE_ALIAS={ 'アニメーション':['アニメーション','アニメ'], '恋愛':['恋愛','ロマンス'] };
+/* v3.9.204 本人「これ複数選択できるようにしてよ。みたくて、予測不能とか
+   探せないじゃん」「あとここと同じやつつけて」「タグとか」「ドラマとか」
+   「アニメとか」「諸々」: ジャンルは壁・検索トップ・タグ・ドラマ・アニメ・
+   予告の全部で同じ複数選択。選んだもの全部に当てはまる作品だけ出す
+   （観たい×予測不能みたいな掛け合わせ）。特殊ジャンル（観たい・名作・
+   傑作・予測不能・B級・Z級・P級）も全部の面に付ける。キーは壁と同じ
+   SPH_GENRES のキーで統一する（通常ジャンルは名前、すべては選択なし）。 */
+const GENRE_CLS_KEYS=['B級','Z級','P級'];
+function genreKeysNorm(keys){
+  const valid=new Set(SPH_GENRES.map(g=>g[0]));
+  const set=new Set((Array.isArray(keys)?keys:[]).filter(k=>valid.has(k) && k!=='all'));
+  return SPH_GENRES.map(g=>g[0]).filter(k=>set.has(k));
+}
+function genreToggleKeys(keys,key){
+  if(key==='all') return [];
+  const cur=genreKeysNorm(keys);
+  return genreKeysNorm(cur.indexOf(key)>=0 ? cur.filter(k=>k!==key) : cur.concat([key]));
+}
+function genreKeysLabel(keys){
+  const ks=genreKeysNorm(keys);
+  if(!ks.length) return 'すべて';
+  return ks.map(k=>(SPH_GENRES.find(g=>g[0]===k)||[k,k])[1]).join('・');
+}
+function genreMovieId(key){
+  if(key==='アニメーション') return 16;
+  if(key==='恋愛') return 10749;
+  const hit=Object.keys(TMDB_GENRES).find(id=>TMDB_GENRES[id]===key);
+  return hit?parseInt(hit,10):null;
+}
+function genreNormalIds(keys,kind){
+  const out=[];
+  genreKeysNorm(keys).forEach(k=>{
+    const id=genreMovieId(k); if(!id) return;
+    const mapped=(kind && kind!=='movie' && typeof TV_GENRE_MAP!=='undefined')
+      ? (TV_GENRE_MAP[id]||id) : id;
+    if(out.indexOf(mapped)<0) out.push(mapped);
+  });
+  return out;
+}
+function genreVoteFloor(keys){
+  /* 名作・傑作は壁と同じ実データ判定。両方選んだら厳しい方 */
+  let va=0, vc=0;
+  if(keys.indexOf('名作')>=0){ va=Math.max(va,8.0); vc=Math.max(vc,1000); }
+  if(keys.indexOf('傑作')>=0){ va=Math.max(va,8.4); vc=Math.max(vc,3000); }
+  return { va:va, vc:vc };
+}
+function genreItemMatches(m,key,media,pendingCls){
+  /* m は TMDb の一覧形（genre_ids）でも詳細形（genres:[{id}]）でもよい。
+     media は 'movie'／'tv'／'anime'。B/Z/P は分類済み（_cls）だけ一致し、
+     pendingCls の時は未分類を保留として通す（後段で分類して落とす） */
+  if(!m || !key || key==='all') return true;
+  if(key==='want'){
+    const f=filmByTmdbId(m.id);
+    return !!f && isWant(f) && (f.mediaType||'movie')===(media||'movie');
+  }
+  if(key==='名作') return (m.vote_average||0)>=8.0 && (m.vote_count||0)>=1000;
+  if(key==='傑作') return (m.vote_average||0)>=8.4 && (m.vote_count||0)>=3000;
+  if(key==='予測不能')
+    return (media||'movie')==='movie' && UNPREDICTABLE_IDS.indexOf(Number(m.id))>=0;
+  if(GENRE_CLS_KEYS.indexOf(key)>=0)
+    return m._cls===key || (!!pendingCls && m._cls===undefined);
+  const gids=m.genre_ids||(m.genres||[]).map(g=>g&&g.id);
+  const id=genreMovieId(key); if(!id) return false;
+  if(gids.indexOf(id)>=0) return true;
+  if(media && media!=='movie' && typeof TV_GENRE_MAP!=='undefined')
+    return gids.indexOf(TV_GENRE_MAP[id]||id)>=0;
+  return false;
+}
+function genreKeysMatch(m,keys,media,pendingCls){
+  return genreKeysNorm(keys).every(k=>genreItemMatches(m,k,media,pendingCls));
+}
+function genreHasCls(keys){ return genreKeysNorm(keys).some(k=>GENRE_CLS_KEYS.indexOf(k)>=0); }
+/* B/Z/P 分類を TMDb 作品に付ける（壁の sphereClassify と同じ判定）。
+   詳細＋キーワードを取り、m._cls に入れる。分類できないものは null。 */
+async function classifyTmdbItems(items,media){
+  const todo=(items||[]).filter(m=>m && m.id && m._cls===undefined);
+  for(let i=0;i<todo.length;i+=4){
+    const batch=todo.slice(i,i+4);
+    const settled=await Promise.allSettled(batch.map(m=>tmdbFetch(
+      '/'+(media==='movie'?'movie':'tv')+'/'+m.id+'?language=ja-JP&append_to_response='
+      +(media==='movie'?'keywords,release_dates':'keywords'))));
+    settled.forEach((r,j)=>{
+      const m=batch[j];
+      if(r.status!=='fulfilled' || !r.value){ m._cls=null; return; }
+      const d=Object.assign({},r.value);
+      const kws=d.keywords||{};
+      d.keywords={ keywords:kws.keywords||kws.results||[] };
+      if(!m.genre_ids && Array.isArray(d.genres)) m.genre_ids=d.genres.map(g=>g.id);
+      if(m.vote_average==null && typeof d.vote_average==='number') m.vote_average=d.vote_average;
+      if(m.vote_count==null && typeof d.vote_count==='number') m.vote_count=d.vote_count;
+      const it={ tmdbId:m.id, vc:m.vote_count||0, va:m.vote_average||0,
+        year:parseInt(String(m.release_date||m.first_air_date||d.release_date||d.first_air_date||'').slice(0,4),10)||null,
+        genres:(m.genre_ids||[]).map(g=>trailerGenreNameSafe(g)).filter(Boolean),
+        adult:!!m.adult };
+      try{ m._cls=sphereClassify(it,d); }catch(e){ m._cls=null; }
+    });
+  }
+  return items;
+}
+function trailerGenreNameSafe(g){
+  return TMDB_GENRES[g] || (typeof TMDB_TV_GENRES!=='undefined' ? TMDB_TV_GENRES[g] : null) || null;
+}
+/* 観たい／予測不能／B/Z/P を含む時の候補源。discover の上位プールには
+   自分の観たいや厳選が入っていないことがあるので、源そのものを取る。
+   戻り値 null は「通常の discover でよい」。 */
+const genreDetailCache={};
+async function genreDetailItem(id,media,needProv,needKw){
+  const ck=media+':'+id+(needProv?'|p':'')+(needKw?'|k':'');
+  if(genreDetailCache[ck]) return genreDetailCache[ck];
+  const append=[];
+  if(needProv) append.push('watch/providers');
+  if(needKw) append.push('keywords');
+  if(needKw && media==='movie') append.push('release_dates');
+  const d=await tmdbFetch('/'+(media==='movie'?'movie':'tv')+'/'+id+'?language=ja-JP'
+    +(append.length?'&append_to_response='+encodeURIComponent(append.join(',')):''));
+  if(d && !d.genre_ids && Array.isArray(d.genres)) d.genre_ids=d.genres.map(g=>g.id);
+  genreDetailCache[ck]=d;
+  return d;
+}
+async function genreDetailItems(ids,media,needProv,needKw){
+  const out=[];
+  for(let i=0;i<ids.length;i+=8){
+    const settled=await Promise.allSettled(ids.slice(i,i+8).map(id=>
+      genreDetailItem(id,media,needProv,needKw)));
+    settled.forEach(r=>{ if(r.status==='fulfilled' && r.value && r.value.id) out.push(r.value); });
+  }
+  return out;
+}
+function providerMatchesDetail(m,media,providers){
+  /* 詳細の watch/providers で JP 見放題に入っているか（別料金チャンネル除外） */
+  if(!providers || !providers.length) return true;
+  if(provFilterExcludes(media==='movie'?'movie':'tv',m.id,providers.map(pr=>pr.id),'flatrate'))
+    return false;
+  const jp=m['watch/providers'] && m['watch/providers'].results
+    && m['watch/providers'].results.JP;
+  if(!jp) return false;
+  const ids=[];
+  (jp.flatrate||[]).forEach(x=>{
+    if(x && x.provider_id && !provIsChannelName(x.provider_name)) ids.push(x.provider_id);
+  });
+  return providers.some(pr=>ids.indexOf(pr.id)>=0);
+}
 const SPH_CLS_EXCLUDE={1218925:1,12493:1,1170608:1}; /* チェンソーマン/天国と地獄/デューンPART3 */
 function sphereClassify(it,d){
   /* B/Z/P v2.0（GPT協議2026-12-23「前回は厳しすぎた」）:
@@ -4958,6 +5116,42 @@ function sphereItemInGenre(it,key){
   const names=SPH_GENRE_ALIAS[key]||[key];
   return (it.genres||[]).some(g=>names.indexOf(g)>=0);
 }
+function sphereItemInGenres(it,keys){
+  return genreKeysNorm(keys).every(k=>sphereItemInGenre(it,k));
+}
+let sphereWantEnriching=false;
+async function sphereEnrichWantItems(){
+  /* v3.9.204 観たい×他ジャンル: 観たい作品は手持ち情報だけだと
+     ジャンル・評価が無いものが多い。詳細を取って判定できる形にする */
+  if(sphereWantEnriching || !getTmdbToken()) return;
+  const keys=genreKeysNorm(SPH.genres);
+  if(keys.indexOf('want')<0 || keys.length<2) return;
+  const needCls=genreHasCls(keys);
+  const todo=sphereWantItems().filter(it=>it.tmdbId
+    && (!(it.genres||[]).length || it.va==null || (needCls && it.cls===undefined)));
+  if(!todo.length) return;
+  sphereWantEnriching=true;
+  try{
+    for(let i=0;i<todo.length;i+=4){
+      const batch=todo.slice(i,i+4);
+      const settled=await Promise.allSettled(batch.map(it=>tmdbFetch(
+        '/movie/'+it.tmdbId+'?language=ja-JP'
+        +(needCls?'&append_to_response=keywords,release_dates':''))));
+      settled.forEach((r,j)=>{
+        const it=batch[j];
+        if(r.status!=='fulfilled' || !r.value){ if(it.cls===undefined) it.cls=null; return; }
+        const d=r.value;
+        if(Array.isArray(d.genres) && d.genres.length) it.genres=d.genres.map(g=>g.name);
+        if(typeof d.vote_average==='number') it.va=d.vote_average;
+        if(typeof d.vote_count==='number') it.vc=d.vote_count;
+        if(needCls){ try{ it.cls=sphereClassify(it,d); }catch(e){ it.cls=null; } }
+      });
+    }
+  }catch(e){}
+  sphereWantEnriching=false;
+  sphereCountsCache=null;
+  sphereApplyGenre(); sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+}
 function sphereItemInYear(it,key){
   if(!key || key==='all') return true;
   if(!it.year) return false;
@@ -4983,7 +5177,8 @@ function sphereWantItems(){
   });
 }
 function wallProviderSelected(id){ return (SPH.providers||[]).some(pr=>pr.id===id); }
-function sphereSourceFor(key){
+function sphereSourceFor(keys){
+  const key=Array.isArray(keys) ? (genreKeysNorm(keys).indexOf('want')>=0?'want':'all') : keys;
   /* v3.9.89 壁サブスク絞り込み: 選んだサブスクで観られる映画だけが母集団。
      v3.9.102 本人「こことここさ、サブスク複数選択できるようにして」:
      複数選んだら、どれかで観られる映画の和集合（重複は1つに）。
@@ -5011,7 +5206,7 @@ function sphereGenreCounts(){
      1回の走査で全部数え、母集団・年・サブスク・分類が変わるまで使い回す */
   const provKey=(SPH.providers||[]).map(pr=>pr.id).join(',');
   const clsN=(SPH.allItems||[]).reduce((a,it)=>a+(it.cls?1:0),0);
-  const sig=[(SPH.allItems||[]).length,SPH.year,provKey,clsN,
+  const sig=[(SPH.allItems||[]).length,SPH.year,provKey,clsN,genreKeysNorm(SPH.genres).join(','),
     DB.films.filter(f=>isWant(f)).length,
     Object.keys(SPH.providerItems||{}).map(k=>(SPH.providerItems[k]||[]).length).join(',')].join('|');
   if(sphereCountsCache && sphereCountsCache.sig===sig) return sphereCountsCache.counts;
@@ -5026,7 +5221,10 @@ function sphereGenreCounts(){
       });
     });
   };
-  if(SPH.providers && SPH.providers.length){
+  if(genreKeysNorm(SPH.genres).indexOf('want')>=0){
+    /* v3.9.204 観たい選択中は、他ジャンルの件数も観たいの中の数 */
+    tally(sphereSourceFor(SPH.genres),null);
+  } else if(SPH.providers && SPH.providers.length){
     tally(sphereSourceFor('all'),null);
     counts.want=0; tally(sphereSourceFor('want'),'want');
   } else {
@@ -5039,11 +5237,11 @@ function sphereGenreCounts(){
 function sphereYearCounts(list){
   /* v3.9.192 年代×母集団の全走査を1回に */
   const counts={};
-  const src=sphereSourceFor(SPH.genre||'all');
+  const src=sphereSourceFor(SPH.genres);
   const years=list||SPH_DECADES;
   years.forEach(y=>{ counts[y[0]]=0; });
   (src||[]).forEach(it=>{
-    if(!sphereItemInGenre(it,SPH.genre||'all')) return;
+    if(!sphereItemInGenres(it,SPH.genres)) return;
     years.forEach(y=>{ if(sphereItemInYear(it,y[0])) counts[y[0]]++; });
   });
   return counts;
@@ -5052,10 +5250,13 @@ function sphereApplyGenre(){
   /* サブスク読み込み中は前の壁を出したまま待つ（真っ黒にしない） */
   if(SPH.providers && SPH.providers.length && SPH.providers.some(pr=>SPH.providerFetchingIds[pr.id])
      && !SPH.providers.some(pr=>(SPH.providerItems[pr.id]||[]).length) && SPH.items.length) return;
-  const key=SPH.genre||'all';
-  const src=sphereSourceFor(key);
-  const filtered=src.filter(it=>sphereItemInGenre(it,key) && sphereItemInYear(it,SPH.year));
-  SPH.items=filtered.length ? filtered : (src.length ? src.slice() : ((SPH.providers&&SPH.providers.length) ? [] : (SPH.allItems||[]).slice()));
+  const keys=genreKeysNorm(SPH.genres);
+  const src=sphereSourceFor(keys);
+  const filtered=src.filter(it=>sphereItemInGenres(it,keys) && sphereItemInYear(it,SPH.year));
+  /* v3.9.204 掛け合わせが0件なら0件のまま（全件に戻すと条件を裏切る）。
+     ジャンル未選択で母集団がまだ無い時だけ従来の受け皿を使う */
+  SPH.items=filtered.length ? filtered
+    : (keys.length ? [] : (src.length ? src.slice() : ((SPH.providers&&SPH.providers.length) ? [] : (SPH.allItems||[]).slice())));
   SPH.items.forEach((it,i)=>{ it._idx=i;
     /* v3.9.194 アトラスへ描いた後は原画像を捨てる（756枚のデコード済み
        画像を保持するとiOSでメモリ圧迫→WebGL文脈喪失→真っ黒）。
@@ -5179,11 +5380,11 @@ function sphereGenreBar(){
   if(SPH.genreOpen && document.querySelector('.recpickwrap[data-sheet-close="closeWallGenre"]')) return; /* v3.9.190 一覧シートを開いている間は描き直さない */
   if(SPH.yearOpen && $('wallyearwheel')) return;
   const counts=sphereGenreCounts();
-  const cur=SPH_GENRES.find(g=>g[0]===(SPH.genre||'all'))||SPH_GENRES[0];
+  const keys=genreKeysNorm(SPH.genres);
   const curYear=SPH_YEAR_ALL.find(y=>y[0]===(SPH.year||'all'));
   const loading=SPH.fetching && (SPH.allItems||[]).length<50;
-  let h='<button type="button" class="tagchip spheregenrebtn" onclick="openWallGenre()">ジャンル：'
-    +esc(cur[1])+'<span class="gcount">'+(counts[cur[0]]||0)+'</span>'
+  let h='<button type="button" class="tagchip spheregenrebtn'+(keys.length?' on':'')+'" onclick="openWallGenre()">ジャンル：'
+    +esc(genreKeysLabel(keys))+'<span class="gcount">'+(keys.length?SPH.items.length:(counts.all||0))+'</span>'
     +(loading?'<span class="gcount">読み込み中…</span>':'')
     +'<span class="gcaret">▾</span></button>'
     +'<button type="button" class="tagchip spheregenrebtn" onclick="openWallYear()">年：'
@@ -5191,15 +5392,15 @@ function sphereGenreBar(){
     /* v3.9.97 本人「年の隣にみたい映画リストの中から選ぶボタンつけて」:
        年の隣の観たいボタンで、壁が観たい映画だけになる。もう一度押すと解除。
        年・サブスクの絞り込みとも組み合わせられる（既存の観たい母集団を使う）。 */
-    +'<button type="button" class="tagchip spheregenrebtn spherewantbtn'+((SPH.genre||'all')==='want'?' on':'')
-    +'" aria-label="観たい映画だけ表示" aria-pressed="'+((SPH.genre||'all')==='want')
+    +'<button type="button" class="tagchip spheregenrebtn spherewantbtn'+(keys.indexOf('want')>=0?' on':'')
+    +'" aria-label="観たい映画だけ表示" aria-pressed="'+(keys.indexOf('want')>=0)
     +'" onclick="toggleWallWant()">'+FM_CLIP+'</button>'; /* 本人「見たいリストのマークのボタンでいいよ」: 文字ではなく観たいマーク */
   h+=wallSvcRowHTML();
   if(SPH.genreOpen){
     /* v3.9.190 ジャンルは名前で探すものなので一覧選択（件数付き） */
     h+=pickListHTML('ジャンル',
       SPH_GENRES.map(g=>[g[0],g[1],counts[g[0]]||0]),
-      SPH.genre||'all','setWallGenre','closeWallGenre');
+      keys.length?keys:['all'],'setWallGenre','closeWallGenre');
   }
   if(SPH.yearOpen){
     /* v3.9.170 年もホイール式: すべて→年代すべて→細かい年が1本に並ぶ（件数付き） */
@@ -5212,16 +5413,25 @@ function sphereGenreBar(){
 }
 function openWallGenre(){ SPH.genreOpen=true; SPH.yearOpen=null; sphereGenreBar(); }
 function closeWallGenre(){ SPH.genreOpen=false; pickWheel=null; sphereGenreBar(); }
-function setWallGenre(key){
+function setWallGenre(key,el){
+  /* v3.9.204 複数選択: 押すたびに入り／外れ、シートは開いたまま。
+     「すべて」で全部消える。閉じるのは背景タップ・引っ張り */
   if(!SPH_GENRES.some(g=>g[0]===key)) return;
   sphereInertiaCancel();
-  SPH.genre=key; SPH.genreOpen=false;
-  if(typeof UI!=='undefined'){ UI.wallGenre=key; saveUI(); }
+  SPH.genres=genreToggleKeys(SPH.genres,key);
+  if(typeof UI!=='undefined'){ UI.wallGenres=SPH.genres; UI.wallGenre=SPH.genres[0]||'all'; saveUI(); }
   sphereApplyGenre();
   SPH.center=-1; SPH.centerCand=-1; SPH.hiIdx=-1; SPH.hiLoading=-1;
-  sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+  if(SPH.genreOpen && el){
+    const keys=genreKeysNorm(SPH.genres);
+    pickListSyncChips(el, keys.length?keys:['all']);
+    sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+  } else {
+    sphereGenreBar(); sphereUpdateHead(); sphereDrawSoon(); sphereStart();
+  }
+  sphereEnrichWantItems();
 }
-function toggleWallWant(){ setWallGenre((SPH.genre||'all')==='want' ? 'all' : 'want'); } /* v3.9.97 年の隣の観たいボタン */
+function toggleWallWant(){ setWallGenre('want'); } /* v3.9.97 年の隣の観たいボタン。v3.9.204 他ジャンルと掛け合わせられる */
 function wallYearFine(decadeKey){
   const out=[];
   if(decadeKey==='pre'){ for(let y=1929;y>=1900;y--) out.push(['y'+y,y+'年']); return out; }
@@ -5459,7 +5669,9 @@ function sphereCellItemIndex(L,i,j){
 }
 function sphereBuild(){
   SPH.allItems=sphereCatalogItems();
-  SPH.genre=(typeof UI!=='undefined' && SPH_GENRES.some(g=>g[0]===UI.wallGenre)) ? UI.wallGenre : 'all';
+  SPH.genres=(typeof UI!=='undefined' && Array.isArray(UI.wallGenres))
+    ? genreKeysNorm(UI.wallGenres)
+    : genreKeysNorm((typeof UI!=='undefined' && UI.wallGenre && UI.wallGenre!=='all') ? [UI.wallGenre] : []); /* v3.9.204 旧単一選択も引き継ぐ */
   SPH.year=(typeof UI!=='undefined' && SPH_YEAR_ALL.some(y=>y[0]===UI.wallYear)) ? UI.wallYear : 'all';
   /* v3.9.102 複数選択の保存。旧版の単一選択（wallProvider）も引き継ぐ */
   SPH.providers=(typeof UI!=='undefined' && Array.isArray(UI.wallProviders))
@@ -5469,6 +5681,7 @@ function sphereBuild(){
   SPH.builtRev=dataRev;
   SPH.fetched=false; SPH.fetching=false; SPH.fetchGen++; SPH.genreOpen=false; SPH.yearOpen=null;
   sphereApplyGenre();
+  sphereEnrichWantItems();
   sphereQueueNearImgs(); /* v3.9.194 中心付近だけ読み込む（全件キューで詰まらせない） */
   sphereFetchTmdb();
 }
@@ -5632,7 +5845,7 @@ async function sphereFetchTmdbInner(gen){
     if(i%64===0) sphereGenreBar();
   }
   if(gen!==SPH.fetchGen) return;
-  if(SPH.genre==='B級'||SPH.genre==='Z級'||SPH.genre==='P級') sphereApplyGenre();
+  if(genreHasCls(SPH.genres)) sphereApplyGenre();
   sphereGenreBar();
   sphereDrawSoon();
 }
@@ -6922,10 +7135,11 @@ const SEARCH_COUNTRIES=[['all','すべて',''],['JP','日本','ja'],['US','ア�
   ['AU','オーストラリア','en'],['MX','メキシコ','es'],['BR','ブラジル','pt'],
   ['AR','アルゼンチン','es'],['IR','イラン','fa'],['TR','トルコ','tr'],
   ['PL','ポーランド','pl'],['CZ','チェコ','cs'],['HU','ハンガリー','hu']];
-const searchFilter={ genre:'all', year:'all', country:'all' };
+const searchFilter={ genres:[], year:'all', country:'all' }; /* v3.9.204 ジャンル複数選択 */
+let searchGenreDirty=false;
 let searchFilterOpen=null;
 function searchFilterActive(){
-  return searchFilter.genre!=='all' || searchFilter.year!=='all' || searchFilter.country!=='all';
+  return genreKeysNorm(searchFilter.genres).length>0 || searchFilter.year!=='all' || searchFilter.country!=='all';
 }
 function searchYearDecades(){
   const out=[];
@@ -6971,18 +7185,13 @@ function searchCountryLang(){
 /* ドラマ／アニメはTMDbのTVジャンル番号が映画と違う分を寄せる */
 const TV_GENRE_MAP={28:10759,12:10759,14:10765,878:10765,27:9648,53:9648,
   36:18,10402:18,10749:18,10752:10768,10770:18};
-function searchGenreIdFor(kind){
-  if(searchFilter.genre==='all') return null;
-  const id=parseInt(searchFilter.genre,10);
-  if(kind==='movie') return id;
-  return TV_GENRE_MAP[id]||id;
+function searchGenreIdsFor(kind){
+  return genreNormalIds(searchFilter.genres,kind);
 }
 function movieMatchesFilter(m){
   /* v3.9.198 詳細取得分（厳選タグ）は genre_ids でなく genres:[{id}]、
      国は origin_country／production_countries で来るので両方見る */
-  const gids=m.genre_ids||(m.genres||[]).map(g=>g&&g.id);
-  if(searchFilter.genre!=='all'
-    && gids.indexOf(parseInt(searchFilter.genre,10))<0) return false;
+  if(!genreKeysMatch(m,searchFilter.genres,'movie')) return false;
   if(!searchYearMatch(m.release_date)) return false;
   if(searchFilter.country!=='all'){
     const origins=(m.origin_country||[]).concat(
@@ -6993,9 +7202,7 @@ function movieMatchesFilter(m){
   return true;
 }
 function tvMatchesFilter(m){
-  const gid=searchGenreIdFor(searchKind);
-  if(gid && (m.genre_ids||[]).indexOf(gid)<0
-    && (m.genre_ids||[]).indexOf(parseInt(searchFilter.genre,10))<0) return false;
+  if(!genreKeysMatch(m,searchFilter.genres,searchKind==='anime'?'anime':'tv')) return false;
   if(!searchYearMatch(m.first_air_date)) return false;
   if(searchFilter.country!=='all'
     && (m.origin_country||[]).indexOf(searchFilter.country)<0
@@ -7003,7 +7210,7 @@ function tvMatchesFilter(m){
   return true;
 }
 function searchFilterLabel(key){
-  if(key==='genre') return searchFilter.genre==='all' ? 'すべて' : (TMDB_GENRES[searchFilter.genre]||'すべて');
+  if(key==='genre') return genreKeysLabel(searchFilter.genres);
   if(key==='year'){
     const f=searchYearOptions().find(y=>y[0]===searchFilter.year);
     return f?f[1]:'すべて';
@@ -7017,7 +7224,8 @@ function searchFilterBarHTML(){
      検索トップと同じジャンル・年・国をタグ画面にも出す */
   if(searchKind==='directors' || searchKind==='cast') return '';
   const btn=(key,label)=>'<button type="button" class="tagchip'
-    +(searchFilter[key]!=='all'?' on':'')+'" onclick="openSearchFilter(\''+key+'\')">'
+    +((key==='genre' ? genreKeysNorm(searchFilter.genres).length>0 : searchFilter[key]!=='all')?' on':'')
+    +'" onclick="openSearchFilter(\''+key+'\')">'
     +label+'：'+esc(searchFilterLabel(key))+' ▾</button>';
   let h='<div class="searchfilters">'+btn('genre','ジャンル')+btn('year','年')+btn('country','国')
     +(searchFilterActive()
@@ -7032,11 +7240,13 @@ function searchFilterBarHTML(){
         yearWheelOptions(searchYearDecades(),searchYearFine,null),searchFilter[key],
         'doneSearchFilterWheel','closeSearchFilter');
     } else {
-      const opts= key==='genre'
-        ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
-        : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
-      h+=pickListHTML(title,opts,searchFilter[key],
-        'pickSearchFilter','closeSearchFilter');
+      /* v3.9.204 ジャンルは壁と同じ一覧（観たい・名作・傑作・予測不能・
+         B/Z/P級＋通常ジャンル）を複数選択できる */
+      const opts= key==='genre' ? SPH_GENRES : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
+      const sel= key==='genre'
+        ? (genreKeysNorm(searchFilter.genres).length?genreKeysNorm(searchFilter.genres):['all'])
+        : searchFilter[key];
+      h+=pickListHTML(title,opts,sel,'pickSearchFilter','closeSearchFilter');
     }
   }
   return h;
@@ -7045,9 +7255,23 @@ function openSearchFilter(key){
   hideSearchHist(); searchFilterOpen=key;
   renderSearchHead();
 }
-function closeSearchFilter(){ hideSearchHist(); searchFilterOpen=null; pickWheel=null; renderSearchHead(); }
+function closeSearchFilter(){
+  hideSearchHist(); searchFilterOpen=null; pickWheel=null; renderSearchHead();
+  /* v3.9.204 ジャンル複数選択はシートを閉じた時にまとめて効かせる */
+  if(searchGenreDirty){ searchGenreDirty=false; applySearchFilterState(); }
+}
 function doneSearchFilterWheel(val){ if(searchFilterOpen) setSearchFilter(searchFilterOpen,val); }
-function pickSearchFilter(val){ if(searchFilterOpen) setSearchFilter(searchFilterOpen,val); } /* v3.9.190 一覧から押して即確定 */
+function pickSearchFilter(val,el){
+  if(!searchFilterOpen) return;
+  if(searchFilterOpen==='genre'){
+    searchFilter.genres=genreToggleKeys(searchFilter.genres,val);
+    searchGenreDirty=true;
+    const keys=genreKeysNorm(searchFilter.genres);
+    pickListSyncChips(el, keys.length?keys:['all']);
+    return;
+  }
+  setSearchFilter(searchFilterOpen,val);
+} /* v3.9.190 一覧から押して即確定。ジャンルだけ複数選択で開いたまま */
 function setSearchFilter(key,val){
   hideSearchHist();
   if(!Object.prototype.hasOwnProperty.call(searchFilter,key)) return;
@@ -7057,7 +7281,7 @@ function setSearchFilter(key,val){
 }
 function clearSearchFilter(){
   hideSearchHist();
-  searchFilter.genre='all'; searchFilter.year='all'; searchFilter.country='all';
+  searchFilter.genres=[]; searchFilter.year='all'; searchFilter.country='all'; searchGenreDirty=false;
   searchFilterOpen=null;
   renderSearchHead();
   applySearchFilterState();
@@ -7168,13 +7392,17 @@ function wantFirstOrder(list, mediaOf){
 }
 function searchDiscoverParams(kind, sort){
   const p=['language=ja-JP','include_adult=false','sort_by='+(sort||'popularity.desc')];
-  const gid=searchGenreIdFor(kind);
+  const gids=searchGenreIdsFor(kind);
   if(kind==='anime'){
-    p.push('with_genres='+(gid && gid!==16 ? '16,'+gid : '16'));
+    p.push('with_genres='+Array.from(new Set([16].concat(gids))).join(','));
   } else if(kind==='drama'){
-    if(gid) p.push('with_genres='+gid);
-    p.push('without_genres=16');
-  } else if(gid) p.push('with_genres='+gid);
+    if(gids.length) p.push('with_genres='+gids.join(','));
+    if(gids.indexOf(16)<0) p.push('without_genres=16');
+  } else if(gids.length) p.push('with_genres='+gids.join(','));
+  /* v3.9.204 名作・傑作は評価と票数の下限で discover に入れる */
+  const vf=genreVoteFloor(searchFilter.genres);
+  if(vf.va) p.push('vote_average.gte='+vf.va);
+  if(vf.vc) p.push('vote_count.gte='+vf.vc);
   const r=searchYearRange(searchFilter.year);
   if(r){
     const f=kind==='movie' ? 'primary_release_date' : 'first_air_date';
@@ -7191,12 +7419,75 @@ function searchDiscoverParams(kind, sort){
   }
   return p.join('&');
 }
+/* v3.9.204 観たい／予測不能／B・Z・P級を含む時は discover 上位プールに
+   対象が入っていないことがあるので、源そのものから候補を作る。
+   通常ジャンル・名作・傑作だけなら null（通常 discover）。 */
+async function genreCandidateItems(kind){
+  const keys=genreKeysNorm(searchFilter.genres);
+  const media=kind==='movie'?'movie':kind; /* drama/anime */
+  const needCls=genreHasCls(keys);
+  const needProv=!!(searchProvider && searchProvider.length);
+  let items=null, fromDiscover=false;
+  if(keys.indexOf('want')>=0){
+    const wantMedia=kind==='movie'?'movie':kind==='anime'?'anime':'tv';
+    const ids=[];
+    DB.films.forEach(f=>{
+      if(isWant(f) && (f.mediaType||'movie')===wantMedia){
+        const id=effectiveTmdbId(f); if(id && ids.indexOf(id)<0) ids.push(id);
+      }
+    });
+    items=await genreDetailItems(ids,media==='movie'?'movie':'tv',needProv,needCls);
+  } else if(keys.indexOf('予測不能')>=0){
+    if(kind!=='movie') return [];
+    items=await genreDetailItems(UNPREDICTABLE_IDS,'movie',needProv,needCls);
+  } else if(needCls){
+    const kwNames=[];
+    if(keys.indexOf('B級')>=0) kwNames.push('b-horror','cult film','exploitation film','grindhouse','creature feature','monster movie','campy');
+    if(keys.indexOf('Z級')>=0) kwNames.push('mockbuster','shot on video',"so bad it's good");
+    if(keys.indexOf('P級')>=0) kwNames.push('softcore','sexploitation','erotic film','pink film','roman porno');
+    const kwIds=await resolveKwNames(kwNames);
+    if(!kwIds.length) return [];
+    const base='/discover/'+(kind==='movie'?'movie':'tv')+'?'+searchDiscoverParams(kind)
+      +'&with_keywords='+kwIds.join('%7C')
+      +(keys.indexOf('P級')>=0?'&include_adult=true':'');
+    const settled=await Promise.allSettled([1,2,3].map(pg=>tmdbFetch(base+'&page='+pg)));
+    const byId={}, out=[];
+    settled.forEach(r=>{
+      if(r.status!=='fulfilled') return;
+      (r.value.results||[]).forEach(m=>{
+        if(m && m.id && !byId[m.id]){ byId[m.id]=1; out.push(m); }
+      });
+    });
+    items=out.slice(0,80); fromDiscover=true;
+  } else return null;
+  if(needCls) await classifyTmdbItems(items,media==='movie'?'movie':'tv');
+  items=items.filter(m=>{
+    if(kind==='movie'){ if(!movieMatchesFilter(m)) return false; }
+    else if(!tvMatchesFilter(m)) return false;
+    if(kind==='anime' && (m.genre_ids||[]).indexOf(16)<0) return false;
+    if(kind==='drama' && (m.genre_ids||[]).indexOf(16)>=0) return false;
+    if(needProv && !fromDiscover && !providerMatchesDetail(m,media,searchProvider)) return false;
+    if(needProv && provFilterExcludes(kind==='movie'?'movie':'tv',m.id,
+        searchProvider.map(pr=>pr.id),'flatrate')) return false;
+    return true;
+  });
+  return sortByQuality(items);
+}
 async function runTmdbDiscover(page, append){
   const seq=++tmdbSeq;
   tmdbMode='discover'; tmdbSearching=true;
   if(!append) tmdbMsg='検索中…';
   updateTmdbResults();
   try{
+    if(!append){
+      const cand=await genreCandidateItems('movie');
+      if(seq!==tmdbSeq) return;
+      if(cand){
+        tmdbResults=cand; tmdbPage=1; tmdbTotalPages=1; tmdbTotalResults=cand.length;
+        tmdbMsg=cand.length ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+cand.length+'件を表示中' : '';
+        tmdbSearching=false; updateTmdbResults(); return;
+      }
+    }
     const base='/discover/movie?'+searchDiscoverParams('movie');
     const vaBase='/discover/movie?'+searchDiscoverParams('movie','vote_average.desc')+'&vote_count.gte=300';
     const vcBase='/discover/movie?'+searchDiscoverParams('movie','vote_count.desc');
@@ -7989,6 +8280,8 @@ async function runTmdbSearch(q, page, append){
     tmdbResults=dedupeSearchResults(tmdbResults); /* v3.9.151 */
     sortTmdbResults(q);
     /* v3.9.37: 題名検索中もジャンル・年・国で絞る */
+    if(genreHasCls(searchFilter.genres)) await classifyTmdbItems(tmdbResults,'movie');
+    if(seq!==tmdbSeq){ tmdbSearching=false; return; }
     if(searchFilterActive()) tmdbResults=tmdbResults.filter(movieMatchesFilter);
     tmdbPage=page;
     tmdbTotalPages=r.totalPages;
@@ -9692,9 +9985,9 @@ function renderCast(){
 /* ================= UI settings (device-local only, never synced) ================= */
 const REC_SORTS=['post-desc','post-asc','score-desc','score-asc','year-desc','year-asc','title-asc','title-desc','watched-desc','watched-asc'];
 const LS_UI='movie.ui.v1';
-const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', hideWatched:false, trailerCaptions:false, win95:true, wtheme:'1', mode:'' };
+const UI_DEFAULTS={ fs:'std', lh:'std', seenVer:'2.2', cardMode:'compact', recView:'card', wallGenre:'all', wallGenres:[], wallYear:'all', recSort:'post-desc', recFilter:'all', recGenre:'', recMedia:'all', recLayout:'grid', hideWatched:false, trailerCaptions:false, win95:true, wtheme:'1', mode:'' };
 let UI=Object.assign({}, UI_DEFAULTS);
-function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; UI.hideWatched=UI.hideWatched===true; UI.trailerCaptions=UI.trailerCaptions===true; /* v3.9.200 予告字幕は既定オフ */ if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
+function loadUI(){ try{ const u=JSON.parse(storeGet(LS_UI)||'null'); if(u && typeof u==='object') UI=Object.assign({}, UI_DEFAULTS, u); }catch(e){} if(MODES.indexOf(UI.cardMode)<0) UI.cardMode='compact'; if(UI.recView==='roulette') UI.recView='sphere'; if(UI.recView!=='sphere') UI.recView='card'; if(!/^[1-6]$/.test(UI.wtheme)) UI.wtheme='1'; if(typeof UI.wallGenre!=='string') UI.wallGenre='all'; if(!Array.isArray(UI.wallGenres)) UI.wallGenres=[]; if(typeof UI.wallYear!=='string') UI.wallYear='all'; if(REC_SORTS.indexOf(UI.recSort)<0) UI.recSort='post-desc'; UI.recFilter='all'; UI.recGenre=''; /* v3.9.108 右下は並び替えだけにしたため、旧版の絞り込みが残って見えない条件にならないよう解除 */ if(['all','movie','tv','anime'].indexOf(UI.recMedia)<0) UI.recMedia='all'; if(UI.recLayout!=='list') UI.recLayout='grid'; UI.hideWatched=UI.hideWatched===true; UI.trailerCaptions=UI.trailerCaptions===true; /* v3.9.200 予告字幕は既定オフ */ if(['dev','public',''].indexOf(UI.mode)<0) UI.mode=''; }
 function saveUI(){ try{ storeSet(LS_UI, JSON.stringify(UI)); }catch(e){} }
 const FS_LABEL={ std:'標準', big:'大', huge:'特大' };
 const LH_LABEL={ narrow:'狭い', std:'標準', wide:'広い' };
@@ -9855,6 +10148,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.204', d:'2026年12月30日', notes:['ジャンルを複数選べるようにした。壁でも検索トップでもタグでもドラマ・アニメでも予告でも同じで、観たい＋予測不能みたいに掛け合わせて探せる。選んだもの全部に当てはまる作品だけが出る。観たい・名作・傑作・予測不能・B級・Z級・P級も、検索・タグ・ドラマ・アニメ・予告のジャンルに付けた。「すべて」を押すと選択が全部消える'] },
   { v:'3.9.203', d:'2026年12月29日', notes:['あらすじ欄に雑学的な裏話が入っていたのを直した。『バニラ・スカイ』みたいに制作経緯から始まるあらすじは、物語のあらすじだけを出し、裏話は分けた。あらすじが裏話混じりの作品は日本語Wikipediaの「ストーリー」節から物語を取る。裏話は観たリストに入った作品だけ、あらすじの下に普通に表示される。観る前は出ない','タグ画面で選んだタグを変えたり外したりできるようにした。タグ名の帯に「‹ タグ一覧」と「× 外す」を付け、押すとタグ一覧へ戻って別のタグを選べる'] },
   { v:'3.9.202', d:'2026年12月29日', notes:['記録の観た一覧では、目に斜線の観た非表示ボタンを出さないようにした。観た作品しかない画面で非表示にすると全部消えてしまうため。他の画面で非表示をオンにしていても、記録の観た一覧では観た作品も観た＋観たい同時の作品も消えない'] },
   { v:'3.9.201', d:'2026年12月29日', notes:['Prime Videoのチャンネル全部を、別料金の枠から見放題へ移した。アイコンはチャンネル自体のものにして、名前は「HBO MAX（Prime Video）」「My Theater Plus（Prime Video）」みたいに、どこで観られるか分かる形にした。別料金の枠は廃止した','HBO Max on U-NEXTの表示を消した。U-NEXTでのHBO Maxは2026年9月30日で終了していて、今はHuluとPrime Videoで観られる。配信データがまだ古くてU-NEXT側の名前が残っている作品は、HuluとHBO MAX（Prime Video）へ寄せて出す。U-NEXTでそのまま観られる作品はU-NEXTのまま残る'] },
@@ -10950,8 +11244,11 @@ async function tagRelatedKwGroups(ids){
    キーワード側は discover 条件に入れ、厳選側は詳細取得分をその場で判定する */
 function tagFilterParams(){
   const p=[];
-  const gid=searchGenreIdFor('movie');
-  if(gid) p.push('with_genres='+gid);
+  const gids=searchGenreIdsFor('movie');
+  if(gids.length) p.push('with_genres='+gids.join(','));
+  const vf=genreVoteFloor(searchFilter.genres);
+  if(vf.va) p.push('vote_average.gte='+vf.va);
+  if(vf.vc) p.push('vote_count.gte='+vf.vc);
   const r=searchYearRange(searchFilter.year);
   if(r){
     if(r[0]) p.push('primary_release_date.gte='+r[0]);
@@ -10985,9 +11282,7 @@ function tagMovieMatchesFilter(m, strict){
     }
     return true;
   }
-  const gids=m.genre_ids||(m.genres||[]).map(g=>g&&g.id);
-  if(searchFilter.genre!=='all'
-    && gids.indexOf(parseInt(searchFilter.genre,10))<0) return false;
+  if(!genreKeysMatch(m,searchFilter.genres,'movie')) return false;
   return searchYearMatch(m.release_date);
 }
 async function fetchTagPage(group, pg){
@@ -11015,6 +11310,34 @@ function mergeTagMovies(list, strict){
   });
   tmdbResults=tagMovies;
 }
+async function injectWantTagMovies(ids, seq){
+  /* v3.9.204 タグ×観たい: 厳選・キーワードの上位プールに自分の観たいが
+     入っていないことがあるので、観たい側からタグに当てはまるものを拾う */
+  if(genreKeysNorm(searchFilter.genres).indexOf('want')<0) return;
+  const curated = ids.indexOf('twist')>=0 ? TWIST_IDS
+    : ids.indexOf('unpred')>=0 ? UNPREDICTABLE_IDS : null;
+  const kwIds=[];
+  (tagKwGroups||[]).forEach(g=>(g.kwIds||[]).forEach(id=>{ if(kwIds.indexOf(id)<0) kwIds.push(id); }));
+  const wantIds=[];
+  DB.films.forEach(f=>{
+    if(isWant(f) && (f.mediaType||'movie')==='movie'){
+      const id=effectiveTmdbId(f); if(id && wantIds.indexOf(id)<0) wantIds.push(id);
+    }
+  });
+  const needKw=!curated || genreHasCls(searchFilter.genres);
+  const items=await genreDetailItems(wantIds,'movie',
+    !!(searchProvider && searchProvider.length), needKw);
+  if(seq!==tagSeq) return;
+  const hit=items.filter(m=>{
+    if(curated) return curated.indexOf(m.id)>=0;
+    const kws=((m.keywords&&m.keywords.keywords)||[]).map(k=>k.id);
+    return kwIds.some(id=>kws.indexOf(id)>=0);
+  });
+  if(genreHasCls(searchFilter.genres)) await classifyTmdbItems(hit,'movie');
+  if(seq!==tagSeq) return;
+  mergeTagMovies(hit, true);
+  renderTagBody();
+}
 async function selectTag(ids, label){
   tagSel={ ids:ids, label:label };
   const seq=++tagSeq;
@@ -11040,14 +11363,19 @@ async function selectTag(ids, label){
           tagDetailCache[ck]=v; return v;
         }));
         if(seq!==tagSeq) return;
-        mergeTagMovies(settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
-          .filter(m=>m && m.id), true);
+        const chunkItems=settled.filter(r=>r.status==='fulfilled').map(r=>r.value)
+          .filter(m=>m && m.id);
+        if(genreHasCls(searchFilter.genres)) await classifyTmdbItems(chunkItems,'movie');
+        if(seq!==tagSeq) return;
+        mergeTagMovies(chunkItems, true);
         renderTagBody();
       }
       /* 厳選の先にキーワード全網羅が無限に続く */
       tagKwGroups=await tagRelatedKwGroups(ids);
       if(seq!==tagSeq) return;
       tagKwIds=tagKwGroups.length ? tagKwGroups[0].kwIds : [];
+      await injectWantTagMovies(ids, seq);
+      if(seq!==tagSeq) return;
       await loadMoreTag(seq);
       return;
     }
@@ -11055,6 +11383,8 @@ async function selectTag(ids, label){
     if(seq!==tagSeq) return;
     tagKwIds=tagKwGroups.length ? tagKwGroups[0].kwIds : [];
     tagMsg='';
+    await injectWantTagMovies(ids, seq);
+    if(seq!==tagSeq) return;
     await loadMoreTag(seq);
   }catch(e){
     if(seq!==tagSeq) return;
@@ -11083,6 +11413,8 @@ async function loadMoreTag(seqArg){
       try{ j=await fetchTagPage(group,pg); }catch(e){ j=null; }
       if(seq!==tagSeq){ tagLoading=false; return; }
       if(!j){ tagGroupIdx++; tagPage=0; tagTotalPages=0; continue; }
+      if(genreHasCls(searchFilter.genres)) await classifyTmdbItems(j.results||[],'movie');
+      if(seq!==tagSeq){ tagLoading=false; return; }
       mergeTagMovies(j.results||[]);
       tagPage=pg; tagTotalPages=j.total_pages||pg;
       budget--;
@@ -11563,9 +11895,11 @@ async function runTvSearch(q){
       }
     });});
     const wantAnime=searchKind==='anime';
-    tvResults=dedupeSearchResults(order.map(id=>byId[id]))
-      .filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime)
-      .filter(tvMatchesFilter); /* v3.9.37 ジャンル・年・国の絞り込み */
+    let tvPool=dedupeSearchResults(order.map(id=>byId[id]))
+      .filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime);
+    if(genreHasCls(searchFilter.genres)) await classifyTmdbItems(tvPool,'tv');
+    if(seq!==tvSeq) return;
+    tvResults=tvPool.filter(tvMatchesFilter); /* v3.9.37 ジャンル・年・国の絞り込み */
     sortTvResults(q); /* v3.9.151 人気順だけだと題名一致が埋もれる */
     if(bestNameScore(tvResults,q,m=>[m.name,m.original_name])<7500000){
       const rescue=await fetchRescueResults('/search/tv', q);
@@ -11573,8 +11907,10 @@ async function runTvSearch(q){
       const wantAnime2=searchKind==='anime';
       const byId={};
       tvResults.forEach(m=>{ byId[m.id]=m; });
-      rescue.filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime2)
-        .filter(tvMatchesFilter)
+      const rescuePool=rescue.filter(m=>((m.genre_ids||[]).indexOf(16)>=0)===wantAnime2);
+      if(genreHasCls(searchFilter.genres)) await classifyTmdbItems(rescuePool,'tv');
+      if(seq!==tvSeq) return;
+      rescuePool.filter(tvMatchesFilter)
         .forEach(m=>{ if(!byId[m.id]){ byId[m.id]=m; tvResults.push(m); } });
       tvResults=dedupeSearchResults(tvResults);
       sortTvResults(q);
@@ -11612,6 +11948,13 @@ async function runTvDiscover(){
   if(!getTmdbToken()){ tvResults=[]; tvMsg=''; renderTvBody(); return; }
   tvMsg='検索中…'; renderTvBody();
   try{
+    const cand=await genreCandidateItems(searchKind);
+    if(seq!==tvSeq) return;
+    if(cand){
+      tvResults=cand;
+      tvMsg=cand.length ? (searchProvider ? searchProviderNames()+'で観られる作品 ' : '')+cand.length+'件を表示中' : '';
+      renderTvBody(); return;
+    }
     const base='/discover/tv?'+searchDiscoverParams(searchKind);
     const vaBase='/discover/tv?'+searchDiscoverParams(searchKind,'vote_average.desc')+'&vote_count.gte=100';
     const vcBase='/discover/tv?'+searchDiscoverParams(searchKind,'vote_count.desc');
@@ -11732,7 +12075,7 @@ function openTvDetail(i){
    除く。予告編が実在する作品だけを並べ、下へ行くほど読み足す。 */
 const TR={ items:[], queue:[], idx:0, loading:false, started:false,
   observer:null, seq:0, msg:'', activated:false, playing:false, wantSound:true, soundOn:false, unmuteAt:0, state:-1, soundBlocked:false, appTouched:false, watchdog:null, startedUnmuted:false, playedOnce:false, everSound:false, playerKey:null, playerReady:false, loadAt:0, stopped:false, touching:false, settleTimer:0, /* v3.9.193 loadAt: 動画差し替え開始時刻（遷移中の一時停止通知と音あり開始の遮断を見分ける） */
-  filter:{ source:'all', genre:'all', year:'all', country:'all' }, filterOpen:null,
+  filter:{ source:'all', genres:[], year:'all', country:'all' }, filterOpen:null, genreDirty:false,
   kind:'movie', svcTab:'flatrate', providers:[] }; /* v3.9.82 activated: 再生が始まったか。v3.9.99 playing/wantSound/soundOn: 音出しの順序管理。v3.9.125 filter: 予告の上の選抜・ジャンル・年・国 */
 /* v3.9.125 選抜: 今までの候補の源（公開中・公開予定・人気・高評価）を
    選べるようにする。ジャンル・年・国は検索と同じ選択肢
@@ -11741,7 +12084,7 @@ const TR_SOURCES=[['all','すべて'],['now','今公開中'],['soon','公開予�
   ['popular','人気'],['top','高評価'],['want','観たいリスト']]; /* v3.9.192 本人「選抜の中に見たいリスト追加しといて」 */
 function trailerFilterActive(){
   const f=TR.filter;
-  return f.source!=='all' || f.genre!=='all' || f.year!=='all' || f.country!=='all'
+  return f.source!=='all' || genreKeysNorm(f.genres).length>0 || f.year!=='all' || f.country!=='all'
     || TR.providers.length>0;
 }
 const TMDB_TV_GENRES={10759:'アクション・アドベンチャー',16:'アニメ',35:'コメディ',
@@ -11757,13 +12100,14 @@ function trailerLibOf(m){
 function trailerFilterLabel(key){
   const f=TR.filter;
   if(key==='source'){ const o=TR_SOURCES.find(x=>x[0]===f.source); return o?o[1]:'すべて'; }
-  if(key==='genre') return f.genre==='all' ? 'すべて' : (TMDB_GENRES[f.genre]||'すべて');
+  if(key==='genre') return genreKeysLabel(f.genres);
   if(key==='year'){ const o=searchYearOptions().find(y=>y[0]===f.year); return o?o[1]:'すべて'; }
   const c=SEARCH_COUNTRIES.find(x=>x[0]===f.country); return c?c[1]:'すべて';
 }
 function trailerFilterBarHTML(){
   const btn=(key,label)=>'<button type="button" class="tagchip'
-    +(TR.filter[key]!=='all'?' on':'')+'" onclick="openTrailerFilter(\''+key+'\')">'
+    +((key==='genre' ? genreKeysNorm(TR.filter.genres).length>0 : TR.filter[key]!=='all')?' on':'')
+    +'" onclick="openTrailerFilter(\''+key+'\')">'
     +label+'：'+esc(trailerFilterLabel(key))+' ▾</button>';
   let h='<div class="trhead" id="trfilterbar">'
     +'<div class="searchkinds kindtabs">'+SEARCH_KINDS.filter(k=>k[0]!=='tag').map(k=>
@@ -11834,11 +12178,12 @@ function trailerFilterSheetHTML(){
       'doneTrailerFilterWheel','closeTrailerFilter');
   }
   if(key!=='source'){
-    const opts= key==='genre'
-      ? [['all','すべて']].concat(Object.keys(TMDB_GENRES).map(id=>[id,TMDB_GENRES[id]]))
-      : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
-    return pickListHTML(title,opts,TR.filter[key],
-      'pickTrailerFilter','closeTrailerFilter');
+    /* v3.9.204 ジャンルは壁と同じ一覧を複数選択 */
+    const opts= key==='genre' ? SPH_GENRES : SEARCH_COUNTRIES.map(c=>[c[0],c[1]]);
+    const sel= key==='genre'
+      ? (genreKeysNorm(TR.filter.genres).length?genreKeysNorm(TR.filter.genres):['all'])
+      : TR.filter[key];
+    return pickListHTML(title,opts,sel,'pickTrailerFilter','closeTrailerFilter');
   }
   return '<div class="recpickwrap" data-sheet-close="closeTrailerFilter" onclick="if(event.target===this)closeTrailerFilter()">'
     +'<div class="recpick"><div class="rpgrab"></div>'
@@ -11860,9 +12205,23 @@ function openTrailerFilter(key){
   TR.filterOpen=key;
   trailerFilterRefresh();
 }
-function closeTrailerFilter(){ TR.filterOpen=null; pickWheel=null; trailerFilterRefresh(); }
+function closeTrailerFilter(){
+  TR.filterOpen=null; pickWheel=null; trailerFilterRefresh();
+  /* v3.9.204 ジャンル複数選択はシートを閉じた時にまとめて効かせる */
+  if(TR.genreDirty){ TR.genreDirty=false; trailerReloadFeed(); }
+}
 function doneTrailerFilterWheel(val){ if(TR.filterOpen) setTrailerFilter(TR.filterOpen,val); }
-function pickTrailerFilter(val){ if(TR.filterOpen) setTrailerFilter(TR.filterOpen,val); } /* v3.9.190 一覧から押して即確定 */
+function pickTrailerFilter(val,el){
+  if(!TR.filterOpen) return;
+  if(TR.filterOpen==='genre'){
+    TR.filter.genres=genreToggleKeys(TR.filter.genres,val);
+    TR.genreDirty=true;
+    const keys=genreKeysNorm(TR.filter.genres);
+    pickListSyncChips(el, keys.length?keys:['all']);
+    return;
+  }
+  setTrailerFilter(TR.filterOpen,val);
+} /* v3.9.190 一覧から押して即確定。ジャンルだけ複数選択で開いたまま */
 function setTrailerFilter(key,val){
   if(!Object.prototype.hasOwnProperty.call(TR.filter,key)) return;
   if(TR.filter[key]===val){ closeTrailerFilter(); return; }
@@ -11870,7 +12229,7 @@ function setTrailerFilter(key,val){
   trailerReloadFeed();
 }
 function clearTrailerFilter(){
-  TR.filter={ source:'all', genre:'all', year:'all', country:'all' };
+  TR.filter={ source:'all', genres:[], year:'all', country:'all' }; TR.genreDirty=false;
   TR.providers=[];
   TR.filterOpen=null;
   trailerReloadFeed();
@@ -11892,22 +12251,26 @@ function trailerFeedPaths(f, todayStr, kind, providers, svcTab){
   providers=providers||TR.providers; svcTab=svcTab||TR.svcTab;
   const today=todayStr || new Date().toISOString().slice(0,10);
   const media=kind==='movie'?'movie':'tv';
-  const needDiscover = f.genre!=='all' || f.year!=='all' || f.country!=='all'
+  const keys=Array.isArray(f.genres) ? genreKeysNorm(f.genres)
+    : (f.genre && f.genre!=='all' && TMDB_GENRES[f.genre] ? [TMDB_GENRES[f.genre]] : []);
+  const needDiscover = keys.length>0 || f.year!=='all' || f.country!=='all'
     || providers.length>0 || kind==='anime'
     || (kind==='drama' && f.source==='soon');
   if(f.source==='want') return []; /* v3.9.192 観たいリストは自分の記録から作る（loadTrailerFeed） */
   if(needDiscover){
     const p=['language=ja-JP','include_adult=false'];
-    if(f.source==='top'){ p.push('sort_by=vote_average.desc','vote_count.gte='+(media==='movie'?100:50)); }
-    else p.push('sort_by=popularity.desc');
-    const gid=f.genre==='all'?null:parseInt(f.genre,10);
+    const vf=genreVoteFloor(keys);
+    if(f.source==='top'){ p.push('sort_by=vote_average.desc',
+      'vote_count.gte='+Math.max(media==='movie'?100:50, vf.vc)); }
+    else { p.push('sort_by=popularity.desc'); if(vf.vc) p.push('vote_count.gte='+vf.vc); }
+    if(vf.va) p.push('vote_average.gte='+vf.va);
+    const gids=genreNormalIds(keys,kind);
     if(kind==='anime'){
-      const tg=gid ? (TV_GENRE_MAP[gid]||gid) : null;
-      p.push('with_genres='+(tg && tg!==16 ? '16,'+tg : '16'));
+      p.push('with_genres='+Array.from(new Set([16].concat(gids))).join(','));
     } else if(kind==='drama'){
-      if(gid) p.push('with_genres='+(TV_GENRE_MAP[gid]||gid));
-      p.push('without_genres=16');
-    } else if(gid) p.push('with_genres='+gid);
+      if(gids.length) p.push('with_genres='+gids.join(','));
+      if(gids.indexOf(16)<0) p.push('without_genres=16');
+    } else if(gids.length) p.push('with_genres='+gids.join(','));
     const dateField=media==='movie'?'primary_release_date':'first_air_date';
     const r=searchYearRange(f.year);
     if(r){
@@ -11974,11 +12337,7 @@ function trailerMatchesFilter(m){
   const f=TR.filter;
   if(TR.kind==='anime' && (m.genre_ids||[]).indexOf(16)<0) return false;
   if(TR.kind==='drama' && (m.genre_ids||[]).indexOf(16)>=0) return false;
-  if(f.genre!=='all'){
-    const gid=parseInt(f.genre,10);
-    const tg=TR.kind==='movie' ? gid : (TV_GENRE_MAP[gid]||gid);
-    if((m.genre_ids||[]).indexOf(tg)<0 && (m.genre_ids||[]).indexOf(gid)<0) return false;
-  }
+  if(!genreKeysMatch(m,f.genres,TR.kind==='movie'?'movie':TR.kind)) return false;
   if(f.year!=='all'){
     const r=searchYearRange(f.year);
     const d=String(m.release_date||'').slice(0,10);
@@ -12128,7 +12487,11 @@ function trailerWantQueue(){
       poster_path:pm?pm[1]:null, vote_average:null, overview:'',
       original_language:null, _kind:TR.kind,
       _media:TR.kind==='movie'?'movie':'tv' };
-    if(!trailerMatchesFilter(m)) return;
+    const keys=genreKeysNorm(TR.filter.genres);
+    const needRemote=TR.filter.country!=='all' || TR.providers.length>0
+      || keys.some(k=>k!=='want');
+    if(!needRemote && !trailerMatchesFilter(m)) return;
+    if(TR.kind==='anime' && (m.genre_ids||[]).indexOf(16)>=0) m._animeOk=true;
     queue.push(m);
   });
   return queue;
@@ -12136,13 +12499,17 @@ function trailerWantQueue(){
 async function trailerWantFilterRemote(queue, seq){
   const needCountry=TR.filter.country!=='all';
   const needProv=TR.providers.length>0;
-  if(!needCountry && !needProv) return queue;
+  const keys=genreKeysNorm(TR.filter.genres);
+  const needCls=genreHasCls(keys);
+  const needRemote=needCountry || needProv || keys.some(k=>k!=='want');
+  if(!needRemote) return queue;
   const out=[];
   for(let i=0;i<queue.length;i+=4){
     if(seq!==TR.seq) return out;
     const batch=queue.slice(i,i+4);
     const details=await Promise.allSettled(batch.map(m=>
-      tmdbFetch('/'+m._media+'/'+m.id+'?language=ja-JP&append_to_response=watch/providers')));
+      tmdbFetch('/'+m._media+'/'+m.id+'?language=ja-JP&append_to_response=watch/providers,keywords'
+        +(m._media==='movie'?',release_dates':''))));
     details.forEach((r,j)=>{
       if(r.status!=='fulfilled' || !r.value) return;
       const m=batch[j], d=r.value;
@@ -12165,6 +12532,17 @@ async function trailerWantFilterRemote(queue, seq){
       if(d.overview) m.overview=d.overview;
       if(d.original_language) m.original_language=d.original_language;
       if(Array.isArray(d.genres) && d.genres.length) m.genre_ids=d.genres.map(g=>g.id);
+      if(needCls){
+        const dd=Object.assign({},d);
+        const kws=dd.keywords||{};
+        dd.keywords={ keywords:kws.keywords||kws.results||[] };
+        const it={ tmdbId:m.id, vc:m.vote_count||d.vote_count||0,
+          va:m.vote_average||d.vote_average||0,
+          year:parseInt(String(m.release_date||'').slice(0,4),10)||null,
+          genres:(m.genre_ids||[]).map(trailerGenreName).filter(Boolean), adult:!!d.adult };
+        try{ m._cls=sphereClassify(it,dd); }catch(e){ m._cls=null; }
+      }
+      if(!trailerMatchesFilter(m)) return;
       out.push(m);
     });
   }
@@ -12175,7 +12553,8 @@ async function loadTrailerFeed(){
   TR.loading=true;
   const seq=++TR.seq;
   try{
-    if(TR.filter.source==='want'){
+    const trKeys=genreKeysNorm(TR.filter.genres);
+    if(TR.filter.source==='want' || trKeys.indexOf('want')>=0){
       let queue=trailerWantQueue();
       queue=await trailerWantFilterRemote(queue, seq);
       if(seq!==TR.seq) return;
@@ -12183,7 +12562,67 @@ async function loadTrailerFeed(){
       while(TR.items.length<10 && TR.queue.length && seq===TR.seq)
         await loadTrailerBatch(10);
       if(!TR.items.length)
-        TR.msg=queue.length?'観たいリストに予告編がありません':'観たいリストが空です';
+        TR.msg=queue.length?'観たいリストに予告編がありません'
+          :(trKeys.length>1?'条件に合う予告編がありません':'観たいリストが空です');
+      if(seq===TR.seq){
+        TR.loading=false;
+        if(currentView==='trailer') renderTrailer();
+      }
+      return;
+    }
+    if(trKeys.indexOf('予測不能')>=0 || genreHasCls(trKeys)){
+      /* v3.9.204 予測不能は厳選173本、B/Z/P級はキーワード候補を分類してから */
+      let cand=[];
+      if(trKeys.indexOf('予測不能')>=0){
+        cand=TR.kind==='movie' ? await genreDetailItems(UNPREDICTABLE_IDS,'movie',
+          TR.providers.length>0, genreHasCls(trKeys)) : [];
+      } else {
+        const kwNames=[];
+        if(trKeys.indexOf('B級')>=0) kwNames.push('b-horror','cult film','exploitation film','grindhouse','creature feature','monster movie','campy');
+        if(trKeys.indexOf('Z級')>=0) kwNames.push('mockbuster','shot on video',"so bad it's good");
+        if(trKeys.indexOf('P級')>=0) kwNames.push('softcore','sexploitation','erotic film','pink film','roman porno');
+        const kwIds=await resolveKwNames(kwNames);
+        const basePaths=trailerFeedPaths();
+        const settled=await Promise.allSettled(basePaths.map(path=>
+          tmdbFetch(path+'&with_keywords='+kwIds.join('%7C')
+            +(trKeys.indexOf('P級')>=0?'&include_adult=true':''))));
+        const seenC={};
+        settled.forEach(r=>{
+          if(r.status!=='fulfilled') return;
+          (r.value.results||[]).forEach(m=>{
+            if(m && m.id && !seenC[m.id]){ seenC[m.id]=1; cand.push(m); }
+          });
+        });
+        cand=cand.slice(0,80);
+      }
+      if(seq!==TR.seq) return;
+      if(genreHasCls(trKeys)) await classifyTmdbItems(cand,TR.kind==='movie'?'movie':'tv');
+      if(seq!==TR.seq) return;
+      const queue2=[];
+      cand.forEach(m=>{
+        m._kind=TR.kind; m._media=TR.kind==='movie'?'movie':'tv';
+        if(m._media==='tv'){
+          m.title=m.name||m.original_name||m.title||'';
+          m.original_title=m.original_name||'';
+          m.release_date=m.first_air_date||m.release_date||'';
+        }
+        if(!trailerMatchesFilter(m)) return;
+        if(TR.filter.country!=='all'){
+          const cs=(m.origin_country||[]).concat((m.production_countries||[]).map(c=>c.iso_3166_1));
+          if(cs.length && cs.indexOf(TR.filter.country)<0) return;
+          if(!cs.length && trKeys.indexOf('予測不能')>=0) return;
+        }
+        if(TR.providers.length && trKeys.indexOf('予測不能')>=0
+          && !providerMatchesDetail(m,TR.kind,TR.providers)) return;
+        if(provFilterExcludes(m._media,m.id,TR.providers.map(pr=>pr.id),'flatrate')) return;
+        const lib=trailerLibOf(m);
+        if(lib && lib.status==='watched') return;
+        queue2.push(m);
+      });
+      TR.queue=trailerShuffleQueue(queue2);
+      while(TR.items.length<10 && TR.queue.length && seq===TR.seq)
+        await loadTrailerBatch(10);
+      if(!TR.items.length) TR.msg='予告編がありません';
       if(seq===TR.seq){
         TR.loading=false;
         if(currentView==='trailer') renderTrailer();
@@ -13093,7 +13532,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.203';
+const APP_VERSION='3.9.204';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
