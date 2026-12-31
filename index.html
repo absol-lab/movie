@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.9.204">
+<meta name="app-version" content="3.9.205">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -10148,6 +10148,7 @@ function applyUI(){
 
 /* ================= update history + bell ================= */
 const HISTORY=[
+  { v:'3.9.205', d:'2026年12月31日', notes:['設定の同期シークレットと映画データ連携トークンの入力欄を、入力中も保存済みの表示も黒丸で隠す形にした。今までは文字のまま見えていた。貼り付けと保存・接続テストの動きは今まで通り'] },
   { v:'3.9.204', d:'2026年12月30日', notes:['ジャンルを複数選べるようにした。壁でも検索トップでもタグでもドラマ・アニメでも予告でも同じで、観たい＋予測不能みたいに掛け合わせて探せる。選んだもの全部に当てはまる作品だけが出る。観たい・名作・傑作・予測不能・B級・Z級・P級も、検索・タグ・ドラマ・アニメ・予告のジャンルに付けた。「すべて」を押すと選択が全部消える'] },
   { v:'3.9.203', d:'2026年12月29日', notes:['あらすじ欄に雑学的な裏話が入っていたのを直した。『バニラ・スカイ』みたいに制作経緯から始まるあらすじは、物語のあらすじだけを出し、裏話は分けた。あらすじが裏話混じりの作品は日本語Wikipediaの「ストーリー」節から物語を取る。裏話は観たリストに入った作品だけ、あらすじの下に普通に表示される。観る前は出ない','タグ画面で選んだタグを変えたり外したりできるようにした。タグ名の帯に「‹ タグ一覧」と「× 外す」を付け、押すとタグ一覧へ戻って別のタグを選べる'] },
   { v:'3.9.202', d:'2026年12月29日', notes:['記録の観た一覧では、目に斜線の観た非表示ボタンを出さないようにした。観た作品しかない画面で非表示にすると全部消えてしまうため。他の画面で非表示をオンにしていても、記録の観た一覧では観た作品も観た＋観たい同時の作品も消えない'] },
@@ -10874,7 +10875,7 @@ function renderPanel(){
     const rc=relayCfg();
     h='<div class="card"><div style="font-weight:700">同期（中継）</div>'
       +'<div style="margin-top:8px"><input class="textin" id="relay-url-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL" value="'+(rc ? escA(rc.url) : RELAY_URL_DEFAULT)+'"></div>'
-      +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(rc ? '設定済み' : 'シークレット')+'" value=""></div>'
+      +'<div style="margin-top:8px"><input class="textin" id="relay-secret-in" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(rc ? '設定済み' : 'シークレット')+'" value=""></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'
       +(rc ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'
       +'<div class="note" id="relaystat" style="margin-top:6px">'+(rc ? '設定済み' : '未設定')+'</div></div>';
@@ -10882,7 +10883,7 @@ function renderPanel(){
   else if(key==='tmdb'){
     const tok=getTmdbToken();
     h='<div class="card"><div style="font-weight:700">映画データ連携</div>'
-      +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
+      +'<div style="margin-top:8px"><input class="textin" id="tmdb-token-in" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Read Access Token" value="'+escA(tok)+'"></div>'
       +'<div class="btnrow"><button class="btn primary" onclick="saveTmdbToken()">保存</button>'
       +(tok ? '<button class="btn" onclick="clearTmdbToken()">消去</button>' : '')+'</div></div>';
   }
@@ -13532,7 +13533,7 @@ async function syncNow(reason){
 }
 
 /* ================= self update ================= */
-const APP_VERSION='3.9.204';
+const APP_VERSION='3.9.205';
 { const vb=$('verBadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v3.9.58: Arcanum fitToolbarTop の移植。固定ヘッダーの実高さを
    --hdrh に渡し、body の padding-top が追従する。 */
